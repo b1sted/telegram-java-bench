@@ -1,0 +1,24 @@
+plugins {
+    id 'application'
+}
+
+dependencies {
+    implementation project(':bot-common')
+    implementation 'com.fasterxml.jackson.core:jackson-databind:2.18.2'
+    runtimeOnly 'org.slf4j:slf4j-simple:2.0.16'
+}
+
+application {
+    mainClass = 'tgbench.bot.baseline.Main'
+    applicationName = 'bot-baseline'
+    applicationDefaultJvmArgs = [
+            '-Xms256m',
+            '-Xmx1g',
+            '-Dorg.slf4j.simpleLogger.defaultLogLevel=warn'
+    ]
+}
+
+tasks.named('run') {
+    standardOutput = System.out
+    errorOutput = System.err
+}

@@ -1,0 +1,26 @@
+plugins {
+    id 'application'
+}
+
+dependencies {
+    implementation project(':bot-common')
+    implementation 'io.github.natanimn:telebof:2.3.0'
+    runtimeOnly 'org.slf4j:slf4j-simple:2.0.16'
+}
+
+application {
+    mainClass = 'tgbench.bot.telebof.Main'
+    applicationName = 'bot-telebof'
+    applicationDefaultJvmArgs = [
+            '-Xms256m',
+            '-Xmx1g',
+            '-Dorg.slf4j.simpleLogger.defaultLogLevel=warn',
+            // BotLog writes request/response bodies at INFO. WARNING keeps them out of logs.
+            '-Dtelebof.logLevel=WARNING'
+    ]
+}
+
+tasks.named('run') {
+    standardOutput = System.out
+    errorOutput = System.err
+}

@@ -1,0 +1,24 @@
+plugins {
+    id 'application'
+}
+
+dependencies {
+    implementation project(':bot-common')
+    implementation 'com.github.pengrad:java-telegram-bot-api:10.4.0'
+    runtimeOnly 'org.slf4j:slf4j-simple:2.0.16'
+}
+
+application {
+    mainClass = 'tgbench.bot.pengrad.Main'
+    applicationName = 'bot-pengrad'
+    applicationDefaultJvmArgs = [
+            '-Xms256m',
+            '-Xmx1g',
+            '-Dorg.slf4j.simpleLogger.defaultLogLevel=warn'
+    ]
+}
+
+tasks.named('run') {
+    standardOutput = System.out
+    errorOutput = System.err
+}
