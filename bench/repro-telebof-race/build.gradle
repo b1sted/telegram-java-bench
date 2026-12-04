@@ -1,0 +1,21 @@
+plugins {
+    id 'application'
+}
+
+dependencies {
+    implementation 'io.github.natanimn:telebof:2.3.0'
+    implementation 'com.github.pengrad:java-telegram-bot-api:10.4.0'
+    implementation 'org.telegram:telegrambots-longpolling:10.4.0'
+    implementation 'org.telegram:telegrambots-client:10.4.0'
+    implementation 'com.fasterxml.jackson.core:jackson-databind:2.18.2'
+}
+
+application {
+    mainClass = 'tgbench.repro.Main'
+    applicationName = 'repro-telebof-race'
+}
+
+tasks.named('run') {
+    standardOutput = System.out
+    errorOutput = System.err
+}
