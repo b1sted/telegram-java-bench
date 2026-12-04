@@ -98,9 +98,11 @@ public final class Main {
                                 updates.size(),
                                 Thread.currentThread().getName(),
                                 Thread.currentThread().isDaemon());
+
                         for (Update update : updates) {
                             handle(bot, update);
                         }
+
                         return UpdatesListener.CONFIRMED_UPDATES_ALL;
                     },
                     e ->
@@ -129,9 +131,11 @@ public final class Main {
                                 updates.size(),
                                 Thread.currentThread().getName(),
                                 Thread.currentThread().isDaemon());
+
                         for (Update update : updates) {
                             pool.submit(() -> handle(bot, update));
                         }
+
                         return UpdatesListener.CONFIRMED_UPDATES_ALL;
                     },
                     e ->
@@ -161,17 +165,21 @@ public final class Main {
                 thread.isDaemon(),
                 active,
                 max);
+
         try {
             if (throwOnFifth && id == 5) {
                 throw new RuntimeException("intentional-handler-exception-update-5");
             }
+
             sleep(50);
+
             if (update.message() == null || update.message().text() == null) {
                 System.out.printf(
                         "HANDLER_SKIP ts=%d update=%d reason=no-text%n",
                         System.currentTimeMillis(), id);
                 return;
             }
+
             long chatId = update.message().chat().id();
             String text = update.message().text();
             SendResponse response = bot.execute(new SendMessage(chatId, text));
@@ -228,6 +236,7 @@ public final class Main {
         AtomicInteger ok = new AtomicInteger();
         AtomicInteger fail = new AtomicInteger();
         System.out.printf("ASYNC_SUBMIT_START ts=%d n=%d%n", System.currentTimeMillis(), n);
+
         for (int i = 0; i < n; i++) {
             bot.execute(
                     new SendMessage(1L, "async-" + i),
@@ -245,6 +254,7 @@ public final class Main {
                                             response.description());
                                 }
                             }
+
                             latch.countDown();
                         }
 
@@ -257,10 +267,12 @@ public final class Main {
                                         e.getClass().getName(),
                                         e.getMessage());
                             }
+
                             latch.countDown();
                         }
                     });
         }
+
         System.out.printf("ASYNC_SUBMITTED ts=%d n=%d%n", System.currentTimeMillis(), n);
         boolean finished = latch.await(180, TimeUnit.SECONDS);
         System.out.printf(
@@ -306,9 +318,11 @@ public final class Main {
         if (t instanceof RuntimeException runtimeException) {
             throw runtimeException;
         }
+
         if (t instanceof Error error) {
             throw error;
         }
+
         throw new RuntimeException(t);
     }
 

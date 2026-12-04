@@ -42,6 +42,7 @@ public final class BotLifecycle {
      */
     public void onEventStart() {
         int ordinal = events.incrementAndGet();
+
         if (ordinal > config.warmup()) {
             metrics.windowStart();
         }
@@ -65,6 +66,7 @@ public final class BotLifecycle {
 
     private void maybeFinish() {
         int expected = config.expected();
+
         if (expected > 0 && handled.get() + errors.get() >= expected) {
             finishNow("expected");
         }
@@ -78,24 +80,31 @@ public final class BotLifecycle {
         if (!finished.compareAndSet(false, true)) {
             return;
         }
+
         String json = metrics.stopAndJson(handledCount, errorCount, reason, events.get());
         Path out = Path.of(config.metricsOut());
+
         try {
             Path parent = out.toAbsolutePath().getParent();
+
             if (parent != null) {
                 Files.createDirectories(parent);
             }
+
             Files.writeString(out, json + System.lineSeparator(), StandardCharsets.UTF_8);
         } catch (Exception e) {
             log.warn("cannot write metrics to {}: {}", out, e.toString());
         }
+
         System.out.println("METRICS " + json);
         System.out.printf(
                 "BOT_DONE bot=%s scenario=%s handled=%d errors=%d reason=%s%n",
                 config.botName(), config.scenario(), handledCount, errorCount, reason);
+
         if (config.s1a()) {
             HttpControl.postDone(config, handledCount);
         }
+
         System.out.flush();
         System.err.flush();
         // halt() avoids waiting for non-daemon library threads to finish.

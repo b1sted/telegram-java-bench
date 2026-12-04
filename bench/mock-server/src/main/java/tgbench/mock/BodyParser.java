@@ -45,13 +45,17 @@ public final class BodyParser {
     /** Parses a getUpdates/sendMessage body in either JSON or form encoding. */
     public static Params parse(ByteBuf content, String contentType) {
         byte[] body = toBytes(content);
+
         if (body.length == 0) {
             return Params.EMPTY;
         }
+
         String ct = contentType == null ? "" : contentType.toLowerCase(Locale.ROOT);
+
         if (ct.contains("application/x-www-form-urlencoded")) {
             return parseForm(body);
         }
+
         requireJsonObject(body);
         return parseJson(body);
     }
@@ -87,13 +91,17 @@ public final class BodyParser {
 
     private static void requireJsonObject(byte[] body) {
         int first = 0;
+
         while (first < body.length && isSpace(body[first])) {
             first++;
         }
+
         int last = body.length - 1;
+
         while (last >= first && isSpace(body[last])) {
             last--;
         }
+
         if (first > last || body[first] != '{' || body[last] != '}') {
             throw new IllegalArgumentException("request body is not a JSON object");
         }
@@ -107,6 +115,7 @@ public final class BodyParser {
         Raw text = findRaw(body, "text");
 
         long chatId = 0;
+
         if (chat != null) {
             try {
                 chatId = Long.parseLong(chat.decoded());
@@ -114,6 +123,7 @@ public final class BodyParser {
                 chatId = 0;
             }
         }
+
         return new Params(
                 offset != null,
                 offset == null ? 0 : offset,
@@ -147,11 +157,13 @@ public final class BodyParser {
             if (pair.isEmpty()) {
                 continue;
             }
+
             int eq = pair.indexOf('=');
             String key = eq < 0 ? pair : pair.substring(0, eq);
             String rawValue = eq < 0 ? "" : pair.substring(eq + 1);
             String decodedKey = URLDecoder.decode(key, StandardCharsets.UTF_8);
             String decodedValue = URLDecoder.decode(rawValue, StandardCharsets.UTF_8);
+
             switch (decodedKey) {
                 case "offset" -> {
                     hasOffset = true;
@@ -177,6 +189,7 @@ public final class BodyParser {
                 default -> {}
             }
         }
+
         return new Params(
                 hasOffset,
                 offset,
@@ -202,9 +215,11 @@ public final class BodyParser {
 
     private static Long findLong(byte[] body, String key) {
         Raw raw = findRaw(body, key);
+
         if (raw == null) {
             return null;
         }
+
         try {
             return Long.parseLong(raw.decoded().trim());
         } catch (NumberFormatException e) {
@@ -214,9 +229,11 @@ public final class BodyParser {
 
     private static Double findDouble(byte[] body, String key) {
         Raw raw = findRaw(body, key);
+
         if (raw == null) {
             return null;
         }
+
         try {
             return Double.parseDouble(raw.decoded().trim());
         } catch (NumberFormatException e) {
@@ -237,56 +254,76 @@ public final class BodyParser {
     private static Raw findRaw(byte[] body, String key) {
         byte[] needle = ("\"" + key + "\"").getBytes(StandardCharsets.UTF_8);
         int keyAt = indexOf(body, needle, 0);
+
         if (keyAt < 0) {
             return null;
         }
+
         int i = keyAt + needle.length;
+
         while (i < body.length && isSpace(body[i])) {
             i++;
         }
+
         if (i >= body.length || body[i] != ':') {
             return null;
         }
+
         i++;
+
         while (i < body.length && isSpace(body[i])) {
             i++;
         }
+
         if (i >= body.length) {
             return null;
         }
+
         if (body[i] == '"') {
             int start = i;
             int end = i + 1;
+
             while (end < body.length) {
                 byte b = body[end];
+
                 if (b == '\\') {
                     end += 2;
                     continue;
                 }
+
                 if (b == '"') {
                     end++;
                     break;
                 }
+
                 end++;
             }
+
             if (end > body.length) {
                 throw new IllegalArgumentException("unterminated JSON string for " + key);
             }
+
             String raw = new String(body, start, end - start, StandardCharsets.UTF_8);
             String decoded = decodeJsonString(body, start + 1, end - 1);
             return new Raw(raw, decoded, true);
         }
+
         int start = i;
+
         while (i < body.length) {
             byte b = body[i];
+
             if (b == ',' || b == '}' || b == ']' || isSpace(b)) {
                 break;
             }
+
             i++;
         }
+
         if (i == start) {
             return null;
         }
+
         String raw = new String(body, start, i - start, StandardCharsets.UTF_8);
         return new Raw(raw, raw, false);
     }
@@ -295,18 +332,24 @@ public final class BodyParser {
     private static String decodeJsonString(byte[] body, int from, int to) {
         StringBuilder sb = new StringBuilder(to - from);
         int runStart = from;
+
         for (int i = from; i < to; i++) {
             if (body[i] != '\\') {
                 continue;
             }
+
             if (i > runStart) {
                 sb.append(new String(body, runStart, i - runStart, StandardCharsets.UTF_8));
             }
+
             i++;
+
             if (i >= to) {
                 throw new IllegalArgumentException("trailing backslash in JSON string");
             }
+
             char c = (char) (body[i] & 0xff);
+
             switch (c) {
                 case '"' -> sb.append('"');
                 case '\\' -> sb.append('\\');
@@ -320,23 +363,31 @@ public final class BodyParser {
                     if (i + 4 >= to) {
                         throw new IllegalArgumentException("bad \\u escape");
                     }
+
                     int code = 0;
+
                     for (int j = 0; j < 4; j++) {
                         int digit = Character.digit((char) (body[++i] & 0xff), 16);
+
                         if (digit < 0) {
                             throw new IllegalArgumentException("bad \\u escape");
                         }
+
                         code = (code << 4) | digit;
                     }
+
                     sb.append((char) code);
                 }
                 default -> throw new IllegalArgumentException("bad JSON escape: \\" + c);
             }
+
             runStart = i + 1;
         }
+
         if (runStart < to) {
             sb.append(new String(body, runStart, to - runStart, StandardCharsets.UTF_8));
         }
+
         return sb.toString();
     }
 
@@ -355,8 +406,10 @@ public final class BodyParser {
                     continue outer;
                 }
             }
+
             return i;
         }
+
         return -1;
     }
 

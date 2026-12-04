@@ -19,20 +19,25 @@ final class Json {
     static void strings(StringBuilder sb, Iterable<String> values) {
         sb.append('[');
         boolean first = true;
+
         for (String value : values) {
             if (!first) {
                 sb.append(',');
             }
+
             first = false;
             string(sb, value);
         }
+
         sb.append(']');
     }
 
     static String escape(String value) {
         StringBuilder sb = new StringBuilder(value.length() + 16);
+
         for (int i = 0; i < value.length(); i++) {
             char c = value.charAt(i);
+
             switch (c) {
                 case '"' -> sb.append("\\\"");
                 case '\\' -> sb.append("\\\\");
@@ -50,6 +55,7 @@ final class Json {
                 }
             }
         }
+
         return sb.toString();
     }
 }

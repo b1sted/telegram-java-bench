@@ -77,6 +77,7 @@ public final class Main {
 
         ClientBundle bundle = createClient(library, baseUrl, polling, telebofThreads);
         Sender sender = bundle.sender();
+
         if (polling) {
             Thread.sleep(300);
         }
@@ -95,15 +96,19 @@ public final class Main {
             workers.submit(
                     () -> {
                         ready.countDown();
+
                         try {
                             start.await();
+
                             for (int i = threadIndex; i < calls; i += threads) {
                                 String text = stats.text(threadIndex, i);
                                 long chatId = stats.chatId(threadIndex);
+
                                 try {
                                     sender.send(chatId, text);
                                 } catch (Throwable t) {
                                     long count = clientErrors.incrementAndGet();
+
                                     if (count <= 5) {
                                         System.out.printf(
                                                 "CLIENT_ERROR library=%s thread=%d i=%d ex=%s"
@@ -133,9 +138,11 @@ public final class Main {
 
         Result result = stats.result(clientErrors.get(), wallMs);
         server.stop(0);
+
         if (bundle.poller() != null) {
             bundle.poller().close();
         }
+
         System.out.printf(
                 "RESULT library=%s polling=%s threads=%d calls=%d lost=%d duplicates=%d "
                         + "wrong_method=%d wrong_body=%d unknown_text=%d client_errors=%d "
@@ -170,12 +177,14 @@ public final class Main {
                                 .skipOldUpdates(false)
                                 .numThreads(telebofThreads)
                                 .build();
+
                 if (polling) {
                     bot.onMessage(filter -> true, (ctx, message) -> {});
                     bot.onEditedMessage(filter -> true, (ctx, message) -> {});
                     bot.onCallback(filter -> true, (ctx, callback) -> {});
                     bot.startPolling();
                 }
+
                 Sender sender = (chatId, text) -> bot.context.sendMessage(chatId, text).exec();
                 yield new ClientBundle(sender, () -> {});
             }
@@ -185,6 +194,7 @@ public final class Main {
                                 .apiUrl(baseUrl + "/bot")
                                 .fileApiUrl(baseUrl + "/file/bot")
                                 .build();
+
                 if (polling) {
                     bot.setUpdatesListener(
                             updates ->
@@ -192,12 +202,14 @@ public final class Main {
                             error -> {},
                             new com.pengrad.telegrambot.request.GetUpdates().limit(100).timeout(1));
                 }
+
                 Sender sender =
                         (chatId, text) -> {
                             com.pengrad.telegrambot.response.SendResponse response =
                                     bot.execute(
                                             new com.pengrad.telegrambot.request.SendMessage(
                                                     chatId, text));
+
                             if (!response.isOk()) {
                                 throw new IOException("ok=false: " + response.description());
                             }
@@ -209,6 +221,7 @@ public final class Main {
                 Sender sender =
                         (chatId, text) ->
                                 client.execute(new SendMessage(Long.toString(chatId), text));
+
                 if (polling) {
                     TelegramUrl url = telegramUrl(baseUrl);
                     TelegramBotsLongPollingApplication app =
@@ -223,6 +236,7 @@ public final class Main {
                             });
                     yield new ClientBundle(sender, () -> {});
                 }
+
                 yield new ClientBundle(sender, () -> {});
             }
             default -> throw new IllegalArgumentException("unknown library: " + library);
@@ -272,9 +286,11 @@ public final class Main {
 
         if (lower.equals("getupdates")) {
             stats.getUpdates.increment();
+
             if (body.contains(stats.marker())) {
                 stats.wrongMethod.increment();
             }
+
             if (pollHoldMs > 0) {
                 try {
                     Thread.sleep(pollHoldMs);
@@ -282,6 +298,7 @@ public final class Main {
                     Thread.currentThread().interrupt();
                 }
             }
+
             respondJson(exchange, 200, "{\"ok\":true,\"result\":[]}");
             return;
         }
@@ -304,6 +321,7 @@ public final class Main {
         if (body.contains(stats.marker())) {
             stats.wrongMethod.increment();
         }
+
         respondJson(
                 exchange, 404, "{\"ok\":false,\"error_code\":404,\"description\":\"Not Found\"}");
     }
@@ -318,6 +336,7 @@ public final class Main {
         chat.put("id", parsed.chatId() == null ? 0L : parsed.chatId());
         chat.put("type", "private");
         result.put("text", parsed.text() == null ? "" : parsed.text());
+
         try {
             return MAPPER.writeValueAsBytes(root);
         } catch (IOException e) {
@@ -352,19 +371,24 @@ public final class Main {
 
         String text = null;
         Long chatId = null;
+
         for (String pair : body.split("&")) {
             int eq = pair.indexOf('=');
+
             if (eq < 0) {
                 continue;
             }
+
             String key = URLDecoder.decode(pair.substring(0, eq), StandardCharsets.UTF_8);
             String value = URLDecoder.decode(pair.substring(eq + 1), StandardCharsets.UTF_8);
+
             if (key.equals("text")) {
                 text = value;
             } else if (key.equals("chat_id")) {
                 chatId = parseLong(value);
             }
         }
+
         return new Body(text, chatId);
     }
 
@@ -372,12 +396,15 @@ public final class Main {
         if (node == null || node.isNull()) {
             return null;
         }
+
         if (node.isNumber()) {
             return node.asLong();
         }
+
         if (node.isTextual()) {
             return parseLong(node.asText());
         }
+
         return null;
     }
 
@@ -391,14 +418,17 @@ public final class Main {
 
     private static Map<String, String> parseArgs(String[] args) {
         Map<String, String> options = new HashMap<>();
+
         for (String arg : args) {
             if (arg.startsWith("--")) {
                 int eq = arg.indexOf('=');
+
                 if (eq > 0) {
                     options.put(arg.substring(2, eq), arg.substring(eq + 1));
                 }
             }
         }
+
         return options;
     }
 
@@ -445,6 +475,7 @@ public final class Main {
             this.runId = runId;
             this.threads = threads;
             this.calls = calls;
+
             for (int i = 0; i < calls; i++) {
                 int thread = i % threads;
                 expectedChat.put(text(thread, i), chatId(thread));
@@ -468,28 +499,34 @@ public final class Main {
                 wrongBody.increment();
                 return;
             }
+
             Long expected = expectedChat.get(text);
+
             if (expected == null) {
                 unknownText.increment();
                 wrongBody.increment();
             } else if (chatId == null || !chatId.equals(expected)) {
                 wrongBody.increment();
             }
+
             counts.computeIfAbsent(text, ignored -> new AtomicInteger()).incrementAndGet();
         }
 
         Result result(long clientErrors, long wallMs) {
             int lost = 0;
             int duplicates = 0;
+
             for (String text : expectedChat.keySet()) {
                 AtomicInteger count = counts.get(text);
                 int value = count == null ? 0 : count.get();
+
                 if (value == 0) {
                     lost++;
                 } else if (value > 1) {
                     duplicates += value - 1;
                 }
             }
+
             return new Result(
                     lost,
                     duplicates,

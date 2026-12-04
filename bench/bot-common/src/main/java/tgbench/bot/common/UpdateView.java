@@ -10,9 +10,11 @@ public record UpdateView(
         if (type == null || type.isBlank()) {
             type = "unknown";
         }
+
         if (textLength < 0) {
             textLength = 0;
         }
+
         if (entityCount < 0) {
             entityCount = 0;
         }

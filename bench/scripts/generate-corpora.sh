@@ -6,6 +6,7 @@ cd "$ROOT"
 
 ./gradlew :corpus-gen:installDist -q
 GEN="$ROOT/corpus-gen/build/install/corpus-gen/bin/corpus-gen"
+
 mkdir -p corpus
 
 "$GEN" --seed 42 --count 50000 --out corpus/corpus-50000.jsonl

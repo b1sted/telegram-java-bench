@@ -20,6 +20,7 @@ public record MockConfig(
             String key;
             String value;
             int eq = arg.indexOf('=');
+
             if (arg.startsWith("--") && eq > 0) {
                 key = arg.substring(2, eq);
                 value = arg.substring(eq + 1);
@@ -29,6 +30,7 @@ public record MockConfig(
             } else {
                 throw new IllegalArgumentException("Unknown argument: " + arg);
             }
+
             switch (key) {
                 case "port" -> port = Integer.parseInt(value);
                 case "corpus" -> corpus = Path.of(value);
@@ -44,12 +46,15 @@ public record MockConfig(
             Path b = Path.of("corpus-50000.jsonl");
             corpus = Files.exists(a) ? a : b;
         }
+
         if (eventLoops <= 0) {
             eventLoops = Math.max(1, Runtime.getRuntime().availableProcessors());
         }
+
         if (holdMax < 0) {
             holdMax = 0;
         }
+
         return new MockConfig(port, corpus, eventLoops, holdMax, host);
     }
 

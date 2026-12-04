@@ -171,13 +171,16 @@ public final class Main {
                 thread.isDaemon(),
                 active,
                 max);
+
         try {
             if (throwOnFifth && id == 5) {
                 throw new RuntimeException("intentional-handler-exception-update-5");
             }
+
             sleep(50);
             String text = update.getMessage().getText();
             long chatId = update.getMessage().getChatId();
+
             try {
                 client.execute(new SendMessage(Long.toString(chatId), text));
                 System.out.printf(
@@ -239,6 +242,7 @@ public final class Main {
         AtomicInteger ok = new AtomicInteger();
         AtomicInteger fail = new AtomicInteger();
         System.out.printf("ASYNC_SUBMIT_START ts=%d n=%d%n", System.currentTimeMillis(), n);
+
         for (int i = 0; i < n; i++) {
             CompletableFuture<?> future = client.executeAsync(new SendMessage("1", "async-" + i));
             future.whenComplete(
@@ -254,9 +258,11 @@ public final class Main {
                                         throwable.getMessage());
                             }
                         }
+
                         latch.countDown();
                     });
         }
+
         System.out.printf("ASYNC_SUBMITTED ts=%d n=%d%n", System.currentTimeMillis(), n);
         boolean finished = latch.await(180, TimeUnit.SECONDS);
         System.out.printf(
@@ -303,9 +309,11 @@ public final class Main {
         if (t instanceof RuntimeException runtimeException) {
             throw runtimeException;
         }
+
         if (t instanceof Error error) {
             throw error;
         }
+
         throw new RuntimeException(t);
     }
 

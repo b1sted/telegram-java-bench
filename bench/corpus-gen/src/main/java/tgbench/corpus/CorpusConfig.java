@@ -17,6 +17,7 @@ public record CorpusConfig(
         if (count <= 0) {
             throw new IllegalArgumentException("count must be > 0");
         }
+
         if (shareMessage < 0
                 || shareReply < 0
                 || shareCallback < 0
@@ -24,6 +25,7 @@ public record CorpusConfig(
                 || shareEdited < 0) {
             throw new IllegalArgumentException("shares must be >= 0");
         }
+
         if (shareMessage + shareReply + shareCallback + shareCommand + shareEdited <= 0) {
             throw new IllegalArgumentException("at least one share must be > 0");
         }

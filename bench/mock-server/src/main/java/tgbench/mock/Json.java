@@ -21,6 +21,7 @@ public final class Json {
             sb.append("null");
             return;
         }
+
         sb.append('"');
         escape(sb, value);
         sb.append('"');
@@ -43,6 +44,7 @@ public final class Json {
     private static void escape(StringBuilder sb, String value) {
         for (int i = 0; i < value.length(); i++) {
             char c = value.charAt(i);
+
             switch (c) {
                 case '"' -> sb.append("\\\"");
                 case '\\' -> sb.append("\\\\");

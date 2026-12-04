@@ -32,6 +32,7 @@ public final class CorpusGen {
             String key;
             String value;
             int eq = arg.indexOf('=');
+
             if (arg.startsWith("--") && eq > 0) {
                 key = arg.substring(2, eq);
                 value = arg.substring(eq + 1);
@@ -41,6 +42,7 @@ public final class CorpusGen {
             } else {
                 throw new IllegalArgumentException("Unknown argument: " + arg);
             }
+
             switch (key) {
                 case "seed" -> seed = Long.parseLong(value);
                 case "count" -> count = Integer.parseInt(value);

@@ -29,6 +29,7 @@ public final class HttpControl {
                             .build();
             HttpResponse<Void> response =
                     client.send(request, HttpResponse.BodyHandlers.discarding());
+
             if (response.statusCode() / 100 != 2) {
                 log.warn("control done returned HTTP {}", response.statusCode());
             }

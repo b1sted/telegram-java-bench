@@ -55,6 +55,7 @@ run_case() {
   fi
 
   local deadline=$((started + limit))
+
   while kill -0 "$app_pid" 2>/dev/null; do
     if [ "$(date +%s)" -ge "$deadline" ]; then
       kill "$app_pid" 2>/dev/null || true
@@ -72,6 +73,7 @@ run_case() {
   sleep 0.3
 
   local elapsed=$(( $(date +%s) - started ))
+
   {
     echo "case=$name"
     echo "app_exit=$app_exit"
@@ -79,6 +81,7 @@ run_case() {
     echo "stub_args=$stub_args"
     echo "app_opts=$app_opts"
   } > "$dir/meta.txt"
+
   echo "== $name exit=$app_exit elapsed=${elapsed}s =="
 }
 

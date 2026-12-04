@@ -78,11 +78,13 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
     protected void channelRead0(ChannelHandlerContext ctx, FullHttpRequest request) {
         state.inFlightStart();
         boolean keepAlive = HttpUtil.isKeepAlive(request);
+
         if (!request.decoderResult().isSuccess()) {
             state.recordProtocolError();
             respondBytes(ctx, keepAlive, 400, BAD_REQUEST);
             return;
         }
+
         try {
             QueryStringDecoder decoder = new QueryStringDecoder(request.uri());
             String path = decoder.path();
@@ -98,19 +100,23 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
                 respondBytes(ctx, keepAlive, 404, NOT_FOUND);
                 return;
             }
+
             BotPath botPath = parseBotPath(path);
+
             if (botPath == null) {
                 state.recordBotRequest(
                         ctx.channel(), "none", "none", protocol, request.content().readableBytes());
                 respondBytes(ctx, keepAlive, 404, NOT_FOUND);
                 return;
             }
+
             state.recordBotRequest(
                     ctx.channel(),
                     botPath.methodLower(),
                     botPath.pathCase(),
                     protocol,
                     request.content().readableBytes());
+
             if (DEBUG && botPath.methodLower().equals("getupdates")) {
                 System.out.println(
                         "DBG body=" + request.content().toString(StandardCharsets.UTF_8));
@@ -134,9 +140,11 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
             }
         } catch (Throwable t) {
             state.recordProtocolError();
+
             if (DEBUG) {
                 System.out.println("DBG request parse error: " + t);
             }
+
             respondBytes(ctx, keepAlive, 400, BAD_REQUEST);
         }
     }
@@ -146,9 +154,11 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
         if (!(cause instanceof java.io.IOException)) {
             state.recordProtocolError();
         }
+
         if (DEBUG) {
             System.out.println("DBG channel exception: " + cause);
         }
+
         FullHttpResponse response =
                 new DefaultFullHttpResponse(
                         HttpVersion.HTTP_1_1,
@@ -168,6 +178,7 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
             boolean keepAlive,
             boolean allowHold) {
         BodyParser.Params params;
+
         try {
             params =
                     BodyParser.parse(
@@ -177,6 +188,7 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
             respondBytes(ctx, keepAlive, 400, BAD_REQUEST);
             return;
         }
+
         serveGetUpdates(ctx, params, keepAlive, allowHold);
     }
 
@@ -186,17 +198,20 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
             boolean keepAlive,
             boolean allowHold) {
         long offset = params.hasOffset() ? params.offset() : Long.MIN_VALUE;
+
         if (offset == -1) {
             // Telebof's skipOldUpdates probe: return empty, change nothing.
             if (DEBUG) {
                 System.out.println("DBG getUpdates offset=-1 -> empty (state unchanged)");
             }
+
             respondBytes(ctx, keepAlive, 200, EMPTY_UPDATES);
             return;
         }
 
         state.ack(offset);
         int start = state.availableStart(offset);
+
         if (DEBUG) {
             System.out.printf(
                     "DBG getUpdates offset=%d hasTimeout=%s timeout=%d start=%d "
@@ -209,23 +224,28 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
                     state.isCompleted(),
                     state.scenario().name());
         }
+
         if (start >= state.updatesCount()) {
             boolean canHold =
                     allowHold
                             && !state.isCompleted()
                             && params.hasTimeout()
                             && params.timeout() > 0;
+
             if (canHold) {
                 long holdMs = params.timeout() * 1_000L;
                 long capSeconds = state.effectiveHoldMaxSeconds();
+
                 if (capSeconds > 0) {
                     holdMs = Math.min(holdMs, capSeconds * 1_000L);
                 }
+
                 if (holdMs > 0) {
                     new PendingPollImpl(ctx, params, keepAlive, holdMs);
                     return;
                 }
             }
+
             respondBytes(ctx, keepAlive, 200, EMPTY_UPDATES);
             return;
         }
@@ -238,12 +258,15 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
     private ByteBuf buildUpdates(ChannelHandlerContext ctx, int start, int end) {
         CompositeByteBuf composite = ctx.alloc().compositeBuffer((end - start) * 2 + 2);
         composite.addComponent(true, Unpooled.wrappedBuffer(UPDATES_PREFIX));
+
         for (int i = start; i < end; i++) {
             if (i > start) {
                 composite.addComponent(true, Unpooled.wrappedBuffer(COMMA));
             }
+
             composite.addComponent(true, Unpooled.wrappedBuffer(state.corpus().line(i)));
         }
+
         composite.addComponent(true, Unpooled.wrappedBuffer(UPDATES_SUFFIX));
         return composite;
     }
@@ -251,6 +274,7 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
     private void handleSendMessage(
             ChannelHandlerContext ctx, FullHttpRequest request, boolean keepAlive) {
         BodyParser.Params params;
+
         try {
             params =
                     BodyParser.parse(
@@ -260,6 +284,7 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
             respondBytes(ctx, keepAlive, 400, BAD_REQUEST);
             return;
         }
+
         if (!params.hasChatId() || !params.hasText()) {
             state.recordProtocolError();
             respondBytes(ctx, keepAlive, 400, BAD_REQUEST);
@@ -269,19 +294,23 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
         // Optionally inject a 429 so the bot's retry path is exercised.
         state.recordSendAttempt();
         double retryRatio = state.retryAfterRatio();
+
         if (retryRatio > 0 && ThreadLocalRandom.current().nextDouble() < retryRatio) {
             respondBytes(ctx, keepAlive, 429, RETRY_AFTER);
             return;
         }
 
         int index = state.correlate(params.text());
+
         if (DEBUG) {
             System.out.println("DBG send corr=" + index + " text=" + abbreviate(params.text()));
         }
+
         state.recordReply(index);
         int messageId = state.nextMessageId();
         byte[] body = sendMessageResult(messageId, params);
         int delayMs = state.sendMessageDelayMs();
+
         if (delayMs > 0) {
             ctx.executor()
                     .schedule(
@@ -306,11 +335,13 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
                 .append(params.chatId() < 0 ? "group" : "private")
                 .append("\"}");
         sb.append(",\"text\":");
+
         if (params.textJsonLiteral() != null) {
             sb.append(params.textJsonLiteral());
         } else {
             Json.string(sb, params.text());
         }
+
         sb.append("}}");
         return sb.toString().getBytes(StandardCharsets.UTF_8);
     }
@@ -324,6 +355,7 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
             boolean keepAlive) {
         state.addBytesIn(request.content().readableBytes());
         String action = decoder.path().substring("/_control/".length());
+
         switch (action) {
             case "reset" -> {
                 state.reset(true);
@@ -354,17 +386,21 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
     private void handleScenario(
             ChannelHandlerContext ctx, FullHttpRequest request, boolean keepAlive) {
         BodyParser.ScenarioParams params;
+
         try {
             params = BodyParser.parseScenario(request.content());
         } catch (Throwable t) {
             respondBytes(ctx, keepAlive, 400, BAD_REQUEST);
             return;
         }
+
         String name = params.name().toLowerCase(Locale.ROOT);
+
         if (!name.equals("s1") && !name.equals("s2") && !name.equals("s3")) {
             respondBytes(ctx, keepAlive, 400, BAD_REQUEST);
             return;
         }
+
         int updates = name.equals("s3") ? 0 : params.updates();
         Scenario scenario =
                 new Scenario(
@@ -413,6 +449,7 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
                 decoder.parameters().getOrDefault("timeoutSec", java.util.List.of()).stream()
                         .findFirst()
                         .orElse(null);
+
         if (value != null && !value.isBlank()) {
             try {
                 timeoutSec = Double.parseDouble(value);
@@ -421,6 +458,7 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
                 return;
             }
         }
+
         AtomicBoolean responded = new AtomicBoolean();
         Runnable reply =
                 () -> {
@@ -433,10 +471,12 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
                                         .getBytes(StandardCharsets.UTF_8));
                     }
                 };
+
         if (state.isCompleted() || timeoutSec <= 0) {
             reply.run();
             return;
         }
+
         CompletableFuture<Void> completion = state.completionFuture();
         completion.whenComplete((ignored, error) -> ctx.executor().execute(reply));
         long timeoutMs = (long) (timeoutSec * 1_000.0);
@@ -449,17 +489,21 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
                 decoder.parameters().getOrDefault("path", java.util.List.of()).stream()
                         .findFirst()
                         .orElse(null);
+
         if (value == null || value.isBlank()) {
             respondBytes(ctx, keepAlive, 400, BAD_REQUEST);
             return;
         }
+
         Path path;
+
         try {
             path = Path.of(value);
         } catch (Throwable t) {
             respondBytes(ctx, keepAlive, 400, BAD_REQUEST);
             return;
         }
+
         CompletableFuture.runAsync(
                 () -> {
                     try {
@@ -514,6 +558,7 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
         state.addBytesOut(body.readableBytes());
         state.inFlightEnd();
         ChannelFuture future = ctx.writeAndFlush(response);
+
         if (!keepAlive) {
             future.addListener(ChannelFutureListener.CLOSE);
         }
@@ -523,21 +568,27 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
         if (value == null) {
             return "null";
         }
+
         String oneLine = value.replace('\n', ' ').replace('\r', ' ');
         return oneLine.length() <= 80 ? oneLine : oneLine.substring(0, 80) + "...";
     }
 
     private static BotPath parseBotPath(String path) {
         String[] segments = path.split("/", -1);
+
         if (segments.length < 3 || !segments[1].toLowerCase(Locale.ROOT).startsWith("bot")) {
             return null;
         }
+
         String method = segments[2];
+
         if (method.isEmpty()) {
             return null;
         }
+
         String lower = method.toLowerCase(Locale.ROOT);
         String pathCase;
+
         if (method.equals(lower)) {
             pathCase = "lower";
         } else if (method.equals(method.toUpperCase(Locale.ROOT))) {
@@ -545,6 +596,7 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
         } else {
             pathCase = "mixed";
         }
+
         return new BotPath(lower, pathCase);
     }
 

@@ -93,25 +93,33 @@ public final class Main {
             ExecutorService handlers)
             throws Exception {
         long offset = 0L;
+
         while (!lifecycle.isFinished()) {
             JsonNode response = getUpdates(client, mapper, config, offset);
+
             if (response == null) {
                 sleep(50);
                 continue;
             }
+
             JsonNode result = response.path("result");
+
             if (!result.isArray()) {
                 log.warn("getUpdates result is not an array: {}", result);
                 sleep(100);
                 continue;
             }
+
             // Advance the offset monotonically, even if a batch arrives out of order.
             long nextOffset = offset;
+
             for (JsonNode update : result) {
                 long updateId = update.path("update_id").asLong(-1L);
+
                 if (updateId >= 0) {
                     nextOffset = Math.max(nextOffset, updateId + 1);
                 }
+
                 try {
                     UpdateView view = toView(update);
                     handlers.execute(() -> handler.handle(view));
@@ -119,6 +127,7 @@ public final class Main {
                     lifecycle.onError(updateId, t);
                 }
             }
+
             offset = nextOffset;
         }
     }
@@ -138,20 +147,25 @@ public final class Main {
                             .build();
             HttpResponse<String> response =
                     client.send(request, HttpResponse.BodyHandlers.ofString());
+
             if (response.statusCode() != 200) {
                 log.warn("getUpdates HTTP {}: {}", response.statusCode(), response.body());
                 return null;
             }
+
             JsonNode node = mapper.readTree(response.body());
+
             if (!node.path("ok").asBoolean(false)) {
                 log.warn("getUpdates ok=false: {}", response.body());
                 return null;
             }
+
             return node;
         } catch (IOException | InterruptedException e) {
             if (e instanceof InterruptedException) {
                 Thread.currentThread().interrupt();
             }
+
             log.warn("getUpdates failed: {}", e.toString());
             return null;
         }
@@ -181,6 +195,7 @@ public final class Main {
                                 fail.accept(error);
                                 return;
                             }
+
                             try {
                                 checkSendResponse(mapper, response.statusCode(), response.body());
                                 ok.run();
@@ -207,7 +222,9 @@ public final class Main {
         if (status != 200) {
             throw new IOException("sendMessage HTTP " + status + ": " + body);
         }
+
         JsonNode node = mapper.readTree(body);
+
         if (!node.path("ok").asBoolean(false)) {
             throw new IOException("sendMessage ok=false: " + body);
         }
@@ -217,14 +234,17 @@ public final class Main {
     private static UpdateView toView(JsonNode update) {
         long updateId = update.path("update_id").asLong(-1L);
         JsonNode message;
+
         if (update.hasNonNull("message")) {
             message = update.get("message");
             return messageView(updateId, "message", message);
         }
+
         if (update.hasNonNull("edited_message")) {
             message = update.get("edited_message");
             return messageView(updateId, "edited_message", message);
         }
+
         if (update.hasNonNull("callback_query")) {
             JsonNode callback = update.get("callback_query");
             JsonNode callbackMessage = callback.path("message");
@@ -237,6 +257,7 @@ public final class Main {
                     callbackMessage.isObject() ? arraySize(callbackMessage.path("entities")) : 0;
             return new UpdateView(updateId, "callback_query", chatId, fromId, textLength, entities);
         }
+
         return new UpdateView(updateId, "other", null, null, 0, 0);
     }
 
@@ -252,10 +273,13 @@ public final class Main {
         if (node == null || node.isMissingNode() || node.isNull()) {
             return null;
         }
+
         JsonNode id = node.path("id");
+
         if (id.isNumber()) {
             return id.asLong();
         }
+
         if (id.isTextual()) {
             try {
                 return Long.parseLong(id.asText());
@@ -263,6 +287,7 @@ public final class Main {
                 return null;
             }
         }
+
         return null;
     }
 

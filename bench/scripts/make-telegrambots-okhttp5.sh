@@ -10,9 +10,11 @@ PENGRAD_LIB="$ROOT/bot-pengrad/build/install/bot-pengrad/lib"
 DEST="$ROOT/build/telegrambots-okhttp5"
 
 rm -rf "$DEST"
+
 cp -r "$SRC" "$DEST"
 
 cd "$DEST/lib"
+
 rm -f \
   okhttp-4.12.0.jar \
   okio-jvm-3.6.0.jar \
@@ -30,6 +32,7 @@ cp \
   .
 
 SCRIPT="$DEST/bin/bot-telegrambots"
+
 # shellcheck disable=SC2016  # $APP_HOME is a literal token in the generated launcher.
 sed -i \
   -e 's#okhttp-4\.12\.0\.jar#okhttp-jvm-5.3.2.jar#g' \

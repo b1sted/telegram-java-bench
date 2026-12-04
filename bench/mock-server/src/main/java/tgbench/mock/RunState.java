@@ -144,6 +144,7 @@ public final class RunState {
 
     public void reset(boolean clearScenario) {
         cancelPending();
+
         synchronized (lock) {
             resetLocked(clearScenario);
         }
@@ -161,6 +162,7 @@ public final class RunState {
             this.firstUnacked = 0;
             this.runStartNs = System.nanoTime();
         }
+
         // Wake long polls so they can immediately see the new scenario.
         flushPending();
     }
@@ -197,6 +199,7 @@ public final class RunState {
         uncorrelatedSends = 0;
         latency.reset();
         resetMetrics();
+
         if (clearScenario) {
             scenario = Scenario.NONE;
             updatesCount = 0;
@@ -219,9 +222,11 @@ public final class RunState {
         maxInFlight.set(inFlight.get());
         closedConnReqDist.clear();
         closedBotConnReqDist.clear();
+
         for (Conn conn : connections) {
             conn.requests = 0;
         }
+
         messageId.set(1);
     }
 
@@ -237,20 +242,24 @@ public final class RunState {
 
     public void onConnectionClose(Channel channel) {
         Conn conn = channel.attr(CONN).getAndSet(null);
+
         if (conn != null) {
             connections.remove(conn);
             closedConnReqDist.computeIfAbsent(conn.requests, k -> new LongAdder()).increment();
+
             if (conn.bot) {
                 closedBotConnReqDist
                         .computeIfAbsent(conn.requests, k -> new LongAdder())
                         .increment();
             }
         }
+
         activeConnections.decrementAndGet();
     }
 
     public void onRequest(Channel channel, String protocol) {
         Conn conn = channel.attr(CONN).get();
+
         if (conn != null) {
             conn.requests++;
             conn.protocol = protocol;
@@ -260,19 +269,23 @@ public final class RunState {
     public void recordBotRequest(
             Channel channel, String methodLower, String pathCase, String protocol, int bodyBytes) {
         methodCounts.computeIfAbsent(methodLower, k -> new LongAdder()).increment();
+
         switch (pathCase) {
             case "lower" -> caseLower.increment();
             case "upper" -> caseUpper.increment();
             case "mixed" -> caseMixed.increment();
             default -> caseNone.increment();
         }
+
         httpVersions.computeIfAbsent(protocol, k -> new LongAdder()).increment();
         bytesIn.add(bodyBytes);
         Conn conn = channel.attr(CONN).get();
+
         if (conn != null && !conn.bot) {
             conn.bot = true;
             botConnectionsOpened.increment();
         }
+
         onRequest(channel, protocol);
     }
 
@@ -301,12 +314,15 @@ public final class RunState {
     public int availableStart(long offset) {
         synchronized (lock) {
             int start = firstUnacked;
+
             if (offset > corpus.baseId()) {
                 long index = offset - corpus.baseId();
+
                 if (index > start) {
                     start = (int) Math.min(updatesCount, index);
                 }
             }
+
             return Math.min(start, updatesCount);
         }
     }
@@ -322,12 +338,16 @@ public final class RunState {
         if (offset <= 0) {
             return;
         }
+
         synchronized (lock) {
             long index = offset - corpus.baseId();
+
             if (index <= 0) {
                 return;
             }
+
             int ack = (int) Math.min(updatesCount, index);
+
             if (ack > firstUnacked) {
                 firstUnacked = ack;
             }
@@ -338,30 +358,40 @@ public final class RunState {
         if (start >= end) {
             return;
         }
+
         synchronized (lock) {
             long now = System.nanoTime() - runStartNs;
             int to = Math.min(end, updatesCount);
+
             for (int i = start; i < to; i++) {
                 deliveries[i]++;
+
                 if (firstDeliveredNs[i] < 0) {
                     firstDeliveredNs[i] = now;
+
                     if (uniqueDelivered == 0) {
                         firstDeliveryNs = now;
                     }
+
                     uniqueDelivered++;
+
                     if (i >= warmupUpdates) {
                         if (windowFirstDeliveryNs == 0) {
                             windowFirstDeliveryNs = now;
                         }
+
                         windowUniqueDelivered++;
                     }
                 }
+
                 if (deliveries[i] == 2) {
                     updatesRedelivered++;
                 }
+
                 if (deliveries[i] > 1) {
                     redeliveries++;
                 }
+
                 lastDeliveryNs = now;
             }
         }
@@ -375,64 +405,82 @@ public final class RunState {
         if (text == null) {
             return -1;
         }
+
         int limit = Math.min(text.length(), 64);
         int base = corpus.baseId();
         int count = updatesCount;
+
         for (int i = 0; i < limit; i++) {
             if (text.charAt(i) != 'u') {
                 continue;
             }
+
             int j = i + 1;
             long value = 0;
             int digits = 0;
+
             while (j < text.length() && digits < 10) {
                 char c = text.charAt(j);
+
                 if (c < '0' || c > '9') {
                     break;
                 }
+
                 value = value * 10 + (c - '0');
                 j++;
                 digits++;
             }
+
             if (digits > 0 && j < text.length() && text.charAt(j) == ':') {
                 long index = value - base;
+
                 if (index >= 0 && index < count) {
                     return (int) index;
                 }
             }
         }
+
         return -1;
     }
 
     public void recordReply(int index) {
         synchronized (lock) {
             long now = System.nanoTime() - runStartNs;
+
             if (index >= 0 && index < updatesCount) {
                 replies[index]++;
+
                 if (firstReplyNs[index] < 0) {
                     firstReplyNs[index] = now;
                     uniqueReplied++;
+
                     if (uniqueReplied == 1) {
                         firstReplyNsGlobal = now;
                     }
+
                     if (index >= warmupUpdates) {
                         windowUniqueReplied++;
                         windowLastReplyNs = now;
+
                         if (firstDeliveredNs[index] >= 0) {
                             latency.recordValue(Math.max(0L, now - firstDeliveredNs[index]));
                         }
                     }
                 }
+
                 if (replies[index] == 2) {
                     duplicates++;
                 }
             } else {
                 uncorrelatedSends++;
             }
+
             sendMessages++;
+
             if (sendMessages == 1) {
                 firstSendNs = now;
             }
+
             lastSendNs = now;
             lastReplyNs = now;
             maybeCompleteLocked();
@@ -461,7 +509,9 @@ public final class RunState {
         if (completed) {
             return;
         }
+
         boolean finish = doneReceived;
+
         if (!finish && updatesCount > 0) {
             // Completion is defined by unique correlated replies, never by the
             // raw sendMessage count: duplicates must not hide lost updates.
@@ -470,6 +520,7 @@ public final class RunState {
             // s3 has no updates; there the expected send count is the goal.
             finish = sendMessages >= scenario.expectedSends();
         }
+
         if (finish) {
             completed = true;
             completion.complete(null);
@@ -528,6 +579,7 @@ public final class RunState {
             if (pending.isEmpty()) {
                 return List.of();
             }
+
             List<PendingPoll> copy = new ArrayList<>(pending);
             pending.clear();
             return copy;
@@ -772,6 +824,7 @@ public final class RunState {
 
     private static void appendPercentile(StringBuilder sb, String key, long nanos, boolean millis) {
         Json.key(sb, key);
+
         if (millis) {
             Json.number(sb, nanos / 1_000_000.0);
         } else {
@@ -783,9 +836,11 @@ public final class RunState {
         sb.append('{');
         Json.key(sb, "total");
         long total = 0;
+
         for (LongAdder adder : methodCounts.values()) {
             total += adder.sum();
         }
+
         sb.append(total);
         sb.append(',');
         Json.key(sb, "by_method");
@@ -793,13 +848,16 @@ public final class RunState {
         TreeMap<String, Long> methods = new TreeMap<>();
         methodCounts.forEach((k, v) -> methods.put(k, v.sum()));
         int i = 0;
+
         for (Map.Entry<String, Long> e : methods.entrySet()) {
             if (i++ > 0) {
                 sb.append(',');
             }
+
             Json.key(sb, e.getKey());
             sb.append(e.getValue());
         }
+
         sb.append('}');
         sb.append(',');
         Json.key(sb, "by_case");
@@ -825,13 +883,16 @@ public final class RunState {
         TreeMap<String, Long> versions = new TreeMap<>();
         httpVersions.forEach((k, v) -> versions.put(k, v.sum()));
         i = 0;
+
         for (Map.Entry<String, Long> e : versions.entrySet()) {
             if (i++ > 0) {
                 sb.append(',');
             }
+
             Json.key(sb, e.getKey());
             sb.append(e.getValue());
         }
+
         sb.append('}');
         sb.append('}');
     }
@@ -857,17 +918,22 @@ public final class RunState {
         sb.append('{');
         TreeMap<Integer, Integer> distribution = new TreeMap<>();
         closedConnReqDist.forEach((k, v) -> distribution.merge(k, (int) v.sum(), Integer::sum));
+
         for (Conn conn : connections) {
             distribution.merge(conn.requests, 1, Integer::sum);
         }
+
         int i = 0;
+
         for (Map.Entry<Integer, Integer> e : distribution.entrySet()) {
             if (i++ > 0) {
                 sb.append(',');
             }
+
             Json.key(sb, Integer.toString(e.getKey()));
             sb.append(e.getValue());
         }
+
         sb.append('}');
         sb.append(',');
         Json.key(sb, "bot_requests_per_connection");
@@ -875,19 +941,24 @@ public final class RunState {
         TreeMap<Integer, Integer> botDistribution = new TreeMap<>();
         closedBotConnReqDist.forEach(
                 (k, v) -> botDistribution.merge(k, (int) v.sum(), Integer::sum));
+
         for (Conn conn : connections) {
             if (conn.bot) {
                 botDistribution.merge(conn.requests, 1, Integer::sum);
             }
         }
+
         i = 0;
+
         for (Map.Entry<Integer, Integer> e : botDistribution.entrySet()) {
             if (i++ > 0) {
                 sb.append(',');
             }
+
             Json.key(sb, Integer.toString(e.getKey()));
             sb.append(e.getValue());
         }
+
         sb.append('}');
         sb.append('}');
     }
@@ -903,6 +974,7 @@ public final class RunState {
         long[] replied;
         int[] deliveryCounts;
         int[] replyCounts;
+
         synchronized (lock) {
             count = updatesCount;
             base = corpus.baseId();
@@ -911,12 +983,16 @@ public final class RunState {
             deliveryCounts = Arrays.copyOf(deliveries, count);
             replyCounts = Arrays.copyOf(replies, count);
         }
+
         Path parent = path.getParent();
+
         if (parent != null) {
             Files.createDirectories(parent);
         }
+
         try (BufferedWriter writer = Files.newBufferedWriter(path, StandardCharsets.UTF_8)) {
             writer.write("update_id,t_delivered_ns,t_first_reply_ns,deliveries,replies\n");
+
             for (int i = 0; i < count; i++) {
                 writer.write(Integer.toString(base + i));
                 writer.write(',');
@@ -930,11 +1006,13 @@ public final class RunState {
                 writer.write('\n');
             }
         }
+
         return count;
     }
 
     private static void updateMax(AtomicInteger max, int value) {
         int previous;
+
         while (value > (previous = max.get()) && !max.compareAndSet(previous, value)) {
             // retry
         }

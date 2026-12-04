@@ -50,13 +50,16 @@ public final class Main {
         BotLifecycle lifecycle = new BotLifecycle(config);
         boolean tuned = config.mode().equals("tuned");
         Limits limits = new Limits(config);
+
         if (tuned) {
             // There is no safe tuned mode: numThreads>1 hits the shared
             // Request.Builder race, virtual threads hang in OkHttp 5.0.0-alpha.12.
             log.warn("MODE=tuned for Telebof is numThreads=1 (tuned_supported=false)");
         }
+
         // BotLog logs request/response bodies at INFO. WARNING keeps them out.
         BotLog.setLogLevel(Level.WARNING);
+
         try {
             int numThreads = tuned ? 1 : config.telebofNumThreads();
             boolean useVirtual =
@@ -103,6 +106,7 @@ public final class Main {
             CommonHandler handler = new CommonHandler(config, sync, lifecycle, limits);
             lifecycle.start();
             boolean useFilter = useRecordingFilter(config);
+
             if (useFilter) {
                 bot.onMessage(Main::record, (ctx, message) -> handleMessage(handler, message));
                 bot.onEditedMessage(
@@ -135,6 +139,7 @@ public final class Main {
                                         new UpdateMeta(ordinal.incrementAndGet(), "callback_query"),
                                         callback));
             }
+
             bot.startPolling();
             log.info(
                     "polling started (mode={}, filter={}, numThreads={}, virtual={})",
@@ -149,19 +154,25 @@ public final class Main {
 
     private static boolean record(Filter filter) {
         Update update = updateOf(filter);
+
         if (update == null) {
             return true;
         }
+
         long id = update.getUpdateId();
+
         if (update.getMessage() != null) {
             META.put(update.getMessage(), new UpdateMeta(id, "message"));
         }
+
         if (update.getEditedMessage() != null) {
             META.put(update.getEditedMessage(), new UpdateMeta(id, "edited_message"));
         }
+
         if (update.getCallbackQuery() != null) {
             META.put(update.getCallbackQuery(), new UpdateMeta(id, "callback_query"));
         }
+
         return true;
     }
 
@@ -233,6 +244,7 @@ public final class Main {
         if (FILTER_UPDATE == null) {
             return null;
         }
+
         try {
             return (Update) FILTER_UPDATE.get(filter);
         } catch (IllegalAccessException e) {

@@ -64,19 +64,23 @@ class CorpusGeneratorTest {
         assertEquals(2_000, lines.size());
 
         long entities = 0;
+
         for (int i = 0; i < lines.size(); i++) {
             JsonObject update = JsonParser.parseString(lines.get(i)).getAsJsonObject();
             assertEquals(CorpusGenerator.BASE_UPDATE_ID + i, update.get("update_id").getAsInt());
 
             int payloads = 0;
+
             if (update.has("message")) {
                 payloads++;
                 entities += checkMessage(update.getAsJsonObject("message"), false);
             }
+
             if (update.has("edited_message")) {
                 payloads++;
                 entities += checkMessage(update.getAsJsonObject("edited_message"), true);
             }
+
             if (update.has("callback_query")) {
                 payloads++;
                 JsonObject callback = update.getAsJsonObject("callback_query");
@@ -85,8 +89,10 @@ class CorpusGeneratorTest {
                 assertNotNull(callback.get("data"));
                 entities += checkMessage(callback.getAsJsonObject("message"), false);
             }
+
             assertEquals(1, payloads, "exactly one update payload");
         }
+
         assertEquals(result.entities(), entities);
     }
 
@@ -99,13 +105,17 @@ class CorpusGeneratorTest {
         List<String> lines = Files.readAllLines(result.jsonl(), StandardCharsets.UTF_8);
 
         int commands = 0;
+
         for (String line : lines) {
             JsonObject update = JsonParser.parseString(line).getAsJsonObject();
+
             if (!update.has("message")) {
                 continue;
             }
+
             JsonObject message = update.getAsJsonObject("message");
             String text = message.get("text").getAsString();
+
             if (text.startsWith("/cmd")) {
                 commands++;
                 int id = update.get("update_id").getAsInt();
@@ -118,6 +128,7 @@ class CorpusGeneratorTest {
                 assertEquals(0, first.get("offset").getAsInt());
             }
         }
+
         assertTrue(commands > 0);
         assertEquals(result.commands(), commands);
     }
@@ -128,11 +139,14 @@ class CorpusGeneratorTest {
         assertNotNull(message.get("chat"));
         String text = message.get("text").getAsString();
         assertTrue(text.length() <= 4_096, "text is within Telegram limit");
+
         if (edited) {
             assertNotNull(message.get("edit_date"));
         }
+
         JsonArray entities = message.getAsJsonArray("entities");
         assertNotNull(entities);
+
         for (JsonElement element : entities) {
             JsonObject entity = element.getAsJsonObject();
             String type = entity.get("type").getAsString();
@@ -152,22 +166,28 @@ class CorpusGeneratorTest {
                             + ") in "
                             + text.length());
         }
+
         long count = entities.size();
+
         if (message.has("reply_to_message")) {
             count += checkMessage(message.getAsJsonObject("reply_to_message"), false);
         }
+
         return count;
     }
 
     private static String sha256(Path file) throws Exception {
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
+
         try (var in = Files.newInputStream(file)) {
             byte[] buffer = new byte[1 << 16];
             int n;
+
             while ((n = in.read(buffer)) >= 0) {
                 digest.update(buffer, 0, n);
             }
         }
+
         return HexFormat.of().formatHex(digest.digest());
     }
 }
