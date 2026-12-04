@@ -14,14 +14,14 @@ Every number below is taken from the listed run directories; `runs_glob` is rela
 | pengrad cold cpu_us_per_event | 34.00 us | 10/10 | 20261204-041344/pengrad-naive-s1a-t1-c0-p0-w0-n50000-* |
 | pengrad warm 5000 throughput_window | 50312.7 events/s | 10/10 | 20261204-041344/pengrad-naive-s1a-t1-c0-p0-w5000-n50000-* |
 | pengrad warm 5000 cpu_us_per_event | 28.00 us | 10/10 | 20261204-041344/pengrad-naive-s1a-t1-c0-p0-w5000-n50000-* |
-| telebof tt2 cold throughput_window | 49290.0 events/s | 10/10 | 20261204-041344/telebof-naive-s1a-t1-c0-p0-w0-n50000-tt2-* |
-| telebof tt2 cold cpu_us_per_event | 35.00 us | 10/10 | 20261204-041344/telebof-naive-s1a-t1-c0-p0-w0-n50000-tt2-* |
-| telebof tt2 warm 5000 throughput_window | 51315.9 events/s | 10/10 | 20261204-041344/telebof-naive-s1a-t1-c0-p0-w5000-n50000-tt2-* |
-| telebof tt2 warm 5000 cpu_us_per_event | 31.11 us | 10/10 | 20261204-041344/telebof-naive-s1a-t1-c0-p0-w5000-n50000-tt2-* |
-| telegrambots cold throughput_window | 45332.5 events/s | 10/10 | 20261204-041344/telegrambots-naive-s1a-t1-c0-p0-w0-n50000-* |
-| telegrambots cold cpu_us_per_event | 47.20 us | 10/10 | 20261204-041344/telegrambots-naive-s1a-t1-c0-p0-w0-n50000-* |
-| telegrambots warm 5000 throughput_window | 47926.7 events/s | 10/10 | 20261204-041344/telegrambots-naive-s1a-t1-c0-p0-w5000-n50000-* |
-| telegrambots warm 5000 cpu_us_per_event | 40.11 us | 10/10 | 20261204-041344/telegrambots-naive-s1a-t1-c0-p0-w5000-n50000-* |
+| Telebof tt2 cold throughput_window | 49290.0 events/s | 10/10 | 20261204-041344/telebof-naive-s1a-t1-c0-p0-w0-n50000-tt2-* |
+| Telebof tt2 cold cpu_us_per_event | 35.00 us | 10/10 | 20261204-041344/telebof-naive-s1a-t1-c0-p0-w0-n50000-tt2-* |
+| Telebof tt2 warm 5000 throughput_window | 51315.9 events/s | 10/10 | 20261204-041344/telebof-naive-s1a-t1-c0-p0-w5000-n50000-tt2-* |
+| Telebof tt2 warm 5000 cpu_us_per_event | 31.11 us | 10/10 | 20261204-041344/telebof-naive-s1a-t1-c0-p0-w5000-n50000-tt2-* |
+| TelegramBots cold throughput_window | 45332.5 events/s | 10/10 | 20261204-041344/telegrambots-naive-s1a-t1-c0-p0-w0-n50000-* |
+| TelegramBots cold cpu_us_per_event | 47.20 us | 10/10 | 20261204-041344/telegrambots-naive-s1a-t1-c0-p0-w0-n50000-* |
+| TelegramBots warm 5000 throughput_window | 47926.7 events/s | 10/10 | 20261204-041344/telegrambots-naive-s1a-t1-c0-p0-w5000-n50000-* |
+| TelegramBots warm 5000 cpu_us_per_event | 40.11 us | 10/10 | 20261204-041344/telegrambots-naive-s1a-t1-c0-p0-w5000-n50000-* |
 | baseline N=5000 throughput_window | 16807.7 events/s | 10/10 | 20261204-041344/baseline-naive-s1b-t8-c0-p0-w0-n5000-* |
 | baseline N=5000 valid fraction | 100% | 10/10 | 20261204-041344/baseline-naive-s1b-t8-c0-p0-w0-n5000-* |
 | baseline N=50000 throughput_window | 32456.5 events/s | 10/10 | 20261204-041344/baseline-naive-s1b-t8-c0-p0-w0-n50000-* |
@@ -30,12 +30,12 @@ Every number below is taken from the listed run directories; `runs_glob` is rela
 | pengrad N=5000 valid fraction | 100% | 10/10 | 20261204-041344/pengrad-naive-s1b-t1-c0-p0-w0-n5000-* |
 | pengrad N=50000 throughput_window | 18198.7 events/s | 10/10 | 20261204-041344/pengrad-naive-s1b-t1-c0-p0-w0-n50000-* |
 | pengrad N=50000 valid fraction | 100% | 10/10 | 20261204-041344/pengrad-naive-s1b-t1-c0-p0-w0-n50000-* |
-| telebof tt1 N=5000 throughput_window | 9231.1 events/s | 21/30 | 20261204-041344/telebof-naive-s1b-t1-c0-p0-w0-n5000-tt1-* |
-| telebof tt1 N=5000 valid fraction | 70% | 21/30 | 20261204-041344/telebof-naive-s1b-t1-c0-p0-w0-n5000-tt1-* |
-| telegrambots N=5000 throughput_window | 7926.1 events/s | 10/10 | 20261204-041344/telegrambots-naive-s1b-t1-c0-p0-w0-n5000-* |
-| telegrambots N=5000 valid fraction | 100% | 10/10 | 20261204-041344/telegrambots-naive-s1b-t1-c0-p0-w0-n5000-* |
-| telegrambots N=50000 throughput_window | 20628.5 events/s | 10/10 | 20261204-041344/telegrambots-naive-s1b-t1-c0-p0-w0-n50000-* |
-| telegrambots N=50000 valid fraction | 100% | 10/10 | 20261204-041344/telegrambots-naive-s1b-t1-c0-p0-w0-n50000-* |
+| Telebof tt1 N=5000 throughput_window | 9231.1 events/s | 21/30 | 20261204-041344/telebof-naive-s1b-t1-c0-p0-w0-n5000-tt1-* |
+| Telebof tt1 N=5000 valid fraction | 70% | 21/30 | 20261204-041344/telebof-naive-s1b-t1-c0-p0-w0-n5000-tt1-* |
+| TelegramBots N=5000 throughput_window | 7926.1 events/s | 10/10 | 20261204-041344/telegrambots-naive-s1b-t1-c0-p0-w0-n5000-* |
+| TelegramBots N=5000 valid fraction | 100% | 10/10 | 20261204-041344/telegrambots-naive-s1b-t1-c0-p0-w0-n5000-* |
+| TelegramBots N=50000 throughput_window | 20628.5 events/s | 10/10 | 20261204-041344/telegrambots-naive-s1b-t1-c0-p0-w0-n50000-* |
+| TelegramBots N=50000 valid fraction | 100% | 10/10 | 20261204-041344/telegrambots-naive-s1b-t1-c0-p0-w0-n50000-* |
 | s2 tuned baseline THREADS=1 | 19.8 events/s | 5/5 | 20261204-041344/baseline-tuned-s2-t1-c1-p1-w50-n500-* |
 | s2 tuned baseline THREADS=10 | 197.5 events/s | 5/5 | 20261204-041344/baseline-tuned-s2-t10-c10-p10-w200-n2000-* |
 | s2 tuned baseline THREADS=200 | 3854.0 events/s | 5/5 | 20261204-041344/baseline-tuned-s2-t200-c200-p200-w500-n5000-* |
