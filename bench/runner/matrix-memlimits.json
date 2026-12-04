@@ -1,0 +1,24 @@
+{
+  "corpus": "corpus/corpus-50000.jsonl",
+  "pause_sec": 3,
+  "java_opts": ["-Xms2g", "-Xmx2g", "-XX:+UseG1GC"],
+  "mock": {
+    "event_loops": 4,
+    "hold_max_seconds": 1,
+    "java_opts": ["-Xms2g", "-Xmx2g", "-XX:+UseG1GC"]
+  },
+  "cpu": {},
+  "runs": [
+    {"bot": "baseline", "mode": "naive", "scenario": "s1b", "threads": 8, "updates": 50000, "warmup": 0, "runs": 5, "java_opts": ["-Xms1g", "-Xmx1g", "-XX:+UseG1GC"], "tag": "heap1g"},
+    {"bot": "pengrad", "mode": "naive", "scenario": "s1b", "threads": 1, "updates": 50000, "warmup": 0, "runs": 5, "java_opts": ["-Xms1g", "-Xmx1g", "-XX:+UseG1GC"], "tag": "heap1g"},
+    {"bot": "telegrambots", "mode": "naive", "scenario": "s1b", "threads": 1, "updates": 50000, "warmup": 0, "runs": 5, "java_opts": ["-Xms1g", "-Xmx1g", "-XX:+UseG1GC"], "tag": "heap1g"},
+
+    {"bot": "baseline", "mode": "naive", "scenario": "s1b", "threads": 8, "updates": 50000, "warmup": 0, "runs": 5, "java_opts": ["-Xms512m", "-Xmx512m", "-XX:+UseG1GC"], "tag": "heap512m"},
+    {"bot": "pengrad", "mode": "naive", "scenario": "s1b", "threads": 1, "updates": 50000, "warmup": 0, "runs": 5, "java_opts": ["-Xms512m", "-Xmx512m", "-XX:+UseG1GC"], "tag": "heap512m"},
+    {"bot": "telegrambots", "mode": "naive", "scenario": "s1b", "threads": 1, "updates": 50000, "warmup": 0, "runs": 5, "java_opts": ["-Xms512m", "-Xmx512m", "-XX:+UseG1GC"], "tag": "heap512m"},
+
+    {"bot": "baseline", "mode": "naive", "scenario": "s1b", "threads": 8, "updates": 50000, "warmup": 0, "runs": 5, "java_opts": ["-Xms256m", "-Xmx256m", "-XX:+UseG1GC"], "tag": "heap256m"},
+    {"bot": "pengrad", "mode": "naive", "scenario": "s1b", "threads": 1, "updates": 50000, "warmup": 0, "runs": 5, "java_opts": ["-Xms256m", "-Xmx256m", "-XX:+UseG1GC"], "tag": "heap256m"},
+    {"bot": "telegrambots", "mode": "naive", "scenario": "s1b", "threads": 1, "updates": 50000, "warmup": 0, "runs": 5, "java_opts": ["-Xms256m", "-Xmx256m", "-XX:+UseG1GC"], "tag": "heap256m"}
+  ]
+}
