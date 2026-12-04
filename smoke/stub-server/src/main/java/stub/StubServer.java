@@ -88,11 +88,14 @@ public final class StubServer {
         // Command-line options override the environment-derived defaults above.
         for (String arg : args) {
             int eq = arg.indexOf('=');
+
             if (!arg.startsWith("--") || eq < 0) {
                 continue;
             }
+
             String key = arg.substring(2, eq);
             String value = arg.substring(eq + 1);
+
             switch (key) {
                 case "port" -> port = Integer.parseInt(value);
                 case "updates" -> updates = Integer.parseInt(value);
@@ -105,9 +108,11 @@ public final class StubServer {
                 case "label" -> label = value;
                 case "log" -> {
                     Path p = Paths.get(value);
+
                     if (p.getParent() != null) {
                         Files.createDirectories(p.getParent());
                     }
+
                     logWriter =
                             new PrintWriter(
                                     Files.newBufferedWriter(p, StandardCharsets.UTF_8), true);
@@ -154,9 +159,11 @@ public final class StubServer {
                         new Thread(
                                 () -> {
                                     log("SHUTDOWN " + summary());
+
                                     if (server != null) {
                                         server.stop(0);
                                     }
+
                                     if (logWriter != null) {
                                         logWriter.flush();
                                         logWriter.close();
@@ -197,6 +204,7 @@ public final class StubServer {
         int active = activeRequests.incrementAndGet();
         maxActiveRequests.accumulateAndGet(active, Math::max);
         long started = System.currentTimeMillis();
+
         try {
             // Capture request metadata before routing.
             totalRequests.incrementAndGet();
@@ -232,14 +240,18 @@ public final class StubServer {
             String[] segments = rawPath.split("/");
             String token = null;
             String methodName = null;
+
             if (segments.length >= 2 && segments[1].toLowerCase(Locale.ROOT).startsWith("bot")) {
                 token = segments[1].substring(3);
+
                 if (segments.length >= 3 && !segments[2].isEmpty()) {
                     methodName = segments[2];
                 }
             }
+
             String methodLower = methodName == null ? "" : methodName.toLowerCase(Locale.ROOT);
             String pathCase;
+
             if (methodName == null) {
                 pathCase = "none";
             } else if (methodName.equals(methodLower)) {
@@ -249,6 +261,7 @@ public final class StubServer {
             } else {
                 pathCase = "mixed";
             }
+
             if (methodName != null) {
                 methodsSeen.computeIfAbsent(methodName, k -> new AtomicInteger()).incrementAndGet();
             }
@@ -299,6 +312,7 @@ public final class StubServer {
                 }
                 case "sendmessage" -> {
                     sendCount.incrementAndGet();
+
                     if (send429) {
                         send(
                                 exchange,
@@ -309,26 +323,32 @@ public final class StubServer {
                                 methodName);
                         return;
                     }
+
                     if (sendDelayMs > 0) {
                         sleep(sendDelayMs);
                     }
+
                     String chatId = params.getOrDefault("chat_id", "0");
                     String text = params.getOrDefault("text", "");
                     send(exchange, 200, sendMessageResult(chatId, text), methodName);
                 }
                 case "getupdates" -> {
                     getUpdatesCount.incrementAndGet();
+
                     if (updates500Always || (updates500Once && firstGetUpdates.getAndSet(false))) {
                         send(exchange, 500, error(500, "Internal Server Error"), methodName);
                         return;
                     }
+
                     int offset = parseInt(params.get("offset"), Integer.MIN_VALUE);
                     int limit = parseInt(params.get("limit"), 100);
                     int timeout = parseInt(params.get("timeout"), 0);
 
                     String result = updatesJson(offset, limit);
+
                     if (result.equals("[]") && timeout > 0) {
                         int hold = Math.min(timeout, holdMaxSeconds);
+
                         if (hold > 0) {
                             log(
                                     "HOLD ts="
@@ -342,12 +362,14 @@ public final class StubServer {
                             sleep(hold * 1000L);
                         }
                     }
+
                     send(exchange, 200, "{\"ok\":true,\"result\":" + result + "}", methodName);
                 }
                 default -> send(exchange, 404, error(404, "Not Found: " + methodName), methodName);
             }
         } catch (Throwable t) {
             log("ERROR ts=" + System.currentTimeMillis() + " " + t);
+
             try {
                 send(exchange, 500, error(500, "stub failure"), "error");
             } catch (Throwable ignored) {
@@ -360,15 +382,19 @@ public final class StubServer {
 
     private static Map<String, String> parseParams(String contentType, String body) {
         Map<String, String> params = new LinkedHashMap<>();
+
         if (body == null || body.isBlank()) {
             return params;
         }
+
         String ct = contentType == null ? "" : contentType.toLowerCase(Locale.ROOT);
+
         if (ct.contains("application/x-www-form-urlencoded")) {
             for (String pair : body.split("&")) {
                 if (pair.isEmpty()) {
                     continue;
                 }
+
                 int eq = pair.indexOf('=');
                 String k = eq < 0 ? pair : pair.substring(0, eq);
                 String v = eq < 0 ? "" : pair.substring(eq + 1);
@@ -376,14 +402,19 @@ public final class StubServer {
                         URLDecoder.decode(k, StandardCharsets.UTF_8),
                         URLDecoder.decode(v, StandardCharsets.UTF_8));
             }
+
             return params;
         }
+
         try {
             JsonElement parsed = JsonParser.parseString(body);
+
             if (parsed.isJsonObject()) {
                 JsonObject obj = parsed.getAsJsonObject();
+
                 for (Map.Entry<String, JsonElement> e : obj.entrySet()) {
                     JsonElement v = e.getValue();
+
                     if (v.isJsonNull()) {
                         params.put(e.getKey(), null);
                     } else if (v.isJsonPrimitive()) {
@@ -396,6 +427,7 @@ public final class StubServer {
         } catch (Exception e) {
             log("BODY_PARSE_ERROR ct=" + contentType + " body=" + abbreviate(body) + " err=" + e);
         }
+
         return params;
     }
 
@@ -403,15 +435,19 @@ public final class StubServer {
         if (updates <= 0) {
             return "[]";
         }
+
         if (offset != Integer.MIN_VALUE && offset < 0) {
             // Bot API negative offset: return the last |offset| updates and do not consume them.
             int from = Math.max(1, updates + offset + 1);
             return buildUpdates(from, updates);
         }
+
         int start = Math.max(offset == Integer.MIN_VALUE ? 1 : offset, servedUpTo.get() + 1);
+
         if (start > updates) {
             return "[]";
         }
+
         int end = Math.min(updates, start + Math.max(1, limit) - 1);
         servedUpTo.set(end);
         return buildUpdates(start, end);
@@ -419,6 +455,7 @@ public final class StubServer {
 
     private static String buildUpdates(int from, int to) {
         JsonArray array = new JsonArray();
+
         for (int id = from; id <= to; id++) {
             JsonObject update = new JsonObject();
             update.addProperty("update_id", id);
@@ -435,6 +472,7 @@ public final class StubServer {
             update.add("message", message);
             array.add(update);
         }
+
         return GSON.toJson(array);
     }
 
@@ -443,11 +481,13 @@ public final class StubServer {
         result.addProperty("message_id", sendCount.get());
         result.addProperty("date", 1700000000);
         JsonObject chat = new JsonObject();
+
         try {
             chat.addProperty("id", Long.parseLong(chatId));
         } catch (NumberFormatException e) {
             chat.addProperty("id", chatId);
         }
+
         chat.addProperty("type", "private");
         result.add("chat", chat);
         result.addProperty("text", text);
@@ -470,9 +510,11 @@ public final class StubServer {
         byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().set("Content-Type", "application/json");
         exchange.sendResponseHeaders(status, bytes.length);
+
         try (var out = exchange.getResponseBody()) {
             out.write(bytes);
         }
+
         log(
                 String.format(
                         "RESP ts=%d method=%s status=%d bytes=%d",
@@ -483,6 +525,7 @@ public final class StubServer {
         if (value == null || value.isBlank()) {
             return defaultValue;
         }
+
         try {
             return Integer.parseInt(value.trim());
         } catch (NumberFormatException e) {
@@ -494,6 +537,7 @@ public final class StubServer {
         if (s == null) {
             return "";
         }
+
         String oneLine = s.replace("\r", "\\r").replace("\n", "\\n");
         return oneLine.length() <= 400 ? oneLine : oneLine.substring(0, 400) + "...";
     }
@@ -542,6 +586,7 @@ public final class StubServer {
     private static synchronized void log(String line) {
         System.out.println(line);
         System.out.flush();
+
         if (logWriter != null) {
             logWriter.println(line);
             logWriter.flush();

@@ -43,20 +43,24 @@ public final class Main {
         BotLifecycle lifecycle = new BotLifecycle(config);
         boolean tuned = config.mode().equals("tuned");
         Limits limits = new Limits(config);
+
         try {
             TelegramBot.Builder builder =
                     new TelegramBot.Builder(config.token())
                             .apiUrl(config.mockUrl() + "/bot")
                             .fileApiUrl(config.mockUrl() + "/file/bot");
+
             if (tuned) {
                 builder.okHttpClient(tunedClient(config));
             }
+
             TelegramBot bot = builder.build();
 
             SendFunction sync =
                     limits.sync(
                             (chatId, text) -> {
                                 SendResponse response = bot.execute(new SendMessage(chatId, text));
+
                                 if (!response.isOk()) {
                                     throw new IOException(
                                             "sendMessage ok=false: " + response.description());
@@ -100,6 +104,7 @@ public final class Main {
             CommonHandler handler = new CommonHandler(config, sync, lifecycle, limits);
             lifecycle.start();
             GetUpdates getUpdates = new GetUpdates().limit(100).timeout(config.pollTimeoutSec());
+
             if (tuned) {
                 ExecutorService handlers = handlerExecutor(config);
                 bot.setUpdatesListener(
@@ -109,6 +114,7 @@ public final class Main {
                             for (Update update : updates) {
                                 handlers.execute(() -> handler.handle(toView(update)));
                             }
+
                             return UpdatesListener.CONFIRMED_UPDATES_ALL;
                         },
                         e -> log.warn("updates listener error: {}", e.toString()),
@@ -119,11 +125,13 @@ public final class Main {
                             for (Update update : updates) {
                                 handler.handle(toView(update));
                             }
+
                             return UpdatesListener.CONFIRMED_UPDATES_ALL;
                         },
                         e -> log.warn("updates listener error: {}", e.toString()),
                         getUpdates);
             }
+
             log.info("listener installed, waiting for updates (mode={})", config.mode());
         } catch (Throwable t) {
             lifecycle.fatal(t);
@@ -145,6 +153,7 @@ public final class Main {
         if (config.virtualThreads()) {
             return Executors.newVirtualThreadPerTaskExecutor();
         }
+
         return Executors.newFixedThreadPool(
                 config.threads(), Thread.ofPlatform().name("handler-", 0).factory());
     }
@@ -153,13 +162,16 @@ public final class Main {
     private static UpdateView toView(Update update) {
         int idValue = update.updateId() == null ? -1 : update.updateId();
         long updateId = idValue;
+
         try {
             if (update.message() != null) {
                 return messageView(updateId, "message", update.message());
             }
+
             if (update.editedMessage() != null) {
                 return messageView(updateId, "edited_message", update.editedMessage());
             }
+
             if (update.callbackQuery() != null) {
                 CallbackQuery callback = update.callbackQuery();
                 MaybeInaccessibleMessage message = callback.maybeInaccessibleMessage();
@@ -168,16 +180,19 @@ public final class Main {
                 Long fromId = callback.from() == null ? null : callback.from().id();
                 int textLength = 0;
                 int entities = 0;
+
                 if (message instanceof Message textMessage) {
                     textLength = textMessage.text() == null ? 0 : textMessage.text().length();
                     entities = textMessage.entities() == null ? 0 : textMessage.entities().length;
                 }
+
                 return new UpdateView(
                         updateId, "callback_query", chatId, fromId, textLength, entities);
             }
         } catch (Throwable t) {
             log.warn("cannot map update {}: {}", updateId, t.toString());
         }
+
         return new UpdateView(updateId, "other", null, null, 0, 0);
     }
 

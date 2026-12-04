@@ -34,6 +34,7 @@ public record ExpectedUpdate(
                         ? parseMessage(root.getAsJsonObject("edited_message"))
                         : null;
         ExpectedCallback callback = null;
+
         if (root.has("callback_query")) {
             JsonObject c = root.getAsJsonObject("callback_query");
             JsonObject m = c.getAsJsonObject("message");
@@ -45,6 +46,7 @@ public record ExpectedUpdate(
                             m.get("message_id").getAsInt(),
                             parseMessage(m));
         }
+
         return new ExpectedUpdate(updateId, message, edited, callback);
     }
 

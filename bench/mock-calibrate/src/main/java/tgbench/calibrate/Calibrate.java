@@ -45,6 +45,7 @@ public final class Calibrate {
             String key;
             String value;
             int eq = arg.indexOf('=');
+
             if (arg.startsWith("--") && eq > 0) {
                 key = arg.substring(2, eq);
                 value = arg.substring(eq + 1);
@@ -54,6 +55,7 @@ public final class Calibrate {
             } else {
                 throw new IllegalArgumentException("Unknown argument: " + arg);
             }
+
             switch (key) {
                 case "url" -> url = value;
                 case "mode" -> mode = value;
@@ -66,9 +68,11 @@ public final class Calibrate {
                 default -> throw new IllegalArgumentException("Unknown option: --" + key);
             }
         }
+
         if (url.endsWith("/")) {
             url = url.substring(0, url.length() - 1);
         }
+
         if (!mode.equals("sendMessage") && !mode.equals("getUpdates")) {
             throw new IllegalArgumentException("mode must be sendMessage or getUpdates");
         }
@@ -81,6 +85,7 @@ public final class Calibrate {
 
         // Configure the mock for the requested traffic pattern.
         String scenario;
+
         if (mode.equals("getUpdates")) {
             scenario =
                     "{\"name\":\"s1\",\"updates\":"
@@ -90,6 +95,7 @@ public final class Calibrate {
             scenario =
                     "{\"name\":\"s3\",\"updates\":0,\"expectedSends\":0," + "\"holdMaxSeconds\":1}";
         }
+
         post(control, url + "/_control/scenario", scenario);
 
         String statsBefore = get(control, url + "/_control/stats");
@@ -129,9 +135,11 @@ public final class Calibrate {
                         ? 0
                         : result.histogram().getMaxValue() / 1_000_000.0;
         double cpuPercent = -1;
+
         if (mockPid > 0 && cpuBefore >= 0 && cpuAfter >= 0) {
             cpuPercent = (cpuAfter - cpuBefore) / 1_000_000_000.0 / result.elapsedSeconds() * 100.0;
         }
+
         double updatesPerSec = mode.equals("getUpdates") ? rps * 100.0 : 0;
         double target = mode.equals("getUpdates") ? 3_000 : 30_000;
         boolean targetMet = rps >= target;
@@ -180,9 +188,11 @@ public final class Calibrate {
                 transport,
                 target,
                 targetMet);
+
         if (!result.firstError().isEmpty()) {
             System.out.println("FIRST_ERROR " + result.firstError());
         }
+
         if (result.errors() > 0) {
             System.exit(2);
         }
@@ -231,16 +241,20 @@ public final class Calibrate {
                                             ready.countDown();
                                             go.await();
                                             long deadline = System.nanoTime() + durationNanos;
+
                                             while (System.nanoTime() < deadline) {
                                                 long started = System.nanoTime();
+
                                                 try {
                                                     HttpResponse<Void> response =
                                                             client.send(
                                                                     request,
                                                                     HttpResponse.BodyHandlers
                                                                             .discarding());
+
                                                     if (response.statusCode() >= 400) {
                                                         failures++;
+
                                                         if (firstError.isEmpty()) {
                                                             firstError =
                                                                     "HTTP " + response.statusCode();
@@ -252,6 +266,7 @@ public final class Calibrate {
                                                     }
                                                 } catch (Throwable t) {
                                                     failures++;
+
                                                     if (firstError.isEmpty()) {
                                                         firstError =
                                                                 t.getClass().getName()
@@ -260,6 +275,7 @@ public final class Calibrate {
                                                     }
                                                 }
                                             }
+
                                             synchronized (results) {
                                                 results.add(
                                                         new WorkerResult(
@@ -270,6 +286,7 @@ public final class Calibrate {
                                             }
                                         } catch (Throwable t) {
                                             ready.countDown();
+
                                             synchronized (results) {
                                                 results.add(
                                                         new WorkerResult(
@@ -290,22 +307,28 @@ public final class Calibrate {
         ready.await();
         long started = System.nanoTime();
         go.countDown();
+
         for (Thread thread : threads) {
             thread.join();
         }
+
         long elapsed = System.nanoTime() - started;
 
         long requests = 0;
         long failures = 0;
         Histogram merged = new Histogram(1, TimeUnit.SECONDS.toNanos(120), 3);
+
         for (WorkerResult result : results) {
             requests += result.requests();
             failures += result.failures();
+
             if (!result.firstError().isEmpty() && errors.size() < 5) {
                 errors.add(result.firstError());
             }
+
             merged.add(result.histogram());
         }
+
         return new PhaseResult(
                 requests,
                 failures,
@@ -321,6 +344,7 @@ public final class Calibrate {
                         .POST(HttpRequest.BodyPublishers.ofString(body))
                         .build();
         HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+
         if (response.statusCode() != 200) {
             throw new IllegalStateException(
                     "control request failed: " + response.statusCode() + " " + response.body());
@@ -347,10 +371,13 @@ public final class Calibrate {
         if (pid <= 0) {
             return -1;
         }
+
         Optional<ProcessHandle> handle = ProcessHandle.of(pid);
+
         if (handle.isEmpty()) {
             return -1;
         }
+
         Optional<Duration> cpu = handle.get().info().totalCpuDuration();
         return cpu.map(Duration::toNanos).orElse(-1L);
     }

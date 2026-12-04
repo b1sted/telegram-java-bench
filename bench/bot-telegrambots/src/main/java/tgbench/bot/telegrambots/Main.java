@@ -47,6 +47,7 @@ public final class Main {
         BotLifecycle lifecycle = new BotLifecycle(config);
         boolean tuned = config.mode().equals("tuned");
         Limits limits = new Limits(config);
+
         try {
             TelegramUrl url = telegramUrl(config);
             boolean direct =
@@ -96,6 +97,7 @@ public final class Main {
                             : new TelegramBotsLongPollingApplication();
             // Tuned mode hands updates to our own executor; naive mode handles them inline.
             LongPollingUpdateConsumer consumer;
+
             if (tuned) {
                 consumer =
                         new ExecutorConsumer(
@@ -109,6 +111,7 @@ public final class Main {
                             }
                         };
             }
+
             app.registerBot(config.token(), () -> url, new DefaultGetUpdatesGenerator(), consumer);
             log.info("registered bot, waiting for updates (mode={})", config.mode());
         } catch (Throwable t) {
@@ -175,6 +178,7 @@ public final class Main {
         if (config.virtualThreads()) {
             return Executors.newVirtualThreadPerTaskExecutor();
         }
+
         return Executors.newFixedThreadPool(
                 config.threads(), Thread.ofPlatform().name("handler-", 0).factory());
     }
@@ -210,9 +214,11 @@ public final class Main {
     private static TelegramUrl telegramUrl(BotConfig config) {
         URI uri = URI.create(config.mockUrl());
         int port = uri.getPort();
+
         if (port < 0) {
             port = "https".equalsIgnoreCase(uri.getScheme()) ? 443 : 80;
         }
+
         return TelegramUrl.builder().schema(uri.getScheme()).host(uri.getHost()).port(port).build();
     }
 
@@ -220,13 +226,16 @@ public final class Main {
     private static UpdateView toView(Update update) {
         int idValue = update.getUpdateId() == null ? -1 : update.getUpdateId();
         long updateId = idValue;
+
         try {
             if (update.hasMessage()) {
                 return messageView(updateId, "message", update.getMessage());
             }
+
             if (update.hasEditedMessage()) {
                 return messageView(updateId, "edited_message", update.getEditedMessage());
             }
+
             if (update.hasCallbackQuery()) {
                 CallbackQuery callback = update.getCallbackQuery();
                 MaybeInaccessibleMessage message = callback.getMessage();
@@ -237,6 +246,7 @@ public final class Main {
                 Long fromId = callback.getFrom() == null ? null : callback.getFrom().getId();
                 int textLength = 0;
                 int entities = 0;
+
                 if (message instanceof Message textMessage) {
                     textLength = textMessage.getText() == null ? 0 : textMessage.getText().length();
                     entities =
@@ -244,12 +254,14 @@ public final class Main {
                                     ? 0
                                     : textMessage.getEntities().size();
                 }
+
                 return new UpdateView(
                         updateId, "callback_query", chatId, fromId, textLength, entities);
             }
         } catch (Throwable t) {
             log.warn("cannot map update {}: {}", updateId, t.toString());
         }
+
         return new UpdateView(updateId, "other", null, null, 0, 0);
     }
 

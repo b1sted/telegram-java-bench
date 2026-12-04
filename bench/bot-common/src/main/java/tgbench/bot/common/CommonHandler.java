@@ -21,15 +21,20 @@ public final class CommonHandler {
 
     public void handle(UpdateView update) {
         lifecycle.onEventStart();
+
         try {
             limits.dbDelay();
+
             if (!config.s1a() && !config.s3()) {
                 Long chatId = update.chatId();
+
                 if (chatId == null) {
                     throw new IllegalStateException("update has no chat id");
                 }
+
                 send.send(chatId, config.replyText(update.updateId()));
             }
+
             lifecycle.onHandled(update.updateId());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

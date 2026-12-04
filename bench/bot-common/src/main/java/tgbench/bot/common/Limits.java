@@ -26,8 +26,10 @@ public final class Limits {
         if (sendPermits == null) {
             return raw;
         }
+
         return (chatId, text) -> {
             sendPermits.acquire();
+
             try {
                 raw.send(chatId, text);
             } finally {
@@ -40,6 +42,7 @@ public final class Limits {
         if (sendPermits == null) {
             return raw;
         }
+
         return (chatId, text, ok, fail) -> {
             sendPermits.acquire();
 
@@ -53,6 +56,7 @@ public final class Limits {
                         }
                     };
             boolean handedOff = false;
+
             try {
                 raw.submit(
                         chatId,
@@ -85,9 +89,11 @@ public final class Limits {
         if (dbDelayMs <= 0) {
             return;
         }
+
         if (dbPermits != null) {
             dbPermits.acquire();
         }
+
         try {
             Thread.sleep(dbDelayMs);
         } finally {

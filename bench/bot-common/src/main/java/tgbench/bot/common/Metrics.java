@@ -58,6 +58,7 @@ public final class Metrics {
 
     public Metrics(BotConfig config) {
         this.config = config;
+
         if (allocation != null && allocation.isThreadAllocatedMemorySupported()) {
             allocation.setThreadAllocatedMemoryEnabled(true);
         }
@@ -67,6 +68,7 @@ public final class Metrics {
         if (running) {
             return;
         }
+
         startNs = System.nanoTime();
         startCpuNs = processCpuNs();
         startGcCount = gcCount();
@@ -86,6 +88,7 @@ public final class Metrics {
         if (windowStarted) {
             return;
         }
+
         windowStarted = true;
         windowStartNs = System.nanoTime();
         windowStartCpuNs = processCpuNs();
@@ -100,6 +103,7 @@ public final class Metrics {
         if (!running) {
             start();
         }
+
         if (!windowStarted) {
             // No event after warm-up: keep the metrics window empty rather than
             // silently reporting JVM startup time as scenario time.
@@ -110,15 +114,19 @@ public final class Metrics {
             allocWindowStart = totalAllocatedBytes();
             gcLogWindowOffset = gcLogSize();
         }
+
         running = false;
+
         if (sampler != null) {
             sampler.interrupt();
+
             try {
                 sampler.join(500);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
         }
+
         sample();
         long endNs = System.nanoTime();
         long cpuWindowNs = Math.max(0L, processCpuNs() - windowStartCpuNs);
@@ -307,6 +315,7 @@ public final class Metrics {
     private void sampleLoop() {
         while (running) {
             sample();
+
             try {
                 Thread.sleep(20);
             } catch (InterruptedException e) {
@@ -318,10 +327,13 @@ public final class Metrics {
 
     private void sample() {
         long heap = memory.getHeapMemoryUsage().getUsed();
+
         if (heap > heapPeakSampled) {
             heapPeakSampled = heap;
         }
+
         long rss = readRssPeak();
+
         if (rss > rssPeak) {
             rssPeak = rss;
         }
@@ -342,6 +354,7 @@ public final class Metrics {
         if (allocation == null || !allocation.isThreadAllocatedMemorySupported()) {
             return 0L;
         }
+
         try {
             return allocation.getTotalThreadAllocatedBytes();
         } catch (UnsupportedOperationException e) {
@@ -357,23 +370,29 @@ public final class Metrics {
 
     private static long gcCount() {
         long total = 0L;
+
         for (GarbageCollectorMXBean gc : ManagementFactory.getGarbageCollectorMXBeans()) {
             long count = gc.getCollectionCount();
+
             if (count > 0) {
                 total += count;
             }
         }
+
         return total;
     }
 
     private static long gcTimeMs() {
         long total = 0L;
+
         for (GarbageCollectorMXBean gc : ManagementFactory.getGarbageCollectorMXBeans()) {
             long time = gc.getCollectionTime();
+
             if (time > 0) {
                 total += time;
             }
         }
+
         return total;
     }
 
@@ -386,6 +405,7 @@ public final class Metrics {
         if (gcLog == null) {
             return 0L;
         }
+
         try {
             return Files.size(gcLog);
         } catch (IOException e) {
@@ -402,31 +422,41 @@ public final class Metrics {
         if (path == null) {
             return 0L;
         }
+
         try {
             if (!Files.isReadable(path)) {
                 return 0L;
             }
+
             long size = Files.size(path);
+
             if (offset > size) {
                 offset = 0L;
             }
+
             byte[] bytes = new byte[(int) Math.min(Integer.MAX_VALUE, size - offset)];
+
             try (var channel = java.nio.channels.FileChannel.open(path)) {
                 channel.position(offset);
                 var buffer = java.nio.ByteBuffer.wrap(bytes);
+
                 while (buffer.hasRemaining() && channel.read(buffer) > 0) {
                     // keep reading
                 }
             }
+
             String text = new String(bytes, StandardCharsets.UTF_8);
             long peak = 0L;
             Matcher matcher = GC_HEAP.matcher(text);
+
             while (matcher.find()) {
                 long before = toBytes(Long.parseLong(matcher.group(1)), matcher.group(2));
+
                 if (before > peak) {
                     peak = before;
                 }
             }
+
             return peak;
         } catch (IOException | RuntimeException e) {
             return 0L;
@@ -445,13 +475,17 @@ public final class Metrics {
     /** VmHWM is the kernel's peak RSS; fall back to VmRSS when unavailable. */
     private long readRssPeak() {
         Path status = Path.of("/proc/self/status");
+
         if (!Files.isReadable(status)) {
             return 0L;
         }
+
         long rss = 0L;
         long hwm = 0L;
+
         try (BufferedReader reader = Files.newBufferedReader(status, StandardCharsets.UTF_8)) {
             String line;
+
             while ((line = reader.readLine()) != null) {
                 if (line.startsWith("VmRSS:")) {
                     rss = parseKb(line);
@@ -462,14 +496,17 @@ public final class Metrics {
         } catch (IOException ignored) {
             return rssPeak;
         }
+
         return Math.max(rss, hwm);
     }
 
     private static long parseKb(String line) {
         String[] parts = line.trim().split("\\s+");
+
         if (parts.length < 2) {
             return 0L;
         }
+
         try {
             return Long.parseLong(parts[1]) * 1024L;
         } catch (NumberFormatException e) {

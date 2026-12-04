@@ -21,6 +21,7 @@ mkdir -p "$OUT"
 run() {
   local name="$1"
   shift
+
   echo "== $name"
   "$BIN" "$@" 2>&1 | tee "$OUT/$name.log"
 }

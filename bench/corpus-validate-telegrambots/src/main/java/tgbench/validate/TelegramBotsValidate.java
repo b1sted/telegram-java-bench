@@ -16,6 +16,7 @@ public final class TelegramBotsValidate {
     public static void main(String[] args) throws Exception {
         Path corpus = null;
         int sample = 1_000;
+
         for (int i = 0; i < args.length; i++) {
             switch (args[i]) {
                 case "--corpus" -> corpus = Path.of(args[++i]);
@@ -23,6 +24,7 @@ public final class TelegramBotsValidate {
                 default -> throw new IllegalArgumentException("Unknown argument: " + args[i]);
             }
         }
+
         if (corpus == null) {
             throw new IllegalArgumentException("--corpus is required");
         }
@@ -30,6 +32,7 @@ public final class TelegramBotsValidate {
         LibraryAdapter adapter = new TelegramBotsAdapter();
         CorpusValidator.Result result =
                 CorpusValidator.validate(corpus, sample, "TelegramBots 10.4.0", adapter);
+
         if (result.errors() > 0 || result.sampleErrors() > 0) {
             System.exit(1);
         }
@@ -61,9 +64,11 @@ public final class TelegramBotsValidate {
         @Override
         public CallbackView callbackQuery(Object update) {
             CallbackQuery callback = ((Update) update).getCallbackQuery();
+
             if (callback == null) {
                 return null;
             }
+
             Message message = callback.getMessage() instanceof Message m ? m : null;
             return new CallbackView(
                     callback.getData(),
@@ -77,6 +82,7 @@ public final class TelegramBotsValidate {
             if (message == null) {
                 return null;
             }
+
             String text = message.getText();
             int entities = message.getEntities() == null ? 0 : message.getEntities().size();
             return new MessageView(

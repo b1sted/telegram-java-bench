@@ -31,8 +31,10 @@ public final class Broadcast {
         int total = config.sendCount();
         AtomicInteger ok = new AtomicInteger();
         AtomicInteger errors = new AtomicInteger();
+
         for (int i = 0; i < total; i++) {
             lifecycle.onEventStart();
+
             try {
                 send.send(CHAT_ID, "s3-" + i);
                 ok.incrementAndGet();
@@ -45,6 +47,7 @@ public final class Broadcast {
                 log.warn("send {} failed: {}", i, e.toString());
             }
         }
+
         lifecycle.finish(ok.get(), errors.get(), "s3-sync");
     }
 
@@ -58,6 +61,7 @@ public final class Broadcast {
         for (int i = 0; i < total; i++) {
             final int index = i;
             lifecycle.onEventStart();
+
             try {
                 submitter.submit(
                         CHAT_ID,
@@ -77,16 +81,20 @@ public final class Broadcast {
                 latch.countDown();
             }
         }
+
         boolean complete;
+
         try {
             complete = latch.await(300, TimeUnit.SECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             complete = false;
         }
+
         if (!complete) {
             log.warn("s3 async did not complete: remaining={}", latch.getCount());
         }
+
         lifecycle.finish(ok.get(), errors.get(), complete ? "s3-async" : "s3-async-timeout");
     }
 }

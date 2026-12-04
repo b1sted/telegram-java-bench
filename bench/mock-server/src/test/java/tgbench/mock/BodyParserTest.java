@@ -72,6 +72,7 @@ class BodyParserTest {
 
     private static BodyParser.Params parse(String body, String contentType) {
         ByteBuf buf = Unpooled.copiedBuffer(body, StandardCharsets.UTF_8);
+
         try {
             return BodyParser.parse(buf, contentType);
         } finally {
@@ -81,6 +82,7 @@ class BodyParserTest {
 
     private static BodyParser.ScenarioParams parseScenario(String body) {
         ByteBuf buf = Unpooled.copiedBuffer(body, StandardCharsets.UTF_8);
+
         try {
             return BodyParser.parseScenario(buf);
         } finally {

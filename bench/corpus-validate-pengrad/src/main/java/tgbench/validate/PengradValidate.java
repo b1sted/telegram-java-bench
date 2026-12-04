@@ -16,6 +16,7 @@ public final class PengradValidate {
     public static void main(String[] args) throws Exception {
         Path corpus = null;
         int sample = 1_000;
+
         for (int i = 0; i < args.length; i++) {
             switch (args[i]) {
                 case "--corpus" -> corpus = Path.of(args[++i]);
@@ -23,6 +24,7 @@ public final class PengradValidate {
                 default -> throw new IllegalArgumentException("Unknown argument: " + args[i]);
             }
         }
+
         if (corpus == null) {
             throw new IllegalArgumentException("--corpus is required");
         }
@@ -30,6 +32,7 @@ public final class PengradValidate {
         LibraryAdapter adapter = new PengradAdapter();
         CorpusValidator.Result result =
                 CorpusValidator.validate(corpus, sample, "pengrad 10.4.0", adapter);
+
         if (result.errors() > 0 || result.sampleErrors() > 0) {
             System.exit(1);
         }
@@ -60,9 +63,11 @@ public final class PengradValidate {
         @Override
         public CallbackView callbackQuery(Object update) {
             CallbackQuery callback = ((Update) update).callbackQuery();
+
             if (callback == null) {
                 return null;
             }
+
             MaybeInaccessibleMessage maybe = callback.maybeInaccessibleMessage();
             Message message = maybe instanceof Message m ? m : null;
             return new CallbackView(
@@ -77,6 +82,7 @@ public final class PengradValidate {
             if (message == null) {
                 return null;
             }
+
             String text = message.text();
             int entities = message.entities() == null ? 0 : message.entities().length;
             return new MessageView(

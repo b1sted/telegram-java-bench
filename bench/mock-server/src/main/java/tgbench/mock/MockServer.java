@@ -36,6 +36,7 @@ public final class MockServer {
                 epoll
                         ? new EpollEventLoopGroup(config.eventLoops())
                         : new NioEventLoopGroup(config.eventLoops());
+
         try {
             ServerBootstrap bootstrap = new ServerBootstrap();
             bootstrap

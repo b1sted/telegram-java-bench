@@ -106,6 +106,7 @@ public final class Main {
         System.out.printf("HANDLER_REGISTERED ts=%d%n", System.currentTimeMillis());
         bot.startPolling();
         System.out.printf("READY ts=%d polling=started%n", System.currentTimeMillis());
+
         if (stopAfterMs > 0) {
             Thread.ofPlatform()
                     .daemon(true)
@@ -135,10 +136,12 @@ public final class Main {
                 thread.isDaemon(),
                 active,
                 max);
+
         try {
             if (throwOnFifth && id == 5) {
                 throw new RuntimeException("intentional-handler-exception-update-5");
             }
+
             sleep(50);
             long chatId = message.getChat().getId();
             String text = message.getText();
@@ -191,6 +194,7 @@ public final class Main {
         AtomicInteger ok = new AtomicInteger();
         AtomicInteger fail = new AtomicInteger();
         System.out.printf("ASYNC_SUBMIT_START ts=%d n=%d%n", System.currentTimeMillis(), n);
+
         for (int i = 0; i < n; i++) {
             bot.context
                     .sendMessage(1L, "async-" + i)
@@ -211,10 +215,12 @@ public final class Main {
                                                 exception.getClass().getName(),
                                                 exception.getMessage());
                                     }
+
                                     latch.countDown();
                                 }
                             });
         }
+
         System.out.printf("ASYNC_SUBMITTED ts=%d n=%d%n", System.currentTimeMillis(), n);
         boolean finished = latch.await(180, TimeUnit.SECONDS);
         System.out.printf(
@@ -260,9 +266,11 @@ public final class Main {
         if (t instanceof RuntimeException runtimeException) {
             throw runtimeException;
         }
+
         if (t instanceof Error error) {
             throw error;
         }
+
         throw new RuntimeException(t);
     }
 

@@ -136,13 +136,16 @@ public final class CorpusGenerator {
         double[] userCdf = zipfCdf(USER_COUNT, 0.80);
 
         Path out = cfg.out();
+
         if (out.getParent() != null) {
             Files.createDirectories(out.getParent());
         }
+
         Path meta = cfg.metaPath();
 
         int[] sizes = new int[n];
         Map<String, Integer> kindCounts = new LinkedHashMap<>();
+
         for (Kind kind : Kind.values()) {
             kindCounts.put(kind.metaName, 0);
         }
@@ -338,24 +341,30 @@ public final class CorpusGenerator {
         int n = cfg.count();
         int[] counts = new int[all.length];
         int assigned = 0;
+
         for (int i = 0; i < shares.length - 1; i++) {
             counts[i] = (int) Math.round(n * (shares[i] / sum));
             assigned += counts[i];
         }
+
         counts[shares.length - 1] = Math.max(0, n - assigned);
+
         if (counts[shares.length - 1] == 0 && assigned > n) {
             // Rounding overshoot: remove from the largest bucket.
             int largest = 0;
+
             for (int i = 1; i < counts.length; i++) {
                 if (counts[i] > counts[largest]) {
                     largest = i;
                 }
             }
+
             counts[largest] -= assigned - n;
         }
 
         Kind[] kinds = new Kind[n];
         int at = 0;
+
         for (int i = 0; i < counts.length; i++) {
             for (int j = 0; j < counts[i] && at < n; j++) {
                 kinds[at++] = all[i];
@@ -364,17 +373,20 @@ public final class CorpusGenerator {
         while (at < n) {
             kinds[at++] = Kind.MESSAGE;
         }
+
         for (int i = n - 1; i > 0; i--) {
             int j = rnd.nextInt(i + 1);
             Kind tmp = kinds[i];
             kinds[i] = kinds[j];
             kinds[j] = tmp;
         }
+
         return kinds;
     }
 
     private static ChatInfo[] buildChats() {
         ChatInfo[] chats = new ChatInfo[CHAT_COUNT];
+
         for (int i = 0; i < CHAT_COUNT; i++) {
             if (i < 3_500) {
                 long id = 1_000_000L + i;
@@ -390,11 +402,13 @@ public final class CorpusGenerator {
                 chats[i] = new ChatInfo(id, "supergroup", "Supergroup " + i, null, null, null);
             }
         }
+
         return chats;
     }
 
     private static UserInfo[] buildUsers() {
         UserInfo[] users = new UserInfo[USER_COUNT];
+
         for (int i = 0; i < USER_COUNT; i++) {
             String first = FIRST_NAMES[i % FIRST_NAMES.length];
             String last = i % 2 == 0 ? LAST_NAMES[i % LAST_NAMES.length] : null;
@@ -402,19 +416,23 @@ public final class CorpusGenerator {
             String lang = i % 10 < 3 ? (i % 2 == 0 ? "en" : "ru") : null;
             users[i] = new UserInfo(10_000_000L + i, first, last, username, lang);
         }
+
         return users;
     }
 
     private static double[] zipfCdf(int n, double s) {
         double[] cdf = new double[n];
         double sum = 0;
+
         for (int i = 0; i < n; i++) {
             sum += 1.0 / Math.pow(i + 1, s);
             cdf[i] = sum;
         }
+
         for (int i = 0; i < n; i++) {
             cdf[i] /= sum;
         }
+
         return cdf;
     }
 
@@ -422,14 +440,17 @@ public final class CorpusGenerator {
         double u = rnd.nextDouble();
         int lo = 0;
         int hi = cdf.length - 1;
+
         while (lo < hi) {
             int mid = (lo + hi) >>> 1;
+
             if (u <= cdf[mid]) {
                 hi = mid;
             } else {
                 lo = mid + 1;
             }
         }
+
         return lo;
     }
 
@@ -438,10 +459,12 @@ public final class CorpusGenerator {
         StringBuilder sb = new StringBuilder(Math.max(64, targetLen + 32));
         List<Entity> entities = new ArrayList<>(entityCount + 1);
         sb.append(prefix);
+
         if (firstType != null) {
             // Not used by the default corpus; kept for profiles that need a fixed leading entity.
             appendEntity(sb, entities, firstType, rnd, salt);
         }
+
         appendEntitiesAndFiller(sb, entities, rnd, targetLen, entityCount, salt, 0);
         return new TextWithEntities(sb.toString(), entities);
     }
@@ -469,7 +492,9 @@ public final class CorpusGenerator {
             String type = ENTITY_TYPES[Math.floorMod(salt + typeOffset + j, ENTITY_TYPES.length)];
             appendEntity(sb, entities, type, rnd, salt + j);
         }
+
         int guard = 0;
+
         while (sb.length() < targetLen && guard++ < 2_000) {
             appendFiller(sb, rnd, 6);
         }
@@ -482,6 +507,7 @@ public final class CorpusGenerator {
         String url = null;
         String language = null;
         String customEmojiId = null;
+
         switch (type) {
             case "bold" -> token = "BOLD_" + salt;
             case "italic" -> token = "italic_" + salt;
@@ -509,6 +535,7 @@ public final class CorpusGenerator {
             }
             default -> throw new IllegalArgumentException("unknown entity type: " + type);
         }
+
         sb.append(token);
         entities.add(new Entity(type, offset, token.length(), url, language, customEmojiId));
     }
@@ -516,6 +543,7 @@ public final class CorpusGenerator {
     private static void appendFiller(StringBuilder sb, Random rnd, int words) {
         for (int i = 0; i < words; i++) {
             int r = rnd.nextInt(12);
+
             if (r < 5) {
                 appendWord(sb, LATIN[rnd.nextInt(LATIN.length)]);
             } else if (r < 10) {
@@ -534,6 +562,7 @@ public final class CorpusGenerator {
                 && sb.charAt(sb.length() - 1) != ' ') {
             sb.append(' ');
         }
+
         sb.append(word);
     }
 
@@ -559,9 +588,11 @@ public final class CorpusGenerator {
         sb.append(",\"from\":");
         appendUser(sb, from);
         sb.append(",\"date\":").append(date);
+
         if (editDate > 0) {
             sb.append(",\"edit_date\":").append(editDate);
         }
+
         sb.append(",\"chat\":");
         appendChat(sb, chat);
         sb.append(",\"text\":");
@@ -599,11 +630,13 @@ public final class CorpusGenerator {
 
         if (nestingLevel > 0) {
             double p = nestingLevel == 1 ? 0.50 : 0.30;
+
             if (rnd.nextDouble() < p) {
                 sb.append(",\"reply_markup\":");
                 appendInlineKeyboard(sb, updateId, nestingLevel);
             }
         }
+
         sb.append('}');
         return entityTotal;
     }
@@ -618,29 +651,36 @@ public final class CorpusGenerator {
 
     private static void appendEntities(StringBuilder sb, List<Entity> entities) {
         sb.append('[');
+
         for (int i = 0; i < entities.size(); i++) {
             if (i > 0) {
                 sb.append(',');
             }
+
             Entity e = entities.get(i);
             sb.append("{\"type\":");
             appendString(sb, e.type());
             sb.append(",\"offset\":").append(e.offset());
             sb.append(",\"length\":").append(e.length());
+
             if (e.url() != null) {
                 sb.append(",\"url\":");
                 appendString(sb, e.url());
             }
+
             if (e.language() != null) {
                 sb.append(",\"language\":");
                 appendString(sb, e.language());
             }
+
             if (e.customEmojiId() != null) {
                 sb.append(",\"custom_emoji_id\":");
                 appendString(sb, e.customEmojiId());
             }
+
             sb.append('}');
         }
+
         sb.append(']');
     }
 
@@ -649,18 +689,22 @@ public final class CorpusGenerator {
         sb.append(",\"is_bot\":false");
         sb.append(",\"first_name\":");
         appendString(sb, user.firstName());
+
         if (user.lastName() != null) {
             sb.append(",\"last_name\":");
             appendString(sb, user.lastName());
         }
+
         if (user.username() != null) {
             sb.append(",\"username\":");
             appendString(sb, user.username());
         }
+
         if (user.languageCode() != null) {
             sb.append(",\"language_code\":");
             appendString(sb, user.languageCode());
         }
+
         sb.append('}');
     }
 
@@ -668,29 +712,36 @@ public final class CorpusGenerator {
         sb.append("{\"id\":").append(chat.id());
         sb.append(",\"type\":");
         appendString(sb, chat.type());
+
         if (chat.title() != null) {
             sb.append(",\"title\":");
             appendString(sb, chat.title());
         }
+
         if (chat.firstName() != null) {
             sb.append(",\"first_name\":");
             appendString(sb, chat.firstName());
         }
+
         if (chat.lastName() != null) {
             sb.append(",\"last_name\":");
             appendString(sb, chat.lastName());
         }
+
         if (chat.username() != null) {
             sb.append(",\"username\":");
             appendString(sb, chat.username());
         }
+
         sb.append('}');
     }
 
     private static void appendString(StringBuilder sb, String value) {
         sb.append('"');
+
         for (int i = 0; i < value.length(); i++) {
             char c = value.charAt(i);
+
             switch (c) {
                 case '"' -> sb.append("\\\"");
                 case '\\' -> sb.append("\\\\");
@@ -708,6 +759,7 @@ public final class CorpusGenerator {
                 }
             }
         }
+
         sb.append('"');
     }
 
@@ -735,12 +787,15 @@ public final class CorpusGenerator {
         sb.append("  \"maxBytes\": ").append(sorted[sorted.length - 1]).append(",\n");
         sb.append("  \"types\": {");
         int i = 0;
+
         for (Map.Entry<String, Integer> e : kindCounts.entrySet()) {
             if (i++ > 0) {
                 sb.append(", ");
             }
+
             sb.append('"').append(e.getKey()).append("\": ").append(e.getValue());
         }
+
         sb.append("},\n");
         sb.append("  \"entities\": ").append(entities).append(",\n");
         sb.append("  \"commands\": ").append(commands).append('\n');
@@ -752,13 +807,17 @@ public final class CorpusGenerator {
         if (sorted.length == 0) {
             return 0;
         }
+
         int idx = (int) Math.ceil(p / 100.0 * sorted.length) - 1;
+
         if (idx < 0) {
             idx = 0;
         }
+
         if (idx >= sorted.length) {
             idx = sorted.length - 1;
         }
+
         return sorted[idx];
     }
 

@@ -16,6 +16,7 @@ PIN_MOCK=()
 PIN_LOAD=()
 if [[ -n "$MOCK_CPUS" ]]; then PIN_MOCK=(taskset -c "$MOCK_CPUS"); fi
 if [[ -n "$LOAD_CPUS" ]]; then PIN_LOAD=(taskset -c "$LOAD_CPUS"); fi
+
 mkdir -p results
 
 ./gradlew :mock-server:installDist :mock-calibrate:installDist -q
@@ -36,6 +37,7 @@ for _ in $(seq 1 100); do
 done
 
 CAL="mock-calibrate/build/install/mock-calibrate/bin/mock-calibrate"
+
 {
   "${PIN_LOAD[@]}" "$CAL" --url="http://127.0.0.1:$PORT" --mode=sendMessage \
     --connections="$CONNECTIONS" --duration="$DURATION" --warmup=2 \
