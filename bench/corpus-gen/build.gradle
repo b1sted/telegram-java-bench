@@ -1,0 +1,18 @@
+plugins {
+    id 'application'
+}
+
+dependencies {
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testImplementation 'com.google.code.gson:gson:2.11.0'
+}
+
+application {
+    mainClass = 'tgbench.corpus.CorpusGen'
+    applicationName = 'corpus-gen'
+}
+
+tasks.named('run') {
+    standardOutput = System.out
+    errorOutput = System.err
+}
