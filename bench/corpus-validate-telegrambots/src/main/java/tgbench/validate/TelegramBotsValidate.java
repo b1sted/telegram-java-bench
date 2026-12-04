@@ -3,17 +3,15 @@ package tgbench.validate;
 import org.telegram.telegrambots.meta.api.objects.CallbackQuery;
 import org.telegram.telegrambots.meta.api.objects.Update;
 import org.telegram.telegrambots.meta.api.objects.message.Message;
+
 import tools.jackson.databind.json.JsonMapper;
 
 import java.nio.file.Path;
 
-/**
- * TelegramBots 10.4.0 / Jackson 3 validation entry point.
- */
+/** TelegramBots 10.4.0 / Jackson 3 validation entry point. */
 public final class TelegramBotsValidate {
 
-    private TelegramBotsValidate() {
-    }
+    private TelegramBotsValidate() {}
 
     public static void main(String[] args) throws Exception {
         Path corpus = null;
@@ -30,8 +28,8 @@ public final class TelegramBotsValidate {
         }
 
         LibraryAdapter adapter = new TelegramBotsAdapter();
-        CorpusValidator.Result result = CorpusValidator.validate(
-                corpus, sample, "TelegramBots 10.4.0", adapter);
+        CorpusValidator.Result result =
+                CorpusValidator.validate(corpus, sample, "TelegramBots 10.4.0", adapter);
         if (result.errors() > 0 || result.sampleErrors() > 0) {
             System.exit(1);
         }
@@ -81,8 +79,8 @@ public final class TelegramBotsValidate {
             }
             String text = message.getText();
             int entities = message.getEntities() == null ? 0 : message.getEntities().size();
-            return new MessageView(text == null ? -1 : text.length(), entities,
-                    view(message.getReplyToMessage()));
+            return new MessageView(
+                    text == null ? -1 : text.length(), entities, view(message.getReplyToMessage()));
         }
     }
 }

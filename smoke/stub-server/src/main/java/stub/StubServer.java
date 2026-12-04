@@ -17,14 +17,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.time.Instant;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
@@ -38,7 +34,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * Minimal Telegram Bot API stub used by the smoke tests.
  *
- * Supported knobs (all optional):
+ * <p>Supported knobs (all optional):
+ *
+ * <pre>
  *   --port=8080
  *   --updates=N                 how many getUpdates entries exist (ids 1..N)
  *   --hold-max-seconds=N        cap for long-poll hold on an empty result
@@ -47,10 +45,11 @@ import java.util.concurrent.atomic.AtomicInteger;
  *   --updates-500-once=true     answer the first getUpdates with HTTP 500
  *   --log=/path/to/file         also append the log to this file
  *   --label=name                free-form label printed in the header
+ * </pre>
  *
- * Every request is logged with: HTTP method, raw path (case preserved),
- * content type, server thread, remote port (connection identity),
- * request number on that connection, active request count and HTTP version.
+ * <p>Every request is logged with: HTTP method, raw path (case preserved), content type, server
+ * thread, remote port (connection identity), request number on that connection, active request
+ * count and HTTP version.
  */
 public final class StubServer {
 
@@ -83,10 +82,10 @@ public final class StubServer {
 
     private static HttpServer server;
 
-    private StubServer() {
-    }
+    private StubServer() {}
 
     public static void main(String[] args) throws Exception {
+        // Command-line options override the environment-derived defaults above.
         for (String arg : args) {
             int eq = arg.indexOf('=');
             if (!arg.startsWith("--") || eq < 0) {
@@ -109,42 +108,78 @@ public final class StubServer {
                     if (p.getParent() != null) {
                         Files.createDirectories(p.getParent());
                     }
-                    logWriter = new PrintWriter(Files.newBufferedWriter(p, StandardCharsets.UTF_8), true);
+                    logWriter =
+                            new PrintWriter(
+                                    Files.newBufferedWriter(p, StandardCharsets.UTF_8), true);
                 }
                 default -> throw new IllegalArgumentException("Unknown option: " + arg);
             }
         }
 
+        // Start the HTTP server and the periodic stats logger.
         server = HttpServer.create(new InetSocketAddress(port), 0);
         server.createContext("/", StubServer::handle);
         server.setExecutor(Executors.newCachedThreadPool(threadFactory("stub-worker-")));
         server.start();
 
-        ScheduledExecutorService stats = Executors.newSingleThreadScheduledExecutor(threadFactory("stub-stats-"));
-        stats.scheduleAtFixedRate(() -> log(String.format(
-                "STATS ts=%d active=%d maxActive=%d connections=%d requests=%d sendMessage=%d getUpdates=%d getMe=%d deleteWebhook=%d",
-                System.currentTimeMillis(), activeRequests.get(), maxActiveRequests.get(),
-                totalConnections.get(), totalRequests.get(), sendCount.get(), getUpdatesCount.get(),
-                getMeCount.get(), deleteWebhookCount.get())), 1, 1, TimeUnit.SECONDS);
-        stats.submit(() -> {
-            // keep the scheduler thread alive even when a task throws
-        });
+        ScheduledExecutorService stats =
+                Executors.newSingleThreadScheduledExecutor(threadFactory("stub-stats-"));
+        stats.scheduleAtFixedRate(
+                () ->
+                        log(
+                                String.format(
+                                        "STATS ts=%d active=%d maxActive=%d connections=%d"
+                                            + " requests=%d sendMessage=%d getUpdates=%d getMe=%d"
+                                            + " deleteWebhook=%d",
+                                        System.currentTimeMillis(),
+                                        activeRequests.get(),
+                                        maxActiveRequests.get(),
+                                        totalConnections.get(),
+                                        totalRequests.get(),
+                                        sendCount.get(),
+                                        getUpdatesCount.get(),
+                                        getMeCount.get(),
+                                        deleteWebhookCount.get())),
+                1,
+                1,
+                TimeUnit.SECONDS);
+        stats.submit(
+                () -> {
+                    // keep the scheduler thread alive even when a task throws
+                });
 
-        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-            log("SHUTDOWN " + summary());
-            if (server != null) {
-                server.stop(0);
-            }
-            if (logWriter != null) {
-                logWriter.flush();
-                logWriter.close();
-            }
-        }, "stub-shutdown"));
+        // Flush the log on SIGTERM/Ctrl-C.
+        Runtime.getRuntime()
+                .addShutdownHook(
+                        new Thread(
+                                () -> {
+                                    log("SHUTDOWN " + summary());
+                                    if (server != null) {
+                                        server.stop(0);
+                                    }
+                                    if (logWriter != null) {
+                                        logWriter.flush();
+                                        logWriter.close();
+                                    }
+                                },
+                                "stub-shutdown"));
 
-        log(String.format(
-                "STUB_READY ts=%d label=%s port=%d updates=%d holdMaxSeconds=%d sendDelayMs=%d send429=%s updates500Once=%s updates500Always=%s getmeBool=%s",
-                System.currentTimeMillis(), label, port, updates, holdMaxSeconds, sendDelayMs,
-                send429, updates500Once, updates500Always, getmeBool));
+        // Tell the runner we are accepting requests, then block forever.
+        log(
+                String.format(
+                        "STUB_READY ts=%d label=%s port=%d updates=%d holdMaxSeconds=%d"
+                                + " sendDelayMs=%d send429=%s updates500Once=%s updates500Always=%s"
+                                + " getmeBool=%s",
+                        System.currentTimeMillis(),
+                        label,
+                        port,
+                        updates,
+                        holdMaxSeconds,
+                        sendDelayMs,
+                        send429,
+                        updates500Once,
+                        updates500Always,
+                        getmeBool));
 
         new CountDownLatch(1).await();
     }
@@ -163,10 +198,13 @@ public final class StubServer {
         maxActiveRequests.accumulateAndGet(active, Math::max);
         long started = System.currentTimeMillis();
         try {
+            // Capture request metadata before routing.
             totalRequests.incrementAndGet();
             String httpMethod = exchange.getRequestMethod();
             String rawPath = exchange.getRequestURI().getRawPath();
-            String contentType = Optional.ofNullable(exchange.getRequestHeaders().getFirst("Content-Type")).orElse("");
+            String contentType =
+                    Optional.ofNullable(exchange.getRequestHeaders().getFirst("Content-Type"))
+                            .orElse("");
             String protocol = exchange.getProtocol();
             protocols.computeIfAbsent(protocol, k -> new AtomicInteger()).incrementAndGet();
 
@@ -175,12 +213,20 @@ public final class StubServer {
 
             InetSocketAddress remote = exchange.getRemoteAddress();
             int remotePort = remote == null ? -1 : remote.getPort();
-            AtomicInteger perConnCounter = perConnection.computeIfAbsent(remotePort, k -> {
-                totalConnections.incrementAndGet();
-                log("NEWCONN ts=" + System.currentTimeMillis() + " remotePort=" + remotePort
-                        + " totalConnections=" + totalConnections.get());
-                return new AtomicInteger();
-            });
+            AtomicInteger perConnCounter =
+                    perConnection.computeIfAbsent(
+                            remotePort,
+                            k -> {
+                                totalConnections.incrementAndGet();
+                                log(
+                                        "NEWCONN ts="
+                                                + System.currentTimeMillis()
+                                                + " remotePort="
+                                                + remotePort
+                                                + " totalConnections="
+                                                + totalConnections.get());
+                                return new AtomicInteger();
+                            });
             int connRequestNo = perConnCounter.incrementAndGet();
 
             String[] segments = rawPath.split("/");
@@ -209,25 +255,42 @@ public final class StubServer {
 
             Map<String, String> params = parseParams(contentType, body);
 
-            log(String.format(
-                    "REQ ts=%d thread=%s http=%s rawPath=%s token=%s method=%s methodLower=%s case=%s ct=%s remotePort=%d connReqNo=%d active=%d proto=%s body=%s",
-                    started, Thread.currentThread().getName(), httpMethod, rawPath, token, methodName, methodLower, pathCase,
-                    contentType, remotePort, connRequestNo, active, protocol, abbreviate(body)));
+            log(
+                    String.format(
+                            "REQ ts=%d thread=%s http=%s rawPath=%s token=%s method=%s"
+                                    + " methodLower=%s case=%s ct=%s remotePort=%d connReqNo=%d"
+                                    + " active=%d proto=%s body=%s",
+                            started,
+                            Thread.currentThread().getName(),
+                            httpMethod,
+                            rawPath,
+                            token,
+                            methodName,
+                            methodLower,
+                            pathCase,
+                            contentType,
+                            remotePort,
+                            connRequestNo,
+                            active,
+                            protocol,
+                            abbreviate(body)));
 
             if (methodLower.isEmpty()) {
                 send(exchange, 404, error(404, "Not Found"), "method=none");
                 return;
             }
 
+            // Dispatch the small Bot API surface used by the smoke tests.
             switch (methodLower) {
                 case "getme" -> {
                     getMeCount.incrementAndGet();
                     // A real getMe returns a User object. Telebof dereferences bot.getUsername(),
                     // so a bare `true` would break it (see RESULTS.md, check 1).
-                    String json = getmeBool
-                            ? "{\"ok\":true,\"result\":true}"
-                            : "{\"ok\":true,\"result\":{\"id\":1,\"is_bot\":true,"
-                            + "\"first_name\":\"Bench\",\"username\":\"bench_bot\"}}";
+                    String json =
+                            getmeBool
+                                    ? "{\"ok\":true,\"result\":true}"
+                                    : "{\"ok\":true,\"result\":{\"id\":1,\"is_bot\":true,"
+                                          + "\"first_name\":\"Bench\",\"username\":\"bench_bot\"}}";
                     send(exchange, 200, json, methodName);
                 }
                 case "deletewebhook" -> {
@@ -237,7 +300,9 @@ public final class StubServer {
                 case "sendmessage" -> {
                     sendCount.incrementAndGet();
                     if (send429) {
-                        send(exchange, 429,
+                        send(
+                                exchange,
+                                429,
                                 "{\"ok\":false,\"error_code\":429,"
                                         + "\"description\":\"Too Many Requests: retry after 3\","
                                         + "\"parameters\":{\"retry_after\":3}}",
@@ -265,8 +330,15 @@ public final class StubServer {
                     if (result.equals("[]") && timeout > 0) {
                         int hold = Math.min(timeout, holdMaxSeconds);
                         if (hold > 0) {
-                            log("HOLD ts=" + System.currentTimeMillis() + " method=" + methodName
-                                    + " requestedTimeout=" + timeout + " holdingSeconds=" + hold);
+                            log(
+                                    "HOLD ts="
+                                            + System.currentTimeMillis()
+                                            + " method="
+                                            + methodName
+                                            + " requestedTimeout="
+                                            + timeout
+                                            + " holdingSeconds="
+                                            + hold);
                             sleep(hold * 1000L);
                         }
                     }
@@ -300,7 +372,8 @@ public final class StubServer {
                 int eq = pair.indexOf('=');
                 String k = eq < 0 ? pair : pair.substring(0, eq);
                 String v = eq < 0 ? "" : pair.substring(eq + 1);
-                params.put(URLDecoder.decode(k, StandardCharsets.UTF_8),
+                params.put(
+                        URLDecoder.decode(k, StandardCharsets.UTF_8),
                         URLDecoder.decode(v, StandardCharsets.UTF_8));
             }
             return params;
@@ -392,15 +465,18 @@ public final class StubServer {
         return GSON.toJson(root);
     }
 
-    private static void send(HttpExchange exchange, int status, String body, String method) throws IOException {
+    private static void send(HttpExchange exchange, int status, String body, String method)
+            throws IOException {
         byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().set("Content-Type", "application/json");
         exchange.sendResponseHeaders(status, bytes.length);
         try (var out = exchange.getResponseBody()) {
             out.write(bytes);
         }
-        log(String.format("RESP ts=%d method=%s status=%d bytes=%d",
-                System.currentTimeMillis(), method, status, bytes.length));
+        log(
+                String.format(
+                        "RESP ts=%d method=%s status=%d bytes=%d",
+                        System.currentTimeMillis(), method, status, bytes.length));
     }
 
     private static int parseInt(String value, int defaultValue) {
@@ -437,18 +513,30 @@ public final class StubServer {
         protocols.forEach((k, v) -> protos.put(k, v.get()));
         Map<String, Integer> methods = new TreeMap<>();
         methodsSeen.forEach((k, v) -> methods.put(k, v.get()));
-        return "ts=" + System.currentTimeMillis()
-                + " label=" + label
-                + " requests=" + totalRequests.get()
-                + " tcpConnections=" + totalConnections.get()
-                + " maxActiveRequests=" + maxActiveRequests.get()
-                + " sendMessage=" + sendCount.get()
-                + " getUpdates=" + getUpdatesCount.get()
-                + " getMe=" + getMeCount.get()
-                + " deleteWebhook=" + deleteWebhookCount.get()
-                + " protocols=" + protos
-                + " methods=" + methods
-                + " requestsPerConnection=" + conns;
+        return "ts="
+                + System.currentTimeMillis()
+                + " label="
+                + label
+                + " requests="
+                + totalRequests.get()
+                + " tcpConnections="
+                + totalConnections.get()
+                + " maxActiveRequests="
+                + maxActiveRequests.get()
+                + " sendMessage="
+                + sendCount.get()
+                + " getUpdates="
+                + getUpdatesCount.get()
+                + " getMe="
+                + getMeCount.get()
+                + " deleteWebhook="
+                + deleteWebhookCount.get()
+                + " protocols="
+                + protos
+                + " methods="
+                + methods
+                + " requestsPerConnection="
+                + conns;
     }
 
     private static synchronized void log(String line) {

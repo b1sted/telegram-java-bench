@@ -3,8 +3,10 @@ package tgbench.bot.baseline;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
 import tgbench.bot.common.AsyncSubmitter;
 import tgbench.bot.common.BotConfig;
 import tgbench.bot.common.BotLifecycle;
@@ -25,46 +27,56 @@ import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 
 /**
- * Baseline: plain java.net.http.HttpClient (HTTP/1.1), hand-written getUpdates
- * loop, Jackson JsonNode parsing, and a configurable handler executor.
+ * Baseline: plain java.net.http.HttpClient (HTTP/1.1), hand-written getUpdates loop, Jackson
+ * JsonNode parsing, and a configurable handler executor.
  */
 public final class Main {
     private static final Logger log = LoggerFactory.getLogger(Main.class);
     private static final int LIMIT = 100;
 
-    private Main() {
-    }
+    private Main() {}
 
     public static void main(String[] args) {
         BotConfig config = BotConfig.load("baseline");
         BotLifecycle lifecycle = new BotLifecycle(config);
         Limits limits = new Limits(config);
         ObjectMapper mapper = new ObjectMapper();
-        HttpClient client = HttpClient.newBuilder()
-                .version(HttpClient.Version.HTTP_1_1)
-                .connectTimeout(Duration.ofSeconds(10))
-                .build();
+        HttpClient client =
+                HttpClient.newBuilder()
+                        .version(HttpClient.Version.HTTP_1_1)
+                        .connectTimeout(Duration.ofSeconds(10))
+                        .build();
 
         try {
+            // s3 bypasses polling entirely.
             if (config.s3()) {
                 lifecycle.start();
-                SendFunction sync = limits.sync(
-                        (chatId, text) -> sendSync(client, mapper, config, chatId, text));
-                AsyncSubmitter async = limits.async(
-                        (chatId, text, ok, fail) ->
-                                sendAsync(client, mapper, config, chatId, text, ok, fail));
+                SendFunction sync =
+                        limits.sync(
+                                (chatId, text) -> sendSync(client, mapper, config, chatId, text));
+                AsyncSubmitter async =
+                        limits.async(
+                                (chatId, text, ok, fail) ->
+                                        sendAsync(client, mapper, config, chatId, text, ok, fail));
                 Broadcast.run(config, lifecycle, sync, async);
                 return;
             }
 
-            ExecutorService handlers = config.virtualThreads()
-                    ? Executors.newVirtualThreadPerTaskExecutor()
-                    : Executors.newFixedThreadPool(config.threads(),
-                    Thread.ofPlatform().name("handler-", 0).factory());
-            CommonHandler handler = new CommonHandler(config,
-                    limits.sync((chatId, text) ->
-                            sendSync(client, mapper, config, chatId, text)),
-                    lifecycle, limits);
+            // Build the shared handler once so every update follows the same path.
+            ExecutorService handlers =
+                    config.virtualThreads()
+                            ? Executors.newVirtualThreadPerTaskExecutor()
+                            : Executors.newFixedThreadPool(
+                                    config.threads(),
+                                    Thread.ofPlatform().name("handler-", 0).factory());
+            CommonHandler handler =
+                    new CommonHandler(
+                            config,
+                            limits.sync(
+                                    (chatId, text) ->
+                                            sendSync(client, mapper, config, chatId, text)),
+                            lifecycle,
+                            limits);
             lifecycle.start();
             pollLoop(client, mapper, config, lifecycle, handler, handlers);
         } catch (Throwable t) {
@@ -72,9 +84,14 @@ public final class Main {
         }
     }
 
-    private static void pollLoop(HttpClient client, ObjectMapper mapper, BotConfig config,
-                                 BotLifecycle lifecycle, CommonHandler handler,
-                                 ExecutorService handlers) throws Exception {
+    private static void pollLoop(
+            HttpClient client,
+            ObjectMapper mapper,
+            BotConfig config,
+            BotLifecycle lifecycle,
+            CommonHandler handler,
+            ExecutorService handlers)
+            throws Exception {
         long offset = 0L;
         while (!lifecycle.isFinished()) {
             JsonNode response = getUpdates(client, mapper, config, offset);
@@ -88,6 +105,7 @@ public final class Main {
                 sleep(100);
                 continue;
             }
+            // Advance the offset monotonically, even if a batch arrives out of order.
             long nextOffset = offset;
             for (JsonNode update : result) {
                 long updateId = update.path("update_id").asLong(-1L);
@@ -105,19 +123,21 @@ public final class Main {
         }
     }
 
-    private static JsonNode getUpdates(HttpClient client, ObjectMapper mapper, BotConfig config,
-                                       long offset) {
+    private static JsonNode getUpdates(
+            HttpClient client, ObjectMapper mapper, BotConfig config, long offset) {
         try {
             ObjectNode body = mapper.createObjectNode();
             body.put("offset", offset);
             body.put("limit", LIMIT);
             body.put("timeout", config.pollTimeoutSec());
-            HttpRequest request = HttpRequest.newBuilder(URI.create(config.botApiUrl() + "/getUpdates"))
-                    .timeout(Duration.ofSeconds(config.pollTimeoutSec() + 10L))
-                    .header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(body.toString()))
-                    .build();
-            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            HttpRequest request =
+                    HttpRequest.newBuilder(URI.create(config.botApiUrl() + "/getUpdates"))
+                            .timeout(Duration.ofSeconds(config.pollTimeoutSec() + 10L))
+                            .header("Content-Type", "application/json")
+                            .POST(HttpRequest.BodyPublishers.ofString(body.toString()))
+                            .build();
+            HttpResponse<String> response =
+                    client.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() != 200) {
                 log.warn("getUpdates HTTP {}: {}", response.statusCode(), response.body());
                 return null;
@@ -137,33 +157,41 @@ public final class Main {
         }
     }
 
-    private static void sendSync(HttpClient client, ObjectMapper mapper, BotConfig config,
-                                 long chatId, String text) throws Exception {
+    private static void sendSync(
+            HttpClient client, ObjectMapper mapper, BotConfig config, long chatId, String text)
+            throws Exception {
         HttpRequest request = sendRequest(mapper, config, chatId, text);
         HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
         checkSendResponse(mapper, response.statusCode(), response.body());
     }
 
-    private static void sendAsync(HttpClient client, ObjectMapper mapper, BotConfig config,
-                                  long chatId, String text, Runnable ok, Consumer<Throwable> fail) {
+    private static void sendAsync(
+            HttpClient client,
+            ObjectMapper mapper,
+            BotConfig config,
+            long chatId,
+            String text,
+            Runnable ok,
+            Consumer<Throwable> fail) {
         HttpRequest request = sendRequest(mapper, config, chatId, text);
         client.sendAsync(request, HttpResponse.BodyHandlers.ofString())
-                .whenComplete((response, error) -> {
-                    if (error != null) {
-                        fail.accept(error);
-                        return;
-                    }
-                    try {
-                        checkSendResponse(mapper, response.statusCode(), response.body());
-                        ok.run();
-                    } catch (Throwable t) {
-                        fail.accept(t);
-                    }
-                });
+                .whenComplete(
+                        (response, error) -> {
+                            if (error != null) {
+                                fail.accept(error);
+                                return;
+                            }
+                            try {
+                                checkSendResponse(mapper, response.statusCode(), response.body());
+                                ok.run();
+                            } catch (Throwable t) {
+                                fail.accept(t);
+                            }
+                        });
     }
 
-    private static HttpRequest sendRequest(ObjectMapper mapper, BotConfig config,
-                                           long chatId, String text) {
+    private static HttpRequest sendRequest(
+            ObjectMapper mapper, BotConfig config, long chatId, String text) {
         ObjectNode body = mapper.createObjectNode();
         body.put("chat_id", chatId);
         body.put("text", text);
@@ -185,6 +213,7 @@ public final class Main {
         }
     }
 
+    /** Maps the three update shapes present in the corpus to the shared view. */
     private static UpdateView toView(JsonNode update) {
         long updateId = update.path("update_id").asLong(-1L);
         JsonNode message;
@@ -199,10 +228,13 @@ public final class Main {
         if (update.hasNonNull("callback_query")) {
             JsonNode callback = update.get("callback_query");
             JsonNode callbackMessage = callback.path("message");
-            Long chatId = callbackMessage.isObject() ? idOrNull(callbackMessage.path("chat")) : null;
+            Long chatId =
+                    callbackMessage.isObject() ? idOrNull(callbackMessage.path("chat")) : null;
             Long fromId = idOrNull(callback.path("from"));
-            int textLength = callbackMessage.isObject() ? textLength(callbackMessage.path("text")) : 0;
-            int entities = callbackMessage.isObject() ? arraySize(callbackMessage.path("entities")) : 0;
+            int textLength =
+                    callbackMessage.isObject() ? textLength(callbackMessage.path("text")) : 0;
+            int entities =
+                    callbackMessage.isObject() ? arraySize(callbackMessage.path("entities")) : 0;
             return new UpdateView(updateId, "callback_query", chatId, fromId, textLength, entities);
         }
         return new UpdateView(updateId, "other", null, null, 0, 0);

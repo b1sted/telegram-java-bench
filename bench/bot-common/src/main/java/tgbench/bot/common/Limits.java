@@ -6,10 +6,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /**
  * Optional back-pressure shared by every bot implementation.
  *
- * <p>{@code CONCURRENCY} limits the number of in-flight {@code sendMessage}
- * calls (0 = unlimited). {@code DB_POOL} limits the number of handlers that
- * may sit in the simulated database delay at the same time (0 = unlimited).
- * For asynchronous sends the permit is held until the callback fires.</p>
+ * <p>{@code CONCURRENCY} limits the number of in-flight {@code sendMessage} calls (0 = unlimited).
+ * {@code DB_POOL} limits the number of handlers that may sit in the simulated database delay at the
+ * same time (0 = unlimited). For asynchronous sends the permit is held until the callback fires.
  */
 public final class Limits {
     private final Semaphore sendPermits;
@@ -17,10 +16,9 @@ public final class Limits {
     private final long dbDelayMs;
 
     public Limits(BotConfig config) {
-        this.sendPermits = config.concurrency() > 0
-                ? new Semaphore(config.concurrency(), true) : null;
-        this.dbPermits = config.dbPool() > 0
-                ? new Semaphore(config.dbPool(), true) : null;
+        this.sendPermits =
+                config.concurrency() > 0 ? new Semaphore(config.concurrency(), true) : null;
+        this.dbPermits = config.dbPool() > 0 ? new Semaphore(config.dbPool(), true) : null;
         this.dbDelayMs = config.dbDelayMs();
     }
 
@@ -44,15 +42,21 @@ public final class Limits {
         }
         return (chatId, text, ok, fail) -> {
             sendPermits.acquire();
+
+            // The library may call back more than once (or throw after handing off);
+            // release the permit exactly once.
             AtomicBoolean released = new AtomicBoolean();
-            Runnable release = () -> {
-                if (released.compareAndSet(false, true)) {
-                    sendPermits.release();
-                }
-            };
+            Runnable release =
+                    () -> {
+                        if (released.compareAndSet(false, true)) {
+                            sendPermits.release();
+                        }
+                    };
             boolean handedOff = false;
             try {
-                raw.submit(chatId, text,
+                raw.submit(
+                        chatId,
+                        text,
                         () -> {
                             try {
                                 ok.run();

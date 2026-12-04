@@ -9,8 +9,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Pre-serialized corpus. Every JSONL line is kept as a byte[] so getUpdates
- * responses can be assembled without re-serializing anything.
+ * Pre-serialized corpus. Every JSONL line is kept as a byte[] so getUpdates responses can be
+ * assembled without re-serializing anything.
  */
 public final class Corpus {
 
@@ -24,6 +24,7 @@ public final class Corpus {
         this.baseId = baseId;
     }
 
+    /** Loads a JSONL corpus and verifies that update ids are sequential. */
     public static Corpus load(Path path) throws IOException {
         List<byte[]> bytes = new ArrayList<>();
         List<Integer> ids = new ArrayList<>();
@@ -37,8 +38,13 @@ public final class Corpus {
                 }
                 int id = parseUpdateId(line, lineNo);
                 if (!ids.isEmpty() && id != ids.get(ids.size() - 1) + 1) {
-                    throw new IllegalArgumentException("corpus update_id is not sequential at line "
-                            + lineNo + ": previous=" + ids.get(ids.size() - 1) + " current=" + id);
+                    throw new IllegalArgumentException(
+                            "corpus update_id is not sequential at line "
+                                    + lineNo
+                                    + ": previous="
+                                    + ids.get(ids.size() - 1)
+                                    + " current="
+                                    + id);
                 }
                 ids.add(id);
                 bytes.add(line.getBytes(StandardCharsets.UTF_8));
@@ -55,6 +61,7 @@ public final class Corpus {
         return new Corpus(lines, updateIds, updateIds[0]);
     }
 
+    /** Fast scan for {@code "update_id": <number>} without parsing the whole line. */
     private static int parseUpdateId(String line, int lineNo) {
         int key = line.indexOf("\"update_id\"");
         if (key < 0) {

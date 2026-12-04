@@ -20,9 +20,9 @@ import java.util.Random;
 /**
  * Deterministic generator for Telegram Bot API Update objects.
  *
- * <p>All randomness comes from a single {@link Random} seeded by the caller.
- * JSON keys are emitted in a fixed order. Entity offsets and lengths are Java
- * {@code String} indices, i.e. UTF-16 code units, exactly like Telegram.</p>
+ * <p>All randomness comes from a single {@link Random} seeded by the caller. JSON keys are emitted
+ * in a fixed order. Entity offsets and lengths are Java {@code String} indices, i.e. UTF-16 code
+ * units, exactly like Telegram.
  */
 public final class CorpusGenerator {
 
@@ -31,34 +31,49 @@ public final class CorpusGenerator {
     public static final int USER_COUNT = 5_000;
 
     private static final String[] ENTITY_TYPES = {
-            "bold", "italic", "code", "pre", "url", "text_link",
-            "mention", "hashtag", "bot_command", "custom_emoji"
+        "bold",
+        "italic",
+        "code",
+        "pre",
+        "url",
+        "text_link",
+        "mention",
+        "hashtag",
+        "bot_command",
+        "custom_emoji"
     };
 
     private static final String[] LATIN = {
-            "lorem", "ipsum", "dolor", "sit", "amet", "bench", "telegram", "update",
-            "message", "entity", "offset", "length", "chat", "user", "bot", "server",
-            "netty", "json", "text", "line", "corpus", "sample", "reply", "keyboard"
+        "lorem", "ipsum", "dolor", "sit", "amet", "bench", "telegram", "update",
+        "message", "entity", "offset", "length", "chat", "user", "bot", "server",
+        "netty", "json", "text", "line", "corpus", "sample", "reply", "keyboard"
     };
     private static final String[] CYRILLIC = {
-            "привет", "мир", "тест", "сообщение", "обновление", "пользователь", "чат",
-            "бот", "сервер", "текст", "строка", "данные", "проверка", "корпус",
-            "бенчмарк", "ответ", "кнопка", "команда"
+        "привет", "мир", "тест", "сообщение", "обновление", "пользователь", "чат",
+        "бот", "сервер", "текст", "строка", "данные", "проверка", "корпус",
+        "бенчмарк", "ответ", "кнопка", "команда"
     };
     private static final String[] EMOJI = {
-            "😀", "🚀", "🔥", "🎯", "📦", "🧪", "💬", "🌍", "✅", "⚡"
+        "😀", "🚀", "🔥", "🎯", "📦", "🧪", "💬", "🌍", "✅", "⚡"
     };
     private static final String[] FIRST_NAMES = {
-            "Alex", "Maria", "Ivan", "Olga", "Dmitry", "Anna", "Sergey", "Elena",
-            "Max", "Nina", "Pavel", "Sofia", "Oleg", "Irina", "Nikita", "Yulia"
+        "Alex", "Maria", "Ivan", "Olga", "Dmitry", "Anna", "Sergey", "Elena",
+        "Max", "Nina", "Pavel", "Sofia", "Oleg", "Irina", "Nikita", "Yulia"
     };
     private static final String[] LAST_NAMES = {
-            "Smith", "Ivanov", "Petrova", "Sidorov", "Kuznetsova", "Orlov", "Volkova",
-            "Sokolov", "Morozova", "Lebedev"
+        "Smith",
+        "Ivanov",
+        "Petrova",
+        "Sidorov",
+        "Kuznetsova",
+        "Orlov",
+        "Volkova",
+        "Sokolov",
+        "Morozova",
+        "Lebedev"
     };
 
-    private CorpusGenerator() {
-    }
+    private CorpusGenerator() {}
 
     public enum Kind {
         MESSAGE("message"),
@@ -86,25 +101,31 @@ public final class CorpusGenerator {
             int maxBytes,
             Map<String, Integer> kinds,
             long entities,
-            long commands) {
-    }
+            long commands) {}
 
-    private record ChatInfo(long id, String type, String title, String firstName,
-                            String lastName, String username) {
-    }
+    private record ChatInfo(
+            long id,
+            String type,
+            String title,
+            String firstName,
+            String lastName,
+            String username) {}
 
-    private record UserInfo(long id, String firstName, String lastName,
-                            String username, String languageCode) {
-    }
+    private record UserInfo(
+            long id, String firstName, String lastName, String username, String languageCode) {}
 
-    private record Entity(String type, int offset, int length, String url,
-                          String language, String customEmojiId) {
-    }
+    private record Entity(
+            String type,
+            int offset,
+            int length,
+            String url,
+            String language,
+            String customEmojiId) {}
 
-    private record TextWithEntities(String text, List<Entity> entities) {
-    }
+    private record TextWithEntities(String text, List<Entity> entities) {}
 
     public static Result generate(CorpusConfig cfg) throws IOException {
+        // Deterministic inputs: one seeded Random, fixed pools, and stable JSON key order.
         Random rnd = new Random(cfg.seed());
         int n = cfg.count();
         Kind[] kinds = assignKinds(cfg, rnd);
@@ -132,8 +153,9 @@ public final class CorpusGenerator {
         long totalBytes = 0;
         MessageDigest digest = sha256();
 
+        // One pass: build each JSON line, hash it, and collect size/kind statistics.
         try (OutputStream raw = Files.newOutputStream(out);
-             BufferedOutputStream os = new BufferedOutputStream(raw, 1 << 20)) {
+                BufferedOutputStream os = new BufferedOutputStream(raw, 1 << 20)) {
             for (int i = 0; i < n; i++) {
                 int updateId = BASE_UPDATE_ID + i;
                 Kind kind = kinds[i];
@@ -146,39 +168,73 @@ public final class CorpusGenerator {
                 StringBuilder sb = new StringBuilder(4_096);
                 sb.append("{\"update_id\":").append(updateId).append(',');
 
+                // Each kind writes exactly one top-level update payload.
                 switch (kind) {
                     case MESSAGE -> {
                         int target = 300 + rnd.nextInt(3_500);
                         int entities = 4 + rnd.nextInt(8);
-                        TextWithEntities text = buildText(rnd, "u" + updateId + ": ",
-                                target, entities, i, null);
+                        TextWithEntities text =
+                                buildText(rnd, "u" + updateId + ": ", target, entities, i, null);
                         sb.append("\"message\":");
-                        entityCount += appendMessageObject(sb, rnd, updateId, 1_000_000 + i * 10,
-                                chat, from, date, -1, text, 0, 0);
+                        entityCount +=
+                                appendMessageObject(
+                                        sb,
+                                        rnd,
+                                        updateId,
+                                        1_000_000 + i * 10,
+                                        chat,
+                                        from,
+                                        date,
+                                        -1,
+                                        text,
+                                        0,
+                                        0);
                     }
                     case REPLY -> {
                         int target = 300 + rnd.nextInt(3_500);
                         int entities = 4 + rnd.nextInt(8);
-                        TextWithEntities text = buildText(rnd, "u" + updateId + ": ",
-                                target, entities, i, null);
+                        TextWithEntities text =
+                                buildText(rnd, "u" + updateId + ": ", target, entities, i, null);
                         int depth = rnd.nextDouble() < 0.35 ? 2 : 1;
                         sb.append("\"message\":");
-                        entityCount += appendMessageObject(sb, rnd, updateId, 1_000_000 + i * 10,
-                                chat, from, date, -1, text, depth, 0);
+                        entityCount +=
+                                appendMessageObject(
+                                        sb,
+                                        rnd,
+                                        updateId,
+                                        1_000_000 + i * 10,
+                                        chat,
+                                        from,
+                                        date,
+                                        -1,
+                                        text,
+                                        depth,
+                                        0);
                     }
                     case CALLBACK -> {
                         int target = 50 + rnd.nextInt(300);
                         int entities = 2 + rnd.nextInt(4);
-                        TextWithEntities text = buildText(rnd, "u" + updateId + ":cb: ",
-                                target, entities, i, null);
+                        TextWithEntities text =
+                                buildText(rnd, "u" + updateId + ":cb: ", target, entities, i, null);
                         sb.append("\"callback_query\":{");
                         sb.append("\"id\":");
                         appendString(sb, "cb-" + updateId);
                         sb.append(",\"from\":");
                         appendUser(sb, from);
                         sb.append(",\"message\":");
-                        entityCount += appendMessageObject(sb, rnd, updateId, 1_000_000 + i * 10,
-                                chat, from, date, -1, text, 0, 0);
+                        entityCount +=
+                                appendMessageObject(
+                                        sb,
+                                        rnd,
+                                        updateId,
+                                        1_000_000 + i * 10,
+                                        chat,
+                                        from,
+                                        date,
+                                        -1,
+                                        text,
+                                        0,
+                                        0);
                         sb.append(",\"chat_instance\":");
                         appendString(sb, "ci-" + chat.id());
                         sb.append(",\"data\":");
@@ -192,21 +248,43 @@ public final class CorpusGenerator {
                         String prefix = cmd + " u" + updateId + ": ";
                         int target = 20 + rnd.nextInt(180);
                         int extraEntities = 1 + rnd.nextInt(3);
-                        TextWithEntities text = buildCommandText(rnd, prefix, cmd,
-                                target, extraEntities, i);
+                        TextWithEntities text =
+                                buildCommandText(rnd, prefix, cmd, target, extraEntities, i);
                         commandCount++;
                         sb.append("\"message\":");
-                        entityCount += appendMessageObject(sb, rnd, updateId, 1_000_000 + i * 10,
-                                chat, from, date, -1, text, 0, 0);
+                        entityCount +=
+                                appendMessageObject(
+                                        sb,
+                                        rnd,
+                                        updateId,
+                                        1_000_000 + i * 10,
+                                        chat,
+                                        from,
+                                        date,
+                                        -1,
+                                        text,
+                                        0,
+                                        0);
                     }
                     case EDITED -> {
                         int target = 300 + rnd.nextInt(3_500);
                         int entities = 4 + rnd.nextInt(8);
-                        TextWithEntities text = buildText(rnd, "u" + updateId + ": ",
-                                target, entities, i, null);
+                        TextWithEntities text =
+                                buildText(rnd, "u" + updateId + ": ", target, entities, i, null);
                         sb.append("\"edited_message\":");
-                        entityCount += appendMessageObject(sb, rnd, updateId, 1_000_000 + i * 10,
-                                chat, from, date, (int) (date + 10), text, 0, 0);
+                        entityCount +=
+                                appendMessageObject(
+                                        sb,
+                                        rnd,
+                                        updateId,
+                                        1_000_000 + i * 10,
+                                        chat,
+                                        from,
+                                        date,
+                                        (int) (date + 10),
+                                        text,
+                                        0,
+                                        0);
                     }
                     default -> throw new IllegalStateException("unhandled kind " + kind);
                 }
@@ -222,22 +300,38 @@ public final class CorpusGenerator {
             }
         }
 
+        // Final statistics and metadata.
         String sha = HexFormat.of().formatHex(digest.digest());
         int[] sorted = sizes.clone();
         Arrays.sort(sorted);
         double avg = Arrays.stream(sizes).average().orElse(0.0);
 
-        writeMeta(meta, cfg, n, totalBytes, sha, avg, sorted, kindCounts, entityCount, commandCount);
+        writeMeta(
+                meta, cfg, n, totalBytes, sha, avg, sorted, kindCounts, entityCount, commandCount);
 
-        return new Result(out, meta, n, totalBytes, sha, avg,
-                percentile(sorted, 50), percentile(sorted, 95), sorted[sorted.length - 1],
-                Map.copyOf(kindCounts), entityCount, commandCount);
+        return new Result(
+                out,
+                meta,
+                n,
+                totalBytes,
+                sha,
+                avg,
+                percentile(sorted, 50),
+                percentile(sorted, 95),
+                sorted[sorted.length - 1],
+                Map.copyOf(kindCounts),
+                entityCount,
+                commandCount);
     }
 
+    /** Turns the configured shares into an exact per-kind count and shuffles the result. */
     private static Kind[] assignKinds(CorpusConfig cfg, Random rnd) {
         double[] shares = {
-                cfg.shareMessage(), cfg.shareReply(), cfg.shareCallback(),
-                cfg.shareCommand(), cfg.shareEdited()
+            cfg.shareMessage(),
+            cfg.shareReply(),
+            cfg.shareCallback(),
+            cfg.shareCommand(),
+            cfg.shareEdited()
         };
         double sum = Arrays.stream(shares).sum();
         Kind[] all = Kind.values();
@@ -339,8 +433,8 @@ public final class CorpusGenerator {
         return lo;
     }
 
-    private static TextWithEntities buildText(Random rnd, String prefix, int targetLen,
-                                              int entityCount, int salt, String firstType) {
+    private static TextWithEntities buildText(
+            Random rnd, String prefix, int targetLen, int entityCount, int salt, String firstType) {
         StringBuilder sb = new StringBuilder(Math.max(64, targetLen + 32));
         List<Entity> entities = new ArrayList<>(entityCount + 1);
         sb.append(prefix);
@@ -352,8 +446,8 @@ public final class CorpusGenerator {
         return new TextWithEntities(sb.toString(), entities);
     }
 
-    private static TextWithEntities buildCommandText(Random rnd, String prefix, String command,
-                                                     int targetLen, int extraEntities, int salt) {
+    private static TextWithEntities buildCommandText(
+            Random rnd, String prefix, String command, int targetLen, int extraEntities, int salt) {
         StringBuilder sb = new StringBuilder(Math.max(64, targetLen + 32));
         List<Entity> entities = new ArrayList<>(extraEntities + 1);
         sb.append(prefix);
@@ -362,9 +456,14 @@ public final class CorpusGenerator {
         return new TextWithEntities(sb.toString(), entities);
     }
 
-    private static void appendEntitiesAndFiller(StringBuilder sb, List<Entity> entities,
-                                                Random rnd, int targetLen, int entityCount,
-                                                int salt, int typeOffset) {
+    private static void appendEntitiesAndFiller(
+            StringBuilder sb,
+            List<Entity> entities,
+            Random rnd,
+            int targetLen,
+            int entityCount,
+            int salt,
+            int typeOffset) {
         for (int j = 0; j < entityCount; j++) {
             appendFiller(sb, rnd, 4 + rnd.nextInt(10));
             String type = ENTITY_TYPES[Math.floorMod(salt + typeOffset + j, ENTITY_TYPES.length)];
@@ -376,8 +475,8 @@ public final class CorpusGenerator {
         }
     }
 
-    private static void appendEntity(StringBuilder sb, List<Entity> entities, String type,
-                                     Random rnd, int salt) {
+    private static void appendEntity(
+            StringBuilder sb, List<Entity> entities, String type, Random rnd, int salt) {
         int offset = sb.length();
         String token;
         String url = null;
@@ -389,11 +488,12 @@ public final class CorpusGenerator {
             case "code" -> token = "code_" + salt + "()";
             case "pre" -> {
                 token = "pre_line_" + salt + "\nsecond_line";
-                language = switch (rnd.nextInt(3)) {
-                    case 0 -> "java";
-                    case 1 -> "sql";
-                    default -> "bash";
-                };
+                language =
+                        switch (rnd.nextInt(3)) {
+                            case 0 -> "java";
+                            case 1 -> "sql";
+                            default -> "bash";
+                        };
             }
             case "url" -> token = "https://example.com/p/" + salt + "/" + rnd.nextInt(100_000);
             case "text_link" -> {
@@ -429,17 +529,30 @@ public final class CorpusGenerator {
     }
 
     private static void appendWord(StringBuilder sb, String word) {
-        if (sb.length() > 0 && sb.charAt(sb.length() - 1) != '\n'
+        if (sb.length() > 0
+                && sb.charAt(sb.length() - 1) != '\n'
                 && sb.charAt(sb.length() - 1) != ' ') {
             sb.append(' ');
         }
         sb.append(word);
     }
 
-    private static int appendMessageObject(StringBuilder sb, Random rnd, int updateId,
-                                           int messageId, ChatInfo chat, UserInfo from,
-                                           long date, int editDate, TextWithEntities text,
-                                           int replyDepth, int nestingLevel) {
+    /**
+     * Appends one Message object (with optional nested reply and inline keyboard) and returns the
+     * total number of entities written, including nested replies.
+     */
+    private static int appendMessageObject(
+            StringBuilder sb,
+            Random rnd,
+            int updateId,
+            int messageId,
+            ChatInfo chat,
+            UserInfo from,
+            long date,
+            int editDate,
+            TextWithEntities text,
+            int replyDepth,
+            int nestingLevel) {
         int entityTotal = text.entities().size();
         sb.append('{');
         sb.append("\"message_id\":").append(messageId);
@@ -460,12 +573,28 @@ public final class CorpusGenerator {
             int nestedLevel = nestingLevel + 1;
             int target = 80 + rnd.nextInt(400);
             int entities = 3 + rnd.nextInt(4);
-            TextWithEntities nestedText = buildText(rnd,
-                    "u" + updateId + ":r" + nestedLevel + ": ", target, entities,
-                    updateId + nestedLevel, null);
+            TextWithEntities nestedText =
+                    buildText(
+                            rnd,
+                            "u" + updateId + ":r" + nestedLevel + ": ",
+                            target,
+                            entities,
+                            updateId + nestedLevel,
+                            null);
             sb.append(",\"reply_to_message\":");
-            entityTotal += appendMessageObject(sb, rnd, updateId, messageId + 1, chat, from,
-                    date - 60L, -1, nestedText, replyDepth - 1, nestedLevel);
+            entityTotal +=
+                    appendMessageObject(
+                            sb,
+                            rnd,
+                            updateId,
+                            messageId + 1,
+                            chat,
+                            from,
+                            date - 60L,
+                            -1,
+                            nestedText,
+                            replyDepth - 1,
+                            nestedLevel);
         }
 
         if (nestingLevel > 0) {
@@ -481,7 +610,9 @@ public final class CorpusGenerator {
 
     private static void appendInlineKeyboard(StringBuilder sb, int updateId, int level) {
         sb.append("{\"inline_keyboard\":[[{\"text\":\"Open\",\"callback_data\":\"cb:")
-                .append(updateId).append(':').append(level)
+                .append(updateId)
+                .append(':')
+                .append(level)
                 .append("\"},{\"text\":\"Close\",\"callback_data\":\"cb:close\"}]]}");
     }
 
@@ -580,10 +711,18 @@ public final class CorpusGenerator {
         sb.append('"');
     }
 
-    private static void writeMeta(Path meta, CorpusConfig cfg, int count, long totalBytes,
-                                  String sha, double avg, int[] sorted,
-                                  Map<String, Integer> kindCounts, long entities,
-                                  int commands) throws IOException {
+    private static void writeMeta(
+            Path meta,
+            CorpusConfig cfg,
+            int count,
+            long totalBytes,
+            String sha,
+            double avg,
+            int[] sorted,
+            Map<String, Integer> kindCounts,
+            long entities,
+            int commands)
+            throws IOException {
         StringBuilder sb = new StringBuilder(512);
         sb.append("{\n");
         sb.append("  \"seed\": ").append(cfg.seed()).append(",\n");

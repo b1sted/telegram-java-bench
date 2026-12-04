@@ -2,8 +2,7 @@ package tgbench.bot.common;
 
 /** Tiny JSON writer used for metrics so bot-common has no JSON dependency. */
 final class Json {
-    private Json() {
-    }
+    private Json() {}
 
     static void key(StringBuilder sb, String key) {
         sb.append('"').append(escape(key)).append("\":");

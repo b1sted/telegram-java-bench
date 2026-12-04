@@ -2,6 +2,7 @@ package tgbench.mock;
 
 import io.netty.channel.Channel;
 import io.netty.util.AttributeKey;
+
 import org.HdrHistogram.Histogram;
 
 import java.io.BufferedWriter;
@@ -25,10 +26,9 @@ import java.util.concurrent.atomic.LongAdder;
 /**
  * All mutable state of one benchmark run plus the metrics collected by the mock.
  *
- * <p>Per-update arrays are indexed by {@code update_id - corpus.baseId()}. The
- * hot getUpdates path touches them in a short synchronized section; the
- * sendMessage path only touches one slot. No I/O, sleeps or callbacks happen
- * while the lock is held.</p>
+ * <p>Per-update arrays are indexed by {@code update_id - corpus.baseId()}. The hot getUpdates path
+ * touches them in a short synchronized section; the sendMessage path only touches one slot. No I/O,
+ * sleeps or callbacks happen while the lock is held.
  */
 public final class RunState {
 
@@ -88,8 +88,10 @@ public final class RunState {
     private final AtomicInteger maxActiveConnections = new AtomicInteger();
     private final AtomicInteger inFlight = new AtomicInteger();
     private final AtomicInteger maxInFlight = new AtomicInteger();
-    private final ConcurrentHashMap<Integer, LongAdder> closedConnReqDist = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<Integer, LongAdder> closedBotConnReqDist = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<Integer, LongAdder> closedConnReqDist =
+            new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<Integer, LongAdder> closedBotConnReqDist =
+            new ConcurrentHashMap<>();
     private final java.util.Set<Conn> connections = ConcurrentHashMap.newKeySet();
     private final AtomicInteger messageId = new AtomicInteger(1);
     private final List<PendingPoll> pending = new ArrayList<>();
@@ -105,11 +107,13 @@ public final class RunState {
         this.firstReplyNs = new long[n];
         this.deliveries = new int[n];
         this.replies = new int[n];
-        this.ioExecutor = Executors.newSingleThreadExecutor(r -> {
-            Thread t = new Thread(r, "mock-io");
-            t.setDaemon(true);
-            return t;
-        });
+        this.ioExecutor =
+                Executors.newSingleThreadExecutor(
+                        r -> {
+                            Thread t = new Thread(r, "mock-io");
+                            t.setDaemon(true);
+                            return t;
+                        });
         reset(true);
     }
 
@@ -149,8 +153,10 @@ public final class RunState {
         synchronized (lock) {
             resetLocked(false);
             this.scenario = next;
-            this.updatesCount = next.name().equals("s3")
-                    ? 0 : Math.min(Math.max(0, next.updates()), corpus.size());
+            this.updatesCount =
+                    next.name().equals("s3")
+                            ? 0
+                            : Math.min(Math.max(0, next.updates()), corpus.size());
             this.warmupUpdates = Math.min(Math.max(0, next.warmupUpdates()), updatesCount);
             this.firstUnacked = 0;
             this.runStartNs = System.nanoTime();
@@ -235,7 +241,8 @@ public final class RunState {
             connections.remove(conn);
             closedConnReqDist.computeIfAbsent(conn.requests, k -> new LongAdder()).increment();
             if (conn.bot) {
-                closedBotConnReqDist.computeIfAbsent(conn.requests, k -> new LongAdder())
+                closedBotConnReqDist
+                        .computeIfAbsent(conn.requests, k -> new LongAdder())
                         .increment();
             }
         }
@@ -250,8 +257,8 @@ public final class RunState {
         }
     }
 
-    public void recordBotRequest(Channel channel, String methodLower, String pathCase,
-                                 String protocol, int bodyBytes) {
+    public void recordBotRequest(
+            Channel channel, String methodLower, String pathCase, String protocol, int bodyBytes) {
         methodCounts.computeIfAbsent(methodLower, k -> new LongAdder()).increment();
         switch (pathCase) {
             case "lower" -> caseLower.increment();
@@ -360,6 +367,10 @@ public final class RunState {
         }
     }
 
+    /**
+     * Extracts the update index from a reply text of the form {@code u<update_id>: ...}. Returns
+     * {@code -1} when the text carries no valid correlation prefix.
+     */
     public int correlate(String text) {
         if (text == null) {
             return -1;
@@ -537,6 +548,7 @@ public final class RunState {
             appendScenario(sb);
             sb.append(',');
 
+            // Counts, timing, and latency.
             Json.key(sb, "counts");
             appendCounts(sb);
             sb.append(',');
@@ -553,6 +565,7 @@ public final class RunState {
             appendLatency(sb, true);
             sb.append(',');
 
+            // HTTP request and connection counters.
             Json.key(sb, "requests");
             appendRequests(sb);
             sb.append(',');
@@ -561,6 +574,7 @@ public final class RunState {
             appendConnections(sb);
             sb.append(',');
 
+            // Traffic and server identity.
             Json.key(sb, "bytes");
             sb.append('{');
             Json.key(sb, "in");
@@ -663,15 +677,20 @@ public final class RunState {
     }
 
     private void appendTimes(StringBuilder sb) {
-        long replyDuration = firstDeliveryNs > 0 && lastReplyNs >= firstDeliveryNs
-                ? lastReplyNs - firstDeliveryNs : 0;
-        long deliveryDuration = firstDeliveryNs > 0 && lastDeliveryNs >= firstDeliveryNs
-                ? lastDeliveryNs - firstDeliveryNs : 0;
-        long windowReplyDuration = windowFirstDeliveryNs > 0
-                && windowLastReplyNs >= windowFirstDeliveryNs
-                ? windowLastReplyNs - windowFirstDeliveryNs : 0;
-        long sendDuration = firstSendNs > 0 && lastSendNs >= firstSendNs
-                ? lastSendNs - firstSendNs : 0;
+        long replyDuration =
+                firstDeliveryNs > 0 && lastReplyNs >= firstDeliveryNs
+                        ? lastReplyNs - firstDeliveryNs
+                        : 0;
+        long deliveryDuration =
+                firstDeliveryNs > 0 && lastDeliveryNs >= firstDeliveryNs
+                        ? lastDeliveryNs - firstDeliveryNs
+                        : 0;
+        long windowReplyDuration =
+                windowFirstDeliveryNs > 0 && windowLastReplyNs >= windowFirstDeliveryNs
+                        ? windowLastReplyNs - windowFirstDeliveryNs
+                        : 0;
+        long sendDuration =
+                firstSendNs > 0 && lastSendNs >= firstSendNs ? lastSendNs - firstSendNs : 0;
 
         sb.append('{');
         Json.key(sb, "first_delivery_ns");
@@ -702,8 +721,9 @@ public final class RunState {
         Json.number(sb, replyDuration > 0 ? uniqueReplied * 1_000_000_000.0 / replyDuration : 0);
         sb.append(',');
         Json.key(sb, "throughput_delivery_updates_per_sec");
-        Json.number(sb, deliveryDuration > 0
-                ? uniqueDelivered * 1_000_000_000.0 / deliveryDuration : 0);
+        Json.number(
+                sb,
+                deliveryDuration > 0 ? uniqueDelivered * 1_000_000_000.0 / deliveryDuration : 0);
         sb.append(',');
         Json.key(sb, "warmup_updates");
         sb.append(warmupUpdates);
@@ -724,8 +744,11 @@ public final class RunState {
         Json.number(sb, windowReplyDuration / 1_000_000.0);
         sb.append(',');
         Json.key(sb, "window_throughput_updates_per_sec");
-        Json.number(sb, windowReplyDuration > 0
-                ? windowUniqueReplied * 1_000_000_000.0 / windowReplyDuration : 0);
+        Json.number(
+                sb,
+                windowReplyDuration > 0
+                        ? windowUniqueReplied * 1_000_000_000.0 / windowReplyDuration
+                        : 0);
         sb.append(',');
         Json.key(sb, "send_duration_ms");
         Json.number(sb, sendDuration / 1_000_000.0);
@@ -747,8 +770,7 @@ public final class RunState {
         sb.append('}');
     }
 
-    private static void appendPercentile(StringBuilder sb, String key, long nanos,
-                                         boolean millis) {
+    private static void appendPercentile(StringBuilder sb, String key, long nanos, boolean millis) {
         Json.key(sb, key);
         if (millis) {
             Json.number(sb, nanos / 1_000_000.0);
@@ -851,8 +873,8 @@ public final class RunState {
         Json.key(sb, "bot_requests_per_connection");
         sb.append('{');
         TreeMap<Integer, Integer> botDistribution = new TreeMap<>();
-        closedBotConnReqDist.forEach((k, v) ->
-                botDistribution.merge(k, (int) v.sum(), Integer::sum));
+        closedBotConnReqDist.forEach(
+                (k, v) -> botDistribution.merge(k, (int) v.sum(), Integer::sum));
         for (Conn conn : connections) {
             if (conn.bot) {
                 botDistribution.merge(conn.requests, 1, Integer::sum);
@@ -870,6 +892,10 @@ public final class RunState {
         sb.append('}');
     }
 
+    /**
+     * Writes one CSV row per update with its first delivery/reply timestamps and counts. Returns
+     * the number of rows written.
+     */
     public int dumpCsv(Path path) throws IOException {
         int count;
         int base;

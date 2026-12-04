@@ -18,16 +18,15 @@ import java.util.regex.Pattern;
 /**
  * Process metrics collected for one benchmark run.
  *
- * <p>The benchmark window starts at the beginning of the first event after
- * {@code WARMUP} and ends when the scenario finishes. CPU, GC count/time and
- * wall time are reported as deltas over that window; totals since JVM start
- * are kept in separate fields. Heap and RSS are still sampled from a daemon
- * thread, and peak heap is additionally read from the GC log written by
- * {@code -Xlog:gc*:file=...} (env {@code GC_LOG}).</p>
+ * <p>The benchmark window starts at the beginning of the first event after {@code WARMUP} and ends
+ * when the scenario finishes. CPU, GC count/time and wall time are reported as deltas over that
+ * window; totals since JVM start are kept in separate fields. Heap and RSS are still sampled from a
+ * daemon thread, and peak heap is additionally read from the GC log written by {@code
+ * -Xlog:gc*:file=...} (env {@code GC_LOG}).
  */
 public final class Metrics {
-    private static final Pattern GC_HEAP = Pattern.compile(
-            "(\\d+)([KMG])->(\\d+)([KMG])\\((\\d+)([KMG])\\)");
+    private static final Pattern GC_HEAP =
+            Pattern.compile("(\\d+)([KMG])->(\\d+)([KMG])\\((\\d+)([KMG])\\)");
 
     private final BotConfig config;
     private final MemoryMXBean memory = ManagementFactory.getMemoryMXBean();
@@ -36,7 +35,8 @@ public final class Metrics {
             (OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean();
     private final com.sun.management.ThreadMXBean allocation =
             ManagementFactory.getThreadMXBean() instanceof com.sun.management.ThreadMXBean bean
-                    ? bean : null;
+                    ? bean
+                    : null;
     private final Path gcLog = gcLogPath();
 
     private volatile boolean running;
@@ -79,8 +79,8 @@ public final class Metrics {
     }
 
     /**
-     * Marks the beginning of the measured window. Called by the lifecycle on
-     * the first event whose ordinal is greater than {@code WARMUP}; idempotent.
+     * Marks the beginning of the measured window. Called by the lifecycle on the first event whose
+     * ordinal is greater than {@code WARMUP}; idempotent.
      */
     public synchronized void windowStart() {
         if (windowStarted) {
@@ -95,12 +95,11 @@ public final class Metrics {
         gcLogWindowOffset = gcLogSize();
     }
 
-    public synchronized String stopAndJson(int handled, int errors, String reason,
-                                           int eventsTotal) {
+    public synchronized String stopAndJson(
+            int handled, int errors, String reason, int eventsTotal) {
         if (!running) {
             start();
         }
-        boolean measuredWindow = windowStarted;
         if (!windowStarted) {
             // No event after warm-up: keep the metrics window empty rather than
             // silently reporting JVM startup time as scenario time.
@@ -129,30 +128,30 @@ public final class Metrics {
         long gcCountWindow = Math.max(0L, gcCountTotal - windowStartGcCount);
         long gcTimeWindowMs = Math.max(0L, gcTimeTotalMs - windowStartGcTimeMs);
         int eventsInWindow = Math.max(0, eventsTotal - config.warmup());
-        int sendsInWindow = config.s1a()
-                ? 0
-                : Math.min(eventsInWindow, Math.max(0, handled - config.warmup()));
+        int sendsInWindow =
+                config.s1a() ? 0 : Math.min(eventsInWindow, Math.max(0, handled - config.warmup()));
         double wallMs = (endNs - windowStartNs) / 1_000_000.0;
-        double throughputWindow = eventsInWindow > 0 && wallMs > 0
-                ? eventsInWindow * 1000.0 / wallMs : 0.0;
-        double cpuUsPerEvent = eventsInWindow > 0
-                ? (cpuWindowNs / 1000.0) / eventsInWindow : 0.0;
-        double gcMsPer1kEvents = eventsInWindow > 0
-                ? gcTimeWindowMs * 1000.0 / eventsInWindow : 0.0;
+        double throughputWindow =
+                eventsInWindow > 0 && wallMs > 0 ? eventsInWindow * 1000.0 / wallMs : 0.0;
+        double cpuUsPerEvent = eventsInWindow > 0 ? (cpuWindowNs / 1000.0) / eventsInWindow : 0.0;
+        double gcMsPer1kEvents =
+                eventsInWindow > 0 ? gcTimeWindowMs * 1000.0 / eventsInWindow : 0.0;
         long allocTotal = totalAllocatedBytes();
         long allocWindow = Math.max(0L, allocTotal - allocWindowStart);
         long allocSinceStart = Math.max(0L, allocTotal - allocStart);
-        double allocPerEvent = eventsInWindow > 0
-                ? (double) allocWindow / eventsInWindow : 0.0;
+        double allocPerEvent = eventsInWindow > 0 ? (double) allocWindow / eventsInWindow : 0.0;
 
         long heapFromGcTotal = parseGcHeapPeak(gcLog, 0L);
         long heapFromGcWindow = parseGcHeapPeak(gcLog, gcLogWindowOffset);
         boolean gcLogUsed = heapFromGcTotal > 0;
         long heapPeakTotal = gcLogUsed ? heapFromGcTotal : heapPeakSampled;
         long heapPeakWindow = heapFromGcWindow > 0 ? heapFromGcWindow : heapPeakSampled;
+        String jdk = jdkVersion();
 
         StringBuilder sb = new StringBuilder(1400);
         sb.append('{');
+
+        // Run configuration.
         Json.key(sb, "bot");
         Json.string(sb, config.botName());
         sb.append(',');
@@ -192,6 +191,8 @@ public final class Metrics {
         Json.key(sb, "warmup");
         sb.append(config.warmup());
         sb.append(',');
+
+        // Measured window and throughput.
         Json.key(sb, "window_started");
         sb.append(windowStarted);
         sb.append(',');
@@ -216,6 +217,8 @@ public final class Metrics {
         Json.key(sb, "gc_ms_per_1k_events");
         sb.append(format(gcMsPer1kEvents));
         sb.append(',');
+
+        // Allocation.
         Json.key(sb, "alloc_bytes_total");
         sb.append(allocTotal);
         sb.append(',');
@@ -237,6 +240,8 @@ public final class Metrics {
         Json.key(sb, "cpu_total_ms");
         sb.append(format(cpuTotalNs / 1_000_000.0));
         sb.append(',');
+
+        // Heap and RSS.
         Json.key(sb, "heap_peak_bytes");
         sb.append(heapPeakTotal);
         sb.append(',');
@@ -252,6 +257,8 @@ public final class Metrics {
         Json.key(sb, "rss_peak_bytes");
         sb.append(rssPeak);
         sb.append(',');
+
+        // Garbage collection.
         Json.key(sb, "gc_count");
         sb.append(gcCountWindow);
         sb.append(',');
@@ -270,14 +277,18 @@ public final class Metrics {
         Json.key(sb, "tuned_supported");
         sb.append(config.tunedSupported());
         sb.append(',');
+
+        // Result counts.
         Json.key(sb, "handled");
         sb.append(handled);
         sb.append(',');
         Json.key(sb, "errors");
         sb.append(errors);
         sb.append(',');
+
+        // JVM environment.
         Json.key(sb, "jdk");
-        Json.string(sb, System.getProperty("java.version") + " (" + System.getProperty("java.vm.name") + ")");
+        Json.string(sb, jdk);
         sb.append(',');
         Json.key(sb, "jvm_flags");
         Json.strings(sb, ManagementFactory.getRuntimeMXBean().getInputArguments());
@@ -287,6 +298,10 @@ public final class Metrics {
 
     private static String format(double value) {
         return String.format(Locale.ROOT, "%.3f", value);
+    }
+
+    private static String jdkVersion() {
+        return System.getProperty("java.version") + " (" + System.getProperty("java.vm.name") + ")";
     }
 
     private void sampleLoop() {
@@ -318,10 +333,10 @@ public final class Metrics {
     }
 
     /**
-     * Allocation bytes come from {@code ThreadMXBean.getTotalThreadAllocatedBytes()}
-     * (JDK 14+). It covers all threads in this JVM and is measured as a delta
-     * over the same window as CPU/GC. If the JVM does not support it, the
-     * fields stay zero and {@code alloc_source} says "unavailable".
+     * Allocation bytes come from {@code ThreadMXBean.getTotalThreadAllocatedBytes()} (JDK 14+). It
+     * covers all threads in this JVM and is measured as a delta over the same window as CPU/GC. If
+     * the JVM does not support it, the fields stay zero and {@code alloc_source} says
+     * "unavailable".
      */
     private long totalAllocatedBytes() {
         if (allocation == null || !allocation.isThreadAllocatedMemorySupported()) {
@@ -336,7 +351,8 @@ public final class Metrics {
 
     private String allocSource() {
         return allocation != null && allocation.isThreadAllocatedMemorySupported()
-                ? "threadmxbean" : "unavailable";
+                ? "threadmxbean"
+                : "unavailable";
     }
 
     private static long gcCount() {
@@ -378,10 +394,9 @@ public final class Metrics {
     }
 
     /**
-     * Reads peak heap before collection from {@code -Xlog:gc*} lines such as
-     * {@code Pause Young ... 123M->45M(2048M)}. Starting at {@code offset}
-     * lets the window metric ignore collections before the first measured
-     * event. Returns 0 when the log is absent or has no parseable line.
+     * Reads peak heap before collection from {@code -Xlog:gc*} lines such as {@code Pause Young ...
+     * 123M->45M(2048M)}. Starting at {@code offset} lets the window metric ignore collections
+     * before the first measured event. Returns 0 when the log is absent or has no parseable line.
      */
     private static long parseGcHeapPeak(Path path, long offset) {
         if (path == null) {

@@ -1,8 +1,6 @@
 package tgbench.validate;
 
-/**
- * Thin adapter implemented once per Telegram library.
- */
+/** Thin adapter implemented once per Telegram library. */
 public interface LibraryAdapter {
 
     Object deserialize(String json) throws Exception;

@@ -11,8 +11,8 @@ public final class CommonHandler {
         this(config, send, lifecycle, new Limits(config));
     }
 
-    public CommonHandler(BotConfig config, SendFunction send, BotLifecycle lifecycle,
-                         Limits limits) {
+    public CommonHandler(
+            BotConfig config, SendFunction send, BotLifecycle lifecycle, Limits limits) {
         this.config = config;
         this.send = send;
         this.lifecycle = lifecycle;

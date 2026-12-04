@@ -25,27 +25,32 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/**
- * Netty HTTP handler for the Telegram Bot API surface and the runner control API.
- */
+/** Netty HTTP handler for the Telegram Bot API surface and the runner control API. */
 public final class MockHandler extends SimpleChannelInboundHandler<FullHttpRequest> {
 
-    private static final byte[] GET_ME = ("{\"ok\":true,\"result\":{\"id\":1,\"is_bot\":true,"
-            + "\"first_name\":\"Bench\",\"username\":\"bench_bot\"}}")
-            .getBytes(StandardCharsets.UTF_8);
-    private static final byte[] RESULT_TRUE = "{\"ok\":true,\"result\":true}"
-            .getBytes(StandardCharsets.UTF_8);
-    private static final byte[] EMPTY_UPDATES = "{\"ok\":true,\"result\":[]}"
-            .getBytes(StandardCharsets.UTF_8);
-    private static final byte[] NOT_FOUND = "{\"ok\":false,\"error_code\":404,"
-            .concat("\"description\":\"Not Found\"}").getBytes(StandardCharsets.UTF_8);
-    private static final byte[] BAD_REQUEST = "{\"ok\":false,\"error_code\":400,"
-            .concat("\"description\":\"Bad Request\"}").getBytes(StandardCharsets.UTF_8);
-    private static final byte[] RETRY_AFTER = ("{\"ok\":false,\"error_code\":429,"
-            + "\"description\":\"Too Many Requests: retry after 3\","
-            + "\"parameters\":{\"retry_after\":3}}").getBytes(StandardCharsets.UTF_8);
-    private static final byte[] UPDATES_PREFIX = "{\"ok\":true,\"result\":["
-            .getBytes(StandardCharsets.UTF_8);
+    private static final byte[] GET_ME =
+            ("{\"ok\":true,\"result\":{\"id\":1,\"is_bot\":true,"
+                            + "\"first_name\":\"Bench\",\"username\":\"bench_bot\"}}")
+                    .getBytes(StandardCharsets.UTF_8);
+    private static final byte[] RESULT_TRUE =
+            "{\"ok\":true,\"result\":true}".getBytes(StandardCharsets.UTF_8);
+    private static final byte[] EMPTY_UPDATES =
+            "{\"ok\":true,\"result\":[]}".getBytes(StandardCharsets.UTF_8);
+    private static final byte[] NOT_FOUND =
+            "{\"ok\":false,\"error_code\":404,"
+                    .concat("\"description\":\"Not Found\"}")
+                    .getBytes(StandardCharsets.UTF_8);
+    private static final byte[] BAD_REQUEST =
+            "{\"ok\":false,\"error_code\":400,"
+                    .concat("\"description\":\"Bad Request\"}")
+                    .getBytes(StandardCharsets.UTF_8);
+    private static final byte[] RETRY_AFTER =
+            ("{\"ok\":false,\"error_code\":429,"
+                            + "\"description\":\"Too Many Requests: retry after 3\","
+                            + "\"parameters\":{\"retry_after\":3}}")
+                    .getBytes(StandardCharsets.UTF_8);
+    private static final byte[] UPDATES_PREFIX =
+            "{\"ok\":true,\"result\":[".getBytes(StandardCharsets.UTF_8);
     private static final byte[] UPDATES_SUFFIX = "]}".getBytes(StandardCharsets.UTF_8);
     private static final byte[] COMMA = ",".getBytes(StandardCharsets.UTF_8);
 
@@ -83,6 +88,7 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
             String path = decoder.path();
             String protocol = request.protocolVersion().text();
 
+            // Control-plane requests never touch the Bot API counters.
             if (path.startsWith("/_control/")) {
                 handleControl(ctx, request, decoder, keepAlive);
                 return;
@@ -94,24 +100,34 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
             }
             BotPath botPath = parseBotPath(path);
             if (botPath == null) {
-                state.recordBotRequest(ctx.channel(), "none", "none", protocol,
-                        request.content().readableBytes());
+                state.recordBotRequest(
+                        ctx.channel(), "none", "none", protocol, request.content().readableBytes());
                 respondBytes(ctx, keepAlive, 404, NOT_FOUND);
                 return;
             }
-            state.recordBotRequest(ctx.channel(), botPath.methodLower(), botPath.pathCase(),
-                    protocol, request.content().readableBytes());
+            state.recordBotRequest(
+                    ctx.channel(),
+                    botPath.methodLower(),
+                    botPath.pathCase(),
+                    protocol,
+                    request.content().readableBytes());
             if (DEBUG && botPath.methodLower().equals("getupdates")) {
-                System.out.println("DBG body="
-                        + request.content().toString(StandardCharsets.UTF_8));
+                System.out.println(
+                        "DBG body=" + request.content().toString(StandardCharsets.UTF_8));
             }
 
             switch (botPath.methodLower()) {
                 case "getme" -> respondBytes(ctx, keepAlive, 200, GET_ME);
-                case "deletewebhook", "setwebhook", "setmycommands", "deletemycommands",
-                        "setmydescription", "setmyname", "setmyprofilephoto",
-                        "setchatmenubutton", "logout" -> respondBytes(ctx, keepAlive, 200,
-                        RESULT_TRUE);
+                case "deletewebhook",
+                        "setwebhook",
+                        "setmycommands",
+                        "deletemycommands",
+                        "setmydescription",
+                        "setmyname",
+                        "setmyprofilephoto",
+                        "setchatmenubutton",
+                        "logout" ->
+                        respondBytes(ctx, keepAlive, 200, RESULT_TRUE);
                 case "getupdates" -> handleGetUpdates(ctx, request, keepAlive, true);
                 case "sendmessage" -> handleSendMessage(ctx, request, keepAlive);
                 default -> respondBytes(ctx, keepAlive, 404, NOT_FOUND);
@@ -133,8 +149,11 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
         if (DEBUG) {
             System.out.println("DBG channel exception: " + cause);
         }
-        FullHttpResponse response = new DefaultFullHttpResponse(HttpVersion.HTTP_1_1,
-                HttpResponseStatus.BAD_REQUEST, Unpooled.wrappedBuffer(BAD_REQUEST));
+        FullHttpResponse response =
+                new DefaultFullHttpResponse(
+                        HttpVersion.HTTP_1_1,
+                        HttpResponseStatus.BAD_REQUEST,
+                        Unpooled.wrappedBuffer(BAD_REQUEST));
         response.headers().set(HttpHeaderNames.CONTENT_TYPE, "application/json; charset=utf-8");
         HttpUtil.setContentLength(response, BAD_REQUEST.length);
         HttpUtil.setKeepAlive(response, false);
@@ -143,12 +162,16 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
 
     // ---- Bot API ---------------------------------------------------------
 
-    private void handleGetUpdates(ChannelHandlerContext ctx, FullHttpRequest request,
-                                  boolean keepAlive, boolean allowHold) {
+    private void handleGetUpdates(
+            ChannelHandlerContext ctx,
+            FullHttpRequest request,
+            boolean keepAlive,
+            boolean allowHold) {
         BodyParser.Params params;
         try {
-            params = BodyParser.parse(request.content(),
-                    request.headers().get(HttpHeaderNames.CONTENT_TYPE));
+            params =
+                    BodyParser.parse(
+                            request.content(), request.headers().get(HttpHeaderNames.CONTENT_TYPE));
         } catch (Throwable t) {
             state.recordProtocolError();
             respondBytes(ctx, keepAlive, 400, BAD_REQUEST);
@@ -157,8 +180,11 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
         serveGetUpdates(ctx, params, keepAlive, allowHold);
     }
 
-    private void serveGetUpdates(ChannelHandlerContext ctx, BodyParser.Params params,
-                                 boolean keepAlive, boolean allowHold) {
+    private void serveGetUpdates(
+            ChannelHandlerContext ctx,
+            BodyParser.Params params,
+            boolean keepAlive,
+            boolean allowHold) {
         long offset = params.hasOffset() ? params.offset() : Long.MIN_VALUE;
         if (offset == -1) {
             // Telebof's skipOldUpdates probe: return empty, change nothing.
@@ -172,15 +198,23 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
         state.ack(offset);
         int start = state.availableStart(offset);
         if (DEBUG) {
-            System.out.printf("DBG getUpdates offset=%d hasTimeout=%s timeout=%d start=%d "
+            System.out.printf(
+                    "DBG getUpdates offset=%d hasTimeout=%s timeout=%d start=%d "
                             + "updates=%d completed=%s scenario=%s%n",
-                    offset, params.hasTimeout(), params.timeout(), start,
-                    state.updatesCount(), state.isCompleted(), state.scenario().name());
+                    offset,
+                    params.hasTimeout(),
+                    params.timeout(),
+                    start,
+                    state.updatesCount(),
+                    state.isCompleted(),
+                    state.scenario().name());
         }
         if (start >= state.updatesCount()) {
-            boolean canHold = allowHold
-                    && !state.isCompleted()
-                    && params.hasTimeout() && params.timeout() > 0;
+            boolean canHold =
+                    allowHold
+                            && !state.isCompleted()
+                            && params.hasTimeout()
+                            && params.timeout() > 0;
             if (canHold) {
                 long holdMs = params.timeout() * 1_000L;
                 long capSeconds = state.effectiveHoldMaxSeconds();
@@ -196,8 +230,7 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
             return;
         }
 
-        int end = state.availableEnd(start,
-                params.hasLimit() ? params.limit() : 100);
+        int end = state.availableEnd(start, params.hasLimit() ? params.limit() : 100);
         state.recordDeliveries(start, end);
         respondBuf(ctx, keepAlive, 200, buildUpdates(ctx, start, end));
     }
@@ -215,12 +248,13 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
         return composite;
     }
 
-    private void handleSendMessage(ChannelHandlerContext ctx, FullHttpRequest request,
-                                   boolean keepAlive) {
+    private void handleSendMessage(
+            ChannelHandlerContext ctx, FullHttpRequest request, boolean keepAlive) {
         BodyParser.Params params;
         try {
-            params = BodyParser.parse(request.content(),
-                    request.headers().get(HttpHeaderNames.CONTENT_TYPE));
+            params =
+                    BodyParser.parse(
+                            request.content(), request.headers().get(HttpHeaderNames.CONTENT_TYPE));
         } catch (Throwable t) {
             state.recordProtocolError();
             respondBytes(ctx, keepAlive, 400, BAD_REQUEST);
@@ -232,6 +266,7 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
             return;
         }
 
+        // Optionally inject a 429 so the bot's retry path is exercised.
         state.recordSendAttempt();
         double retryRatio = state.retryAfterRatio();
         if (retryRatio > 0 && ThreadLocalRandom.current().nextDouble() < retryRatio) {
@@ -241,17 +276,18 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
 
         int index = state.correlate(params.text());
         if (DEBUG) {
-            System.out.println("DBG send corr=" + index + " text="
-                    + abbreviate(params.text()));
+            System.out.println("DBG send corr=" + index + " text=" + abbreviate(params.text()));
         }
         state.recordReply(index);
         int messageId = state.nextMessageId();
         byte[] body = sendMessageResult(messageId, params);
         int delayMs = state.sendMessageDelayMs();
         if (delayMs > 0) {
-            ctx.executor().schedule(
-                    () -> respondBytes(ctx, keepAlive, 200, body),
-                    delayMs, TimeUnit.MILLISECONDS);
+            ctx.executor()
+                    .schedule(
+                            () -> respondBytes(ctx, keepAlive, 200, body),
+                            delayMs,
+                            TimeUnit.MILLISECONDS);
         } else {
             respondBytes(ctx, keepAlive, 200, body);
         }
@@ -260,11 +296,15 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
     private static byte[] sendMessageResult(int messageId, BodyParser.Params params) {
         StringBuilder sb = new StringBuilder(256);
         sb.append("{\"ok\":true,\"result\":{\"message_id\":").append(messageId);
-        sb.append(",\"from\":{\"id\":1,\"is_bot\":true,\"first_name\":\"Bench\","
-                + "\"username\":\"bench_bot\"}");
+        sb.append(
+                ",\"from\":{\"id\":1,\"is_bot\":true,\"first_name\":\"Bench\","
+                        + "\"username\":\"bench_bot\"}");
         sb.append(",\"date\":").append(System.currentTimeMillis() / 1_000L);
-        sb.append(",\"chat\":{\"id\":").append(params.chatId()).append(",\"type\":\"")
-                .append(params.chatId() < 0 ? "group" : "private").append("\"}");
+        sb.append(",\"chat\":{\"id\":")
+                .append(params.chatId())
+                .append(",\"type\":\"")
+                .append(params.chatId() < 0 ? "group" : "private")
+                .append("\"}");
         sb.append(",\"text\":");
         if (params.textJsonLiteral() != null) {
             sb.append(params.textJsonLiteral());
@@ -277,33 +317,42 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
 
     // ---- control API -----------------------------------------------------
 
-    private void handleControl(ChannelHandlerContext ctx, FullHttpRequest request,
-                               QueryStringDecoder decoder, boolean keepAlive) {
+    private void handleControl(
+            ChannelHandlerContext ctx,
+            FullHttpRequest request,
+            QueryStringDecoder decoder,
+            boolean keepAlive) {
         state.addBytesIn(request.content().readableBytes());
         String action = decoder.path().substring("/_control/".length());
         switch (action) {
             case "reset" -> {
                 state.reset(true);
-                respondBytes(ctx, keepAlive, 200,
-                        "{\"ok\":true}".getBytes(StandardCharsets.UTF_8));
+                respondBytes(ctx, keepAlive, 200, "{\"ok\":true}".getBytes(StandardCharsets.UTF_8));
             }
             case "scenario" -> handleScenario(ctx, request, keepAlive);
             case "done" -> {
                 int handled = BodyParser.parseHandled(request.content());
                 state.done(handled);
-                respondBytes(ctx, keepAlive, 200,
+                respondBytes(
+                        ctx,
+                        keepAlive,
+                        200,
                         state.statsJson(state.isCompleted()).getBytes(StandardCharsets.UTF_8));
             }
             case "await" -> handleAwait(ctx, decoder, keepAlive);
-            case "stats" -> respondBytes(ctx, keepAlive, 200,
-                    state.statsJson(state.isCompleted()).getBytes(StandardCharsets.UTF_8));
+            case "stats" ->
+                    respondBytes(
+                            ctx,
+                            keepAlive,
+                            200,
+                            state.statsJson(state.isCompleted()).getBytes(StandardCharsets.UTF_8));
             case "dump" -> handleDump(ctx, decoder, keepAlive);
             default -> respondBytes(ctx, keepAlive, 404, NOT_FOUND);
         }
     }
 
-    private void handleScenario(ChannelHandlerContext ctx, FullHttpRequest request,
-                                boolean keepAlive) {
+    private void handleScenario(
+            ChannelHandlerContext ctx, FullHttpRequest request, boolean keepAlive) {
         BodyParser.ScenarioParams params;
         try {
             params = BodyParser.parseScenario(request.content());
@@ -317,9 +366,15 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
             return;
         }
         int updates = name.equals("s3") ? 0 : params.updates();
-        Scenario scenario = new Scenario(name, updates, params.sendMessageDelayMs(),
-                params.retryAfterRatio(), params.expectedSends(), params.holdMaxSeconds(),
-                params.warmupUpdates());
+        Scenario scenario =
+                new Scenario(
+                        name,
+                        updates,
+                        params.sendMessageDelayMs(),
+                        params.retryAfterRatio(),
+                        params.expectedSends(),
+                        params.holdMaxSeconds(),
+                        params.warmupUpdates());
         state.applyScenario(scenario);
 
         StringBuilder sb = new StringBuilder(256);
@@ -351,11 +406,13 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
         respondBytes(ctx, keepAlive, 200, sb.toString().getBytes(StandardCharsets.UTF_8));
     }
 
-    private void handleAwait(ChannelHandlerContext ctx, QueryStringDecoder decoder,
-                             boolean keepAlive) {
+    private void handleAwait(
+            ChannelHandlerContext ctx, QueryStringDecoder decoder, boolean keepAlive) {
         double timeoutSec = 30.0;
-        String value = decoder.parameters().getOrDefault("timeoutSec", java.util.List.of())
-                .stream().findFirst().orElse(null);
+        String value =
+                decoder.parameters().getOrDefault("timeoutSec", java.util.List.of()).stream()
+                        .findFirst()
+                        .orElse(null);
         if (value != null && !value.isBlank()) {
             try {
                 timeoutSec = Double.parseDouble(value);
@@ -365,12 +422,17 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
             }
         }
         AtomicBoolean responded = new AtomicBoolean();
-        Runnable reply = () -> {
-            if (responded.compareAndSet(false, true)) {
-                respondBytes(ctx, keepAlive, 200,
-                        state.statsJson(state.isCompleted()).getBytes(StandardCharsets.UTF_8));
-            }
-        };
+        Runnable reply =
+                () -> {
+                    if (responded.compareAndSet(false, true)) {
+                        respondBytes(
+                                ctx,
+                                keepAlive,
+                                200,
+                                state.statsJson(state.isCompleted())
+                                        .getBytes(StandardCharsets.UTF_8));
+                    }
+                };
         if (state.isCompleted() || timeoutSec <= 0) {
             reply.run();
             return;
@@ -381,10 +443,12 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
         ctx.executor().schedule(reply, timeoutMs, TimeUnit.MILLISECONDS);
     }
 
-    private void handleDump(ChannelHandlerContext ctx, QueryStringDecoder decoder,
-                            boolean keepAlive) {
-        String value = decoder.parameters().getOrDefault("path", java.util.List.of())
-                .stream().findFirst().orElse(null);
+    private void handleDump(
+            ChannelHandlerContext ctx, QueryStringDecoder decoder, boolean keepAlive) {
+        String value =
+                decoder.parameters().getOrDefault("path", java.util.List.of()).stream()
+                        .findFirst()
+                        .orElse(null);
         if (value == null || value.isBlank()) {
             respondBytes(ctx, keepAlive, 400, BAD_REQUEST);
             return;
@@ -396,33 +460,54 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
             respondBytes(ctx, keepAlive, 400, BAD_REQUEST);
             return;
         }
-        CompletableFuture.runAsync(() -> {
-            try {
-                int rows = state.dumpCsv(path);
-                String json = "{\"ok\":true,\"path\":" + Json.quote(path.toAbsolutePath().toString())
-                        + ",\"rows\":" + rows + "}";
-                ctx.executor().execute(() -> respondBytes(ctx, keepAlive, 200,
-                        json.getBytes(StandardCharsets.UTF_8)));
-            } catch (Throwable t) {
-                String json = "{\"ok\":false,\"error_code\":400,\"description\":"
-                        + Json.quote(String.valueOf(t.getMessage())) + "}";
-                ctx.executor().execute(() -> respondBytes(ctx, keepAlive, 400,
-                        json.getBytes(StandardCharsets.UTF_8)));
-            }
-        }, state.ioExecutor());
+        CompletableFuture.runAsync(
+                () -> {
+                    try {
+                        int rows = state.dumpCsv(path);
+                        String json =
+                                "{\"ok\":true,\"path\":"
+                                        + Json.quote(path.toAbsolutePath().toString())
+                                        + ",\"rows\":"
+                                        + rows
+                                        + "}";
+                        ctx.executor()
+                                .execute(
+                                        () ->
+                                                respondBytes(
+                                                        ctx,
+                                                        keepAlive,
+                                                        200,
+                                                        json.getBytes(StandardCharsets.UTF_8)));
+                    } catch (Throwable t) {
+                        String json =
+                                "{\"ok\":false,\"error_code\":400,\"description\":"
+                                        + Json.quote(String.valueOf(t.getMessage()))
+                                        + "}";
+                        ctx.executor()
+                                .execute(
+                                        () ->
+                                                respondBytes(
+                                                        ctx,
+                                                        keepAlive,
+                                                        400,
+                                                        json.getBytes(StandardCharsets.UTF_8)));
+                    }
+                },
+                state.ioExecutor());
     }
 
     // ---- HTTP plumbing ---------------------------------------------------
 
-    private void respondBytes(ChannelHandlerContext ctx, boolean keepAlive, int status,
-                              byte[] body) {
+    private void respondBytes(
+            ChannelHandlerContext ctx, boolean keepAlive, int status, byte[] body) {
         respondBuf(ctx, keepAlive, status, Unpooled.wrappedBuffer(body));
     }
 
-    private void respondBuf(ChannelHandlerContext ctx, boolean keepAlive, int status,
-                            ByteBuf body) {
-        FullHttpResponse response = new DefaultFullHttpResponse(HttpVersion.HTTP_1_1,
-                HttpResponseStatus.valueOf(status), body);
+    private void respondBuf(
+            ChannelHandlerContext ctx, boolean keepAlive, int status, ByteBuf body) {
+        FullHttpResponse response =
+                new DefaultFullHttpResponse(
+                        HttpVersion.HTTP_1_1, HttpResponseStatus.valueOf(status), body);
         response.headers().set(HttpHeaderNames.CONTENT_TYPE, "application/json; charset=utf-8");
         HttpUtil.setContentLength(response, body.readableBytes());
         HttpUtil.setKeepAlive(response, keepAlive);
@@ -463,9 +548,9 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
         return new BotPath(lower, pathCase);
     }
 
-    private record BotPath(String methodLower, String pathCase) {
-    }
+    private record BotPath(String methodLower, String pathCase) {}
 
+    /** A parked long poll; either the timer fires, or new data flushes it early. */
     private final class PendingPollImpl implements PendingPoll {
         private final ChannelHandlerContext ctx;
         private final BodyParser.Params params;
@@ -473,17 +558,25 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
         private final AtomicBoolean done = new AtomicBoolean();
         private final ScheduledFuture<?> timer;
 
-        private PendingPollImpl(ChannelHandlerContext ctx, BodyParser.Params params,
-                                boolean keepAlive, long holdMs) {
+        private PendingPollImpl(
+                ChannelHandlerContext ctx,
+                BodyParser.Params params,
+                boolean keepAlive,
+                long holdMs) {
             this.ctx = ctx;
             this.params = params;
             this.keepAlive = keepAlive;
-            this.timer = ctx.executor().schedule(() -> {
-                if (done.compareAndSet(false, true)) {
-                    state.removePending(this);
-                    respondBytes(ctx, keepAlive, 200, EMPTY_UPDATES);
-                }
-            }, holdMs, TimeUnit.MILLISECONDS);
+            this.timer =
+                    ctx.executor()
+                            .schedule(
+                                    () -> {
+                                        if (done.compareAndSet(false, true)) {
+                                            state.removePending(this);
+                                            respondBytes(ctx, keepAlive, 200, EMPTY_UPDATES);
+                                        }
+                                    },
+                                    holdMs,
+                                    TimeUnit.MILLISECONDS);
             state.addPending(this);
         }
 
@@ -492,8 +585,7 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
             if (done.compareAndSet(false, true)) {
                 timer.cancel(false);
                 state.removePending(this);
-                ctx.executor().execute(() ->
-                        serveGetUpdates(ctx, params, keepAlive, false));
+                ctx.executor().execute(() -> serveGetUpdates(ctx, params, keepAlive, false));
             }
         }
 
@@ -502,8 +594,7 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
             if (done.compareAndSet(false, true)) {
                 timer.cancel(false);
                 state.removePending(this);
-                ctx.executor().execute(() ->
-                        respondBytes(ctx, keepAlive, 200, EMPTY_UPDATES));
+                ctx.executor().execute(() -> respondBytes(ctx, keepAlive, 200, EMPTY_UPDATES));
             }
         }
     }

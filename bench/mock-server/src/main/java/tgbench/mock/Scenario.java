@@ -1,8 +1,14 @@
 package tgbench.mock;
 
-public record Scenario(String name, int updates, int sendMessageDelayMs,
-                       double retryAfterRatio, int expectedSends, int holdMaxSeconds,
-                       int warmupUpdates) {
+/** One benchmark scenario served by the mock. */
+public record Scenario(
+        String name,
+        int updates,
+        int sendMessageDelayMs,
+        double retryAfterRatio,
+        int expectedSends,
+        int holdMaxSeconds,
+        int warmupUpdates) {
 
     public static final Scenario NONE = new Scenario("none", 0, 0, 0.0, 0, 0, 0);
 

@@ -4,8 +4,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
 
-public record MockConfig(int port, Path corpusPath, int eventLoops,
-                         long holdMaxSeconds, String host) {
+/** Parsed command-line and environment configuration for the mock server. */
+public record MockConfig(
+        int port, Path corpusPath, int eventLoops, long holdMaxSeconds, String host) {
 
     public static MockConfig parse(String[] args) {
         int port = intEnv("MOCK_PORT", 8080);
@@ -53,9 +54,14 @@ public record MockConfig(int port, Path corpusPath, int eventLoops,
     }
 
     public String describe() {
-        return String.format(Locale.ROOT,
+        return String.format(
+                Locale.ROOT,
                 "port=%d corpus=%s eventLoops=%d holdMaxSeconds=%d host=%s",
-                port, corpusPath.toAbsolutePath(), eventLoops, holdMaxSeconds, host);
+                port,
+                corpusPath.toAbsolutePath(),
+                eventLoops,
+                holdMaxSeconds,
+                host);
     }
 
     private static int intEnv(String name, int def) {
