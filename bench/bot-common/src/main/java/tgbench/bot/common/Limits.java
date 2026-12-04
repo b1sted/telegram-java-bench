@@ -1,0 +1,95 @@
+package tgbench.bot.common;
+
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+/**
+ * Optional back-pressure shared by every bot implementation.
+ *
+ * <p>{@code CONCURRENCY} limits the number of in-flight {@code sendMessage}
+ * calls (0 = unlimited). {@code DB_POOL} limits the number of handlers that
+ * may sit in the simulated database delay at the same time (0 = unlimited).
+ * For asynchronous sends the permit is held until the callback fires.</p>
+ */
+public final class Limits {
+    private final Semaphore sendPermits;
+    private final Semaphore dbPermits;
+    private final long dbDelayMs;
+
+    public Limits(BotConfig config) {
+        this.sendPermits = config.concurrency() > 0
+                ? new Semaphore(config.concurrency(), true) : null;
+        this.dbPermits = config.dbPool() > 0
+                ? new Semaphore(config.dbPool(), true) : null;
+        this.dbDelayMs = config.dbDelayMs();
+    }
+
+    public SendFunction sync(SendFunction raw) {
+        if (sendPermits == null) {
+            return raw;
+        }
+        return (chatId, text) -> {
+            sendPermits.acquire();
+            try {
+                raw.send(chatId, text);
+            } finally {
+                sendPermits.release();
+            }
+        };
+    }
+
+    public AsyncSubmitter async(AsyncSubmitter raw) {
+        if (sendPermits == null) {
+            return raw;
+        }
+        return (chatId, text, ok, fail) -> {
+            sendPermits.acquire();
+            AtomicBoolean released = new AtomicBoolean();
+            Runnable release = () -> {
+                if (released.compareAndSet(false, true)) {
+                    sendPermits.release();
+                }
+            };
+            boolean handedOff = false;
+            try {
+                raw.submit(chatId, text,
+                        () -> {
+                            try {
+                                ok.run();
+                            } finally {
+                                release.run();
+                            }
+                        },
+                        error -> {
+                            try {
+                                fail.accept(error);
+                            } finally {
+                                release.run();
+                            }
+                        });
+                handedOff = true;
+            } finally {
+                if (!handedOff) {
+                    release.run();
+                }
+            }
+        };
+    }
+
+    /** Runs the simulated DB delay under the optional DB pool permit. */
+    public void dbDelay() throws InterruptedException {
+        if (dbDelayMs <= 0) {
+            return;
+        }
+        if (dbPermits != null) {
+            dbPermits.acquire();
+        }
+        try {
+            Thread.sleep(dbDelayMs);
+        } finally {
+            if (dbPermits != null) {
+                dbPermits.release();
+            }
+        }
+    }
+}
