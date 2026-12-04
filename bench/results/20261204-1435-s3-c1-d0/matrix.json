@@ -1,0 +1,73 @@
+{
+  "corpus": "corpus/corpus-50000.jsonl",
+  "jdk": "/usr/lib/jvm/java-21-openjdk",
+  "java_opts": [
+    "-Xms2g",
+    "-Xmx2g",
+    "-XX:+UseG1GC"
+  ],
+  "mock": {
+    "event_loops": 4,
+    "hold_max_seconds": 1,
+    "java_opts": [
+      "-Xms2g",
+      "-Xmx2g",
+      "-XX:+UseG1GC"
+    ]
+  },
+  "cpu": {
+    "bot": "0-11",
+    "system": "12-19"
+  },
+  "pause_sec": 2,
+  "runs": [
+    {
+      "bot": "baseline",
+      "mode": "tuned",
+      "scenario": "s3",
+      "threads": 1,
+      "concurrency": 1,
+      "send_count": 5000,
+      "send_mode": "async",
+      "mock_send_delay_ms": 0,
+      "runs": 5,
+      "tag": "c1-d0"
+    },
+    {
+      "bot": "telegrambots",
+      "mode": "tuned",
+      "scenario": "s3",
+      "threads": 1,
+      "concurrency": 1,
+      "send_count": 5000,
+      "send_mode": "async",
+      "mock_send_delay_ms": 0,
+      "runs": 5,
+      "tag": "c1-d0"
+    },
+    {
+      "bot": "pengrad",
+      "mode": "tuned",
+      "scenario": "s3",
+      "threads": 1,
+      "concurrency": 1,
+      "send_count": 5000,
+      "send_mode": "async",
+      "mock_send_delay_ms": 0,
+      "runs": 5,
+      "tag": "c1-d0"
+    },
+    {
+      "bot": "telebof",
+      "mode": "tuned",
+      "scenario": "s3",
+      "threads": 1,
+      "concurrency": 1,
+      "send_count": 5000,
+      "send_mode": "async",
+      "mock_send_delay_ms": 0,
+      "runs": 5,
+      "tag": "c1-d0"
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "corpus": "corpus/corpus-50000.jsonl",
+  "jdk": "/usr/lib/jvm/java-21-openjdk",
+  "java_opts": [
+    "-Xms2g",
+    "-Xmx2g",
+    "-XX:+UseG1GC"
+  ],
+  "mock": {
+    "event_loops": 4,
+    "hold_max_seconds": 1,
+    "java_opts": [
+      "-Xms2g",
+      "-Xmx2g",
+      "-XX:+UseG1GC"
+    ]
+  },
+  "cpu": {
+    "bot": "0-11",
+    "system": "12-19"
+  },
+  "pause_sec": 2,
+  "runs": [
+    {
+      "bot": "baseline",
+      "mode": "naive",
+      "scenario": "s1b",
+      "threads": 8,
+      "updates": 50000,
+      "warmup": 10000,
+      "runs": 10
+    }
+  ]
+}
