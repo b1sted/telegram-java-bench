@@ -1,0 +1,27 @@
+plugins {
+    id 'application'
+}
+
+dependencies {
+    implementation project(':corpus-validate-common')
+    implementation 'com.github.pengrad:java-telegram-bot-api:10.4.0'
+}
+
+application {
+    mainClass = 'tgbench.validate.PengradValidate'
+    applicationName = 'corpus-validate-pengrad'
+}
+
+tasks.register('validate', JavaExec) {
+    group = 'verification'
+    description = 'Deserializes every corpus update with pengrad java-telegram-bot-api and checks a sample.'
+    dependsOn classes
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'tgbench.validate.PengradValidate'
+    def corpusPath = rootProject.file(providers.gradleProperty('corpus')
+            .getOrElse('corpus/corpus-50000.jsonl')).absolutePath
+    args '--corpus', corpusPath,
+            '--sample', providers.gradleProperty('sample').getOrElse('1000')
+    standardOutput = System.out
+    errorOutput = System.err
+}
