@@ -1,0 +1,6 @@
+rootProject.name = 'telegram-smoke'
+
+include 'stub-server'
+include 'smoke-telegrambots'
+include 'smoke-pengrad'
+include 'smoke-telebof'
