@@ -229,15 +229,29 @@ preflight checks, resume support, and aggregation rules.
 ## Results and analysis
 
 - [`bench/results/`](bench/results/) — aggregated summaries for every published
-  series. Raw per-run logs, dumps, and JFR recordings are not stored in git; they
-  are large, can be regenerated from the matrices, and are available from the
-  author on request.
-- [`bench/analysis/`](bench/analysis/) — plots and `CLAIMS.md`, which maps every
-  headline number to the runs that produced it. CSV/Markdown tables are
-  generated locally by `analyze.py` and are not stored in git.
+  series, plus the raw `run.json` files for all of them, so the published
+  analysis can be rebuilt from source data. Other raw logs, dumps, and JFR
+  recordings are not stored in `main`; they are kept in
+  `review/full-evidence` or can be regenerated from the matrices.
+- [`bench/analysis/`](bench/analysis/) — plots (PDF/EPS/SVG/PNG) and
+  `CLAIMS.md`. The generated CSV/Markdown tables, flattened `runs.csv` /
+  `groups.csv`, and `CLAIMS_EXTRA.md` are stored in `review/full-evidence`.
 - [`bench/docs/`](bench/docs/) — the benchmark report, mock report, runner
-  guide, tuning rules, and deep dives into GC, heap limits, s3, and the Telebof
-  race.
+  guide, tuning rules, and deep dives into GC, heap limits and s3, plus the
+  Telebof race.
+
+### Reproducibility
+
+`main` stores the raw `run.json` files for every published series and the
+analysis pipeline, so the public plots and claims can be rebuilt from source
+data. Derived working material — generated tables, flattened runs, internal
+matrices, additional Telebof experiments, and diagnostic raw logs/JFR — is kept
+in the `review/full-evidence` branch for audit and further analysis.
+
+The upstream Telebof issue is not duplicated here; it is
+[#21](https://github.com/natanimn/telebof/issues/21). The article draft and
+internal status notes are intentionally excluded: the repository is for
+evidence and reproducible measurements, not for prose.
 
 To rebuild the analysis for a results directory:
 
@@ -245,8 +259,12 @@ To rebuild the analysis for a results directory:
 python3 -m venv .venv
 . .venv/bin/activate
 python3 -m pip install -r bench/analysis/requirements.txt
-python3 bench/analysis/analyze.py --results bench/results/<timestamp> --out bench/analysis
+cd bench
+python3 analysis/analyze.py --results results/<timestamp> --out analysis
 ```
+
+If the raw `run.json` files are unavailable, `analyze.py` reuses the
+`runs.csv` written by an earlier pass from the `--out` directory.
 
 ## Research notes
 
