@@ -1,0 +1,84 @@
+{
+  "host": {
+    "hostname": "RaptorAD",
+    "kernel": "7.3.5-arch1-1",
+    "cpu_model": "Intel(R) Core(TM) i5-14600KF",
+    "logical_cpus": 20,
+    "memory": "32682516 kB",
+    "governors": [
+      "performance"
+    ],
+    "governor_warning": null,
+    "sensors": {
+      "temperatures_c": {
+        "thermal_zone0": 16.8,
+        "thermal_zone1": 27.8,
+        "thermal_zone2": 48.0
+      },
+      "frequencies_mhz": {
+        "cpu0": 4253.9,
+        "cpu1": 4269.9,
+        "cpu10": 5300.0,
+        "cpu11": 5300.0,
+        "cpu12": 3999.6,
+        "cpu13": 4001.6,
+        "cpu14": 4041.4,
+        "cpu15": 4007.9,
+        "cpu16": 4000.0,
+        "cpu17": 3995.0,
+        "cpu18": 4003.3,
+        "cpu19": 4001.1,
+        "cpu2": 5194.2,
+        "cpu3": 5174.0,
+        "cpu4": 5298.6,
+        "cpu5": 5251.4,
+        "cpu6": 5300.0,
+        "cpu7": 5298.7,
+        "cpu8": 5299.9,
+        "cpu9": 5300.0
+      },
+      "frequency_min_mhz": 3995.0,
+      "frequency_max_mhz": 5300.0,
+      "frequency_avg_mhz": 4664.5
+    },
+    "cpu_map": {
+      "bot": "0-11",
+      "system": "12-19",
+      "p_cpus": "0-11",
+      "e_cpus": "12-19",
+      "source": "lscpu --extended"
+    }
+  },
+  "versions": {
+    "java": "openjdk version \"21.0.13.1\" 2026-11-17",
+    "jdk_path": null,
+    "main_commit": "n/a",
+    "library_commits": {
+      "TelegramBots": "4c710951c7967d81530ee639e6c48eaa85300462",
+      "java-telegram-bot-api": "576810c88ce1e666441898e3cf5fcf29f197f544",
+      "telebof": "220f6f454243fffd131c8d750b3337fdc96673cd"
+    },
+    "library_jars": {
+      "telegrambots": [
+        "telegrambots-client-10.4.0.jar",
+        "telegrambots-longpolling-10.4.0.jar",
+        "telegrambots-meta-10.4.0.jar"
+      ],
+      "pengrad": [
+        "java-telegram-bot-api-10.4.0.jar"
+      ],
+      "telebof": [
+        "telebof-2.3.0.jar"
+      ]
+    }
+  },
+  "cpu_map": {
+    "bot": "0-11",
+    "system": "12-19",
+    "p_cpus": "0-11",
+    "e_cpus": "12-19",
+    "source": "lscpu --extended"
+  },
+  "jdk": null,
+  "jdk25": null
+}

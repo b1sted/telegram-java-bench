@@ -1,0 +1,53 @@
+{
+  "corpus": "corpus/corpus-50000.jsonl",
+  "java_opts": [
+    "-Xms2g",
+    "-Xmx2g",
+    "-XX:+UseG1GC"
+  ],
+  "mock": {
+    "event_loops": 4,
+    "hold_max_seconds": 1,
+    "java_opts": [
+      "-Xms2g",
+      "-Xmx2g",
+      "-XX:+UseG1GC"
+    ]
+  },
+  "cpu": {
+    "bot": "0-11",
+    "system": "12-19"
+  },
+  "pause_sec": 3,
+  "runs": [
+    {
+      "bot": "baseline",
+      "mode": "naive",
+      "scenario": "s1b",
+      "threads": 8,
+      "runs": 3
+    },
+    {
+      "bot": "telegrambots",
+      "mode": "naive",
+      "scenario": "s1b",
+      "threads": 1,
+      "runs": 3
+    },
+    {
+      "bot": "pengrad",
+      "mode": "naive",
+      "scenario": "s1b",
+      "threads": 1,
+      "runs": 3
+    },
+    {
+      "bot": "telebof",
+      "mode": "naive",
+      "scenario": "s1b",
+      "threads": 1,
+      "telebof_num_threads": 2,
+      "runs": 3
+    }
+  ]
+}

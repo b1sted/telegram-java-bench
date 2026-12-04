@@ -1,0 +1,977 @@
+{
+  "corpus": "corpus/corpus-50000.jsonl",
+  "java_opts": [
+    "-Xms2g",
+    "-Xmx2g",
+    "-XX:+UseG1GC"
+  ],
+  "mock": {
+    "event_loops": 4,
+    "hold_max_seconds": 1,
+    "java_opts": [
+      "-Xms2g",
+      "-Xmx2g",
+      "-XX:+UseG1GC"
+    ]
+  },
+  "cpu": {
+    "bot": "0-11",
+    "system": "12-19"
+  },
+  "pause_sec": 2,
+  "runs": [
+    {
+      "bot": "baseline",
+      "mode": "naive",
+      "scenario": "s1a",
+      "threads": 8,
+      "updates": 50000,
+      "warmup": 0,
+      "runs": 10
+    },
+    {
+      "bot": "baseline",
+      "mode": "naive",
+      "scenario": "s1a",
+      "threads": 8,
+      "updates": 50000,
+      "warmup": 5000,
+      "runs": 10
+    },
+    {
+      "bot": "telegrambots",
+      "mode": "naive",
+      "scenario": "s1a",
+      "threads": 1,
+      "updates": 50000,
+      "warmup": 0,
+      "runs": 10
+    },
+    {
+      "bot": "telegrambots",
+      "mode": "naive",
+      "scenario": "s1a",
+      "threads": 1,
+      "updates": 50000,
+      "warmup": 5000,
+      "runs": 10
+    },
+    {
+      "bot": "pengrad",
+      "mode": "naive",
+      "scenario": "s1a",
+      "threads": 1,
+      "updates": 50000,
+      "warmup": 0,
+      "runs": 10
+    },
+    {
+      "bot": "pengrad",
+      "mode": "naive",
+      "scenario": "s1a",
+      "threads": 1,
+      "updates": 50000,
+      "warmup": 5000,
+      "runs": 10
+    },
+    {
+      "bot": "telebof",
+      "mode": "naive",
+      "scenario": "s1a",
+      "threads": 1,
+      "updates": 50000,
+      "warmup": 0,
+      "runs": 10,
+      "telebof_num_threads": 2
+    },
+    {
+      "bot": "telebof",
+      "mode": "naive",
+      "scenario": "s1a",
+      "threads": 1,
+      "updates": 50000,
+      "warmup": 5000,
+      "runs": 10,
+      "telebof_num_threads": 2
+    },
+    {
+      "bot": "baseline",
+      "mode": "naive",
+      "scenario": "s1b",
+      "threads": 8,
+      "updates": 50000,
+      "warmup": 0,
+      "runs": 10
+    },
+    {
+      "bot": "baseline",
+      "mode": "naive",
+      "scenario": "s1b",
+      "threads": 8,
+      "updates": 5000,
+      "warmup": 0,
+      "runs": 10
+    },
+    {
+      "bot": "telegrambots",
+      "mode": "naive",
+      "scenario": "s1b",
+      "threads": 1,
+      "updates": 50000,
+      "warmup": 0,
+      "runs": 10
+    },
+    {
+      "bot": "telegrambots",
+      "mode": "naive",
+      "scenario": "s1b",
+      "threads": 1,
+      "updates": 5000,
+      "warmup": 0,
+      "runs": 10
+    },
+    {
+      "bot": "pengrad",
+      "mode": "naive",
+      "scenario": "s1b",
+      "threads": 1,
+      "updates": 50000,
+      "warmup": 0,
+      "runs": 10
+    },
+    {
+      "bot": "pengrad",
+      "mode": "naive",
+      "scenario": "s1b",
+      "threads": 1,
+      "updates": 5000,
+      "warmup": 0,
+      "runs": 10
+    },
+    {
+      "bot": "telebof",
+      "mode": "naive",
+      "scenario": "s1b",
+      "threads": 1,
+      "telebof_num_threads": 2,
+      "updates": 50000,
+      "warmup": 0,
+      "runs": 5
+    },
+    {
+      "bot": "telebof",
+      "mode": "naive",
+      "scenario": "s1b",
+      "threads": 1,
+      "telebof_num_threads": 2,
+      "updates": 5000,
+      "warmup": 0,
+      "runs": 30
+    },
+    {
+      "bot": "telebof",
+      "mode": "naive",
+      "scenario": "s1b",
+      "threads": 1,
+      "telebof_num_threads": 1,
+      "updates": 50000,
+      "warmup": 0,
+      "runs": 5
+    },
+    {
+      "bot": "telebof",
+      "mode": "naive",
+      "scenario": "s1b",
+      "threads": 1,
+      "telebof_num_threads": 1,
+      "updates": 5000,
+      "warmup": 0,
+      "runs": 30
+    },
+    {
+      "bot": "baseline",
+      "mode": "naive",
+      "scenario": "s2",
+      "threads": 64,
+      "updates": 1000,
+      "warmup": 100,
+      "delay_ms": 50,
+      "runs": 7
+    },
+    {
+      "bot": "telegrambots",
+      "mode": "naive",
+      "scenario": "s2",
+      "threads": 1,
+      "updates": 1000,
+      "warmup": 100,
+      "delay_ms": 50,
+      "runs": 7
+    },
+    {
+      "bot": "pengrad",
+      "mode": "naive",
+      "scenario": "s2",
+      "threads": 1,
+      "updates": 1000,
+      "warmup": 100,
+      "delay_ms": 50,
+      "runs": 7
+    },
+    {
+      "bot": "telebof",
+      "mode": "naive",
+      "scenario": "s2",
+      "threads": 1,
+      "updates": 1000,
+      "warmup": 100,
+      "delay_ms": 50,
+      "runs": 7,
+      "telebof_num_threads": 2
+    },
+    {
+      "bot": "baseline",
+      "mode": "tuned",
+      "scenario": "s2",
+      "threads": 1,
+      "concurrency": 1,
+      "db_pool": 1,
+      "updates": 500,
+      "warmup": 50,
+      "delay_ms": 50,
+      "runs": 5
+    },
+    {
+      "bot": "baseline",
+      "mode": "tuned",
+      "scenario": "s2",
+      "threads": 10,
+      "concurrency": 10,
+      "db_pool": 10,
+      "updates": 2000,
+      "warmup": 200,
+      "delay_ms": 50,
+      "runs": 5
+    },
+    {
+      "bot": "baseline",
+      "mode": "tuned",
+      "scenario": "s2",
+      "threads": 50,
+      "concurrency": 50,
+      "db_pool": 50,
+      "updates": 5000,
+      "warmup": 500,
+      "delay_ms": 50,
+      "runs": 5
+    },
+    {
+      "bot": "baseline",
+      "mode": "tuned",
+      "scenario": "s2",
+      "threads": 200,
+      "concurrency": 200,
+      "db_pool": 200,
+      "updates": 5000,
+      "warmup": 500,
+      "delay_ms": 50,
+      "runs": 5
+    },
+    {
+      "bot": "baseline",
+      "mode": "tuned",
+      "scenario": "s2",
+      "threads": "virtual",
+      "concurrency": 200,
+      "db_pool": 0,
+      "updates": 5000,
+      "warmup": 500,
+      "delay_ms": 50,
+      "runs": 5
+    },
+    {
+      "bot": "baseline",
+      "mode": "tuned",
+      "scenario": "s2",
+      "threads": 50,
+      "concurrency": 50,
+      "db_pool": 20,
+      "updates": 5000,
+      "warmup": 500,
+      "delay_ms": 50,
+      "runs": 5
+    },
+    {
+      "bot": "baseline",
+      "mode": "tuned",
+      "scenario": "s2",
+      "threads": "virtual",
+      "concurrency": 200,
+      "db_pool": 20,
+      "updates": 5000,
+      "warmup": 500,
+      "delay_ms": 50,
+      "runs": 5
+    },
+    {
+      "bot": "telegrambots",
+      "mode": "tuned",
+      "scenario": "s2",
+      "threads": 1,
+      "concurrency": 1,
+      "db_pool": 1,
+      "updates": 500,
+      "warmup": 50,
+      "delay_ms": 50,
+      "runs": 5
+    },
+    {
+      "bot": "telegrambots",
+      "mode": "tuned",
+      "scenario": "s2",
+      "threads": 10,
+      "concurrency": 10,
+      "db_pool": 10,
+      "updates": 2000,
+      "warmup": 200,
+      "delay_ms": 50,
+      "runs": 5
+    },
+    {
+      "bot": "telegrambots",
+      "mode": "tuned",
+      "scenario": "s2",
+      "threads": 50,
+      "concurrency": 50,
+      "db_pool": 50,
+      "updates": 5000,
+      "warmup": 500,
+      "delay_ms": 50,
+      "runs": 5
+    },
+    {
+      "bot": "telegrambots",
+      "mode": "tuned",
+      "scenario": "s2",
+      "threads": 200,
+      "concurrency": 200,
+      "db_pool": 200,
+      "updates": 5000,
+      "warmup": 500,
+      "delay_ms": 50,
+      "runs": 5
+    },
+    {
+      "bot": "telegrambots",
+      "mode": "tuned",
+      "scenario": "s2",
+      "threads": "virtual",
+      "concurrency": 200,
+      "db_pool": 0,
+      "updates": 5000,
+      "warmup": 500,
+      "delay_ms": 50,
+      "runs": 5
+    },
+    {
+      "bot": "telegrambots",
+      "mode": "tuned",
+      "scenario": "s2",
+      "threads": 50,
+      "concurrency": 50,
+      "db_pool": 20,
+      "updates": 5000,
+      "warmup": 500,
+      "delay_ms": 50,
+      "runs": 5
+    },
+    {
+      "bot": "telegrambots",
+      "mode": "tuned",
+      "scenario": "s2",
+      "threads": "virtual",
+      "concurrency": 200,
+      "db_pool": 20,
+      "updates": 5000,
+      "warmup": 500,
+      "delay_ms": 50,
+      "runs": 5
+    },
+    {
+      "bot": "pengrad",
+      "mode": "tuned",
+      "scenario": "s2",
+      "threads": 1,
+      "concurrency": 1,
+      "db_pool": 1,
+      "updates": 500,
+      "warmup": 50,
+      "delay_ms": 50,
+      "runs": 5
+    },
+    {
+      "bot": "pengrad",
+      "mode": "tuned",
+      "scenario": "s2",
+      "threads": 10,
+      "concurrency": 10,
+      "db_pool": 10,
+      "updates": 2000,
+      "warmup": 200,
+      "delay_ms": 50,
+      "runs": 5
+    },
+    {
+      "bot": "pengrad",
+      "mode": "tuned",
+      "scenario": "s2",
+      "threads": 50,
+      "concurrency": 50,
+      "db_pool": 50,
+      "updates": 5000,
+      "warmup": 500,
+      "delay_ms": 50,
+      "runs": 5
+    },
+    {
+      "bot": "pengrad",
+      "mode": "tuned",
+      "scenario": "s2",
+      "threads": 200,
+      "concurrency": 200,
+      "db_pool": 200,
+      "updates": 5000,
+      "warmup": 500,
+      "delay_ms": 50,
+      "runs": 5
+    },
+    {
+      "bot": "pengrad",
+      "mode": "tuned",
+      "scenario": "s2",
+      "threads": "virtual",
+      "concurrency": 200,
+      "db_pool": 0,
+      "updates": 5000,
+      "warmup": 500,
+      "delay_ms": 50,
+      "runs": 5
+    },
+    {
+      "bot": "pengrad",
+      "mode": "tuned",
+      "scenario": "s2",
+      "threads": 50,
+      "concurrency": 50,
+      "db_pool": 20,
+      "updates": 5000,
+      "warmup": 500,
+      "delay_ms": 50,
+      "runs": 5
+    },
+    {
+      "bot": "pengrad",
+      "mode": "tuned",
+      "scenario": "s2",
+      "threads": "virtual",
+      "concurrency": 200,
+      "db_pool": 20,
+      "updates": 5000,
+      "warmup": 500,
+      "delay_ms": 50,
+      "runs": 5
+    },
+    {
+      "bot": "baseline",
+      "mode": "naive",
+      "scenario": "s3",
+      "threads": 1,
+      "send_count": 5000,
+      "send_mode": "sync",
+      "mock_send_delay_ms": 0,
+      "runs": 5
+    },
+    {
+      "bot": "baseline",
+      "mode": "naive",
+      "scenario": "s3",
+      "threads": 1,
+      "send_count": 1000,
+      "send_mode": "sync",
+      "mock_send_delay_ms": 30,
+      "runs": 5
+    },
+    {
+      "bot": "baseline",
+      "mode": "naive",
+      "scenario": "s3",
+      "threads": 1,
+      "send_count": 5000,
+      "send_mode": "async",
+      "mock_send_delay_ms": 0,
+      "runs": 5
+    },
+    {
+      "bot": "baseline",
+      "mode": "naive",
+      "scenario": "s3",
+      "threads": 1,
+      "send_count": 5000,
+      "send_mode": "async",
+      "mock_send_delay_ms": 30,
+      "runs": 5
+    },
+    {
+      "bot": "telegrambots",
+      "mode": "naive",
+      "scenario": "s3",
+      "threads": 1,
+      "send_count": 5000,
+      "send_mode": "sync",
+      "mock_send_delay_ms": 0,
+      "runs": 5
+    },
+    {
+      "bot": "telegrambots",
+      "mode": "naive",
+      "scenario": "s3",
+      "threads": 1,
+      "send_count": 1000,
+      "send_mode": "sync",
+      "mock_send_delay_ms": 30,
+      "runs": 5
+    },
+    {
+      "bot": "telegrambots",
+      "mode": "naive",
+      "scenario": "s3",
+      "threads": 1,
+      "send_count": 5000,
+      "send_mode": "async",
+      "mock_send_delay_ms": 0,
+      "runs": 5
+    },
+    {
+      "bot": "telegrambots",
+      "mode": "naive",
+      "scenario": "s3",
+      "threads": 1,
+      "send_count": 5000,
+      "send_mode": "async",
+      "mock_send_delay_ms": 30,
+      "runs": 5
+    },
+    {
+      "bot": "pengrad",
+      "mode": "naive",
+      "scenario": "s3",
+      "threads": 1,
+      "send_count": 5000,
+      "send_mode": "sync",
+      "mock_send_delay_ms": 0,
+      "runs": 5
+    },
+    {
+      "bot": "pengrad",
+      "mode": "naive",
+      "scenario": "s3",
+      "threads": 1,
+      "send_count": 1000,
+      "send_mode": "sync",
+      "mock_send_delay_ms": 30,
+      "runs": 5
+    },
+    {
+      "bot": "pengrad",
+      "mode": "naive",
+      "scenario": "s3",
+      "threads": 1,
+      "send_count": 5000,
+      "send_mode": "async",
+      "mock_send_delay_ms": 0,
+      "runs": 5
+    },
+    {
+      "bot": "pengrad",
+      "mode": "naive",
+      "scenario": "s3",
+      "threads": 1,
+      "send_count": 5000,
+      "send_mode": "async",
+      "mock_send_delay_ms": 30,
+      "runs": 5
+    },
+    {
+      "bot": "telebof",
+      "mode": "naive",
+      "scenario": "s3",
+      "threads": 1,
+      "send_count": 5000,
+      "send_mode": "sync",
+      "mock_send_delay_ms": 0,
+      "runs": 5,
+      "telebof_num_threads": 2
+    },
+    {
+      "bot": "telebof",
+      "mode": "naive",
+      "scenario": "s3",
+      "threads": 1,
+      "send_count": 1000,
+      "send_mode": "sync",
+      "mock_send_delay_ms": 30,
+      "runs": 5,
+      "telebof_num_threads": 2
+    },
+    {
+      "bot": "telebof",
+      "mode": "naive",
+      "scenario": "s3",
+      "threads": 1,
+      "send_count": 5000,
+      "send_mode": "async",
+      "mock_send_delay_ms": 0,
+      "runs": 5,
+      "telebof_num_threads": 2
+    },
+    {
+      "bot": "telebof",
+      "mode": "naive",
+      "scenario": "s3",
+      "threads": 1,
+      "send_count": 5000,
+      "send_mode": "async",
+      "mock_send_delay_ms": 30,
+      "runs": 5,
+      "telebof_num_threads": 2
+    },
+    {
+      "bot": "baseline",
+      "mode": "tuned",
+      "scenario": "s3",
+      "threads": 1,
+      "concurrency": 5,
+      "send_count": 5000,
+      "send_mode": "async",
+      "mock_send_delay_ms": 0,
+      "runs": 5
+    },
+    {
+      "bot": "baseline",
+      "mode": "tuned",
+      "scenario": "s3",
+      "threads": 1,
+      "concurrency": 5,
+      "send_count": 5000,
+      "send_mode": "async",
+      "mock_send_delay_ms": 30,
+      "runs": 5
+    },
+    {
+      "bot": "baseline",
+      "mode": "tuned",
+      "scenario": "s3",
+      "threads": 1,
+      "concurrency": 64,
+      "send_count": 5000,
+      "send_mode": "async",
+      "mock_send_delay_ms": 0,
+      "runs": 5
+    },
+    {
+      "bot": "baseline",
+      "mode": "tuned",
+      "scenario": "s3",
+      "threads": 1,
+      "concurrency": 64,
+      "send_count": 5000,
+      "send_mode": "async",
+      "mock_send_delay_ms": 30,
+      "runs": 5
+    },
+    {
+      "bot": "baseline",
+      "mode": "tuned",
+      "scenario": "s3",
+      "threads": 1,
+      "concurrency": 200,
+      "send_count": 5000,
+      "send_mode": "async",
+      "mock_send_delay_ms": 0,
+      "runs": 5
+    },
+    {
+      "bot": "baseline",
+      "mode": "tuned",
+      "scenario": "s3",
+      "threads": 1,
+      "concurrency": 200,
+      "send_count": 5000,
+      "send_mode": "async",
+      "mock_send_delay_ms": 30,
+      "runs": 5
+    },
+    {
+      "bot": "telegrambots",
+      "mode": "tuned",
+      "scenario": "s3",
+      "threads": 1,
+      "concurrency": 5,
+      "send_count": 5000,
+      "send_mode": "async",
+      "mock_send_delay_ms": 0,
+      "runs": 5
+    },
+    {
+      "bot": "telegrambots",
+      "mode": "tuned",
+      "scenario": "s3",
+      "threads": 1,
+      "concurrency": 5,
+      "send_count": 5000,
+      "send_mode": "async",
+      "mock_send_delay_ms": 30,
+      "runs": 5
+    },
+    {
+      "bot": "telegrambots",
+      "mode": "tuned",
+      "scenario": "s3",
+      "threads": 1,
+      "concurrency": 64,
+      "send_count": 5000,
+      "send_mode": "async",
+      "mock_send_delay_ms": 0,
+      "runs": 5
+    },
+    {
+      "bot": "telegrambots",
+      "mode": "tuned",
+      "scenario": "s3",
+      "threads": 1,
+      "concurrency": 64,
+      "send_count": 5000,
+      "send_mode": "async",
+      "mock_send_delay_ms": 30,
+      "runs": 5
+    },
+    {
+      "bot": "telegrambots",
+      "mode": "tuned",
+      "scenario": "s3",
+      "threads": 1,
+      "concurrency": 200,
+      "send_count": 5000,
+      "send_mode": "async",
+      "mock_send_delay_ms": 0,
+      "runs": 5
+    },
+    {
+      "bot": "telegrambots",
+      "mode": "tuned",
+      "scenario": "s3",
+      "threads": 1,
+      "concurrency": 200,
+      "send_count": 5000,
+      "send_mode": "async",
+      "mock_send_delay_ms": 30,
+      "runs": 5
+    },
+    {
+      "bot": "pengrad",
+      "mode": "tuned",
+      "scenario": "s3",
+      "threads": 1,
+      "concurrency": 5,
+      "send_count": 5000,
+      "send_mode": "async",
+      "mock_send_delay_ms": 0,
+      "runs": 5
+    },
+    {
+      "bot": "pengrad",
+      "mode": "tuned",
+      "scenario": "s3",
+      "threads": 1,
+      "concurrency": 5,
+      "send_count": 5000,
+      "send_mode": "async",
+      "mock_send_delay_ms": 30,
+      "runs": 5
+    },
+    {
+      "bot": "pengrad",
+      "mode": "tuned",
+      "scenario": "s3",
+      "threads": 1,
+      "concurrency": 64,
+      "send_count": 5000,
+      "send_mode": "async",
+      "mock_send_delay_ms": 0,
+      "runs": 5
+    },
+    {
+      "bot": "pengrad",
+      "mode": "tuned",
+      "scenario": "s3",
+      "threads": 1,
+      "concurrency": 64,
+      "send_count": 5000,
+      "send_mode": "async",
+      "mock_send_delay_ms": 30,
+      "runs": 5
+    },
+    {
+      "bot": "pengrad",
+      "mode": "tuned",
+      "scenario": "s3",
+      "threads": 1,
+      "concurrency": 200,
+      "send_count": 5000,
+      "send_mode": "async",
+      "mock_send_delay_ms": 0,
+      "runs": 5
+    },
+    {
+      "bot": "pengrad",
+      "mode": "tuned",
+      "scenario": "s3",
+      "threads": 1,
+      "concurrency": 200,
+      "send_count": 5000,
+      "send_mode": "async",
+      "mock_send_delay_ms": 30,
+      "runs": 5
+    },
+    {
+      "bot": "baseline",
+      "mode": "naive",
+      "scenario": "s1b",
+      "threads": 8,
+      "updates": 5000,
+      "warmup": 0,
+      "runs": 5,
+      "java_opts": [
+        "-Xms256m",
+        "-Xmx256m",
+        "-XX:+UseG1GC"
+      ],
+      "tag": "mem256"
+    },
+    {
+      "bot": "telegrambots",
+      "mode": "naive",
+      "scenario": "s1b",
+      "threads": 1,
+      "updates": 5000,
+      "warmup": 0,
+      "runs": 5,
+      "java_opts": [
+        "-Xms256m",
+        "-Xmx256m",
+        "-XX:+UseG1GC"
+      ],
+      "tag": "mem256"
+    },
+    {
+      "bot": "pengrad",
+      "mode": "naive",
+      "scenario": "s1b",
+      "threads": 1,
+      "updates": 5000,
+      "warmup": 0,
+      "runs": 5,
+      "java_opts": [
+        "-Xms256m",
+        "-Xmx256m",
+        "-XX:+UseG1GC"
+      ],
+      "tag": "mem256"
+    },
+    {
+      "bot": "telebof",
+      "mode": "naive",
+      "scenario": "s1b",
+      "threads": 1,
+      "updates": 5000,
+      "warmup": 0,
+      "runs": 5,
+      "java_opts": [
+        "-Xms256m",
+        "-Xmx256m",
+        "-XX:+UseG1GC"
+      ],
+      "tag": "mem256",
+      "telebof_num_threads": 2
+    },
+    {
+      "bot": "baseline",
+      "mode": "tuned",
+      "scenario": "s3",
+      "threads": 1,
+      "concurrency": 64,
+      "send_count": 5000,
+      "send_mode": "async",
+      "mock_send_delay_ms": 30,
+      "runs": 5,
+      "java_opts": [
+        "-Xms256m",
+        "-Xmx256m",
+        "-XX:+UseG1GC"
+      ],
+      "tag": "mem256"
+    },
+    {
+      "bot": "telegrambots",
+      "mode": "tuned",
+      "scenario": "s3",
+      "threads": 1,
+      "concurrency": 64,
+      "send_count": 5000,
+      "send_mode": "async",
+      "mock_send_delay_ms": 30,
+      "runs": 5,
+      "java_opts": [
+        "-Xms256m",
+        "-Xmx256m",
+        "-XX:+UseG1GC"
+      ],
+      "tag": "mem256"
+    },
+    {
+      "bot": "pengrad",
+      "mode": "tuned",
+      "scenario": "s3",
+      "threads": 1,
+      "concurrency": 64,
+      "send_count": 5000,
+      "send_mode": "async",
+      "mock_send_delay_ms": 30,
+      "runs": 5,
+      "java_opts": [
+        "-Xms256m",
+        "-Xmx256m",
+        "-XX:+UseG1GC"
+      ],
+      "tag": "mem256"
+    },
+    {
+      "bot": "telebof",
+      "mode": "naive",
+      "scenario": "s3",
+      "threads": 1,
+      "concurrency": 64,
+      "send_count": 5000,
+      "send_mode": "async",
+      "mock_send_delay_ms": 30,
+      "runs": 5,
+      "java_opts": [
+        "-Xms256m",
+        "-Xmx256m",
+        "-XX:+UseG1GC"
+      ],
+      "tag": "mem256",
+      "telebof_num_threads": 2
+    }
+  ]
+}
