@@ -1,0 +1,12 @@
+plugins {
+    id 'application'
+}
+
+dependencies {
+    implementation 'com.github.pengrad:java-telegram-bot-api:10.4.0'
+}
+
+application {
+    mainClass = 'smoke.pengrad.Main'
+    applicationName = 'smoke-pengrad'
+}

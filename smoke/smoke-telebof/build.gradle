@@ -1,0 +1,12 @@
+plugins {
+    id 'application'
+}
+
+dependencies {
+    implementation 'io.github.natanimn:telebof:2.3.0'
+}
+
+application {
+    mainClass = 'smoke.telebof.Main'
+    applicationName = 'smoke-telebof'
+}
