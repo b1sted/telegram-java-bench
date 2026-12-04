@@ -231,14 +231,24 @@ python3 runner/runner.py summarize --results results/<timestamp>
 ## Результаты и анализ
 
 - [`bench/results/`](bench/results/) — агрегированные summary всех
-  опубликованных серий. Сырые логи, dump'ы и JFR-записи в git не хранятся: они
-  большие, восстанавливаются из матриц и доступны у автора по запросу.
-- [`bench/analysis/`](bench/analysis/) — графики и `CLAIMS.md`, который
-  привязывает каждое ключевое число к прогонам, из которых оно получено.
-  CSV/Markdown-таблицы генерируются локально через `analyze.py` и в git не
-  хранятся.
+  опубликованных серий, а также сырые `run.json` для каждой из них, чтобы
+  опубликованный анализ можно было воспроизвести из исходных данных. Остальные
+  сырые логи, dump'ы и JFR-записи в `main` не хранятся: они лежат в
+  `review/full-evidence` или восстанавливаются из матриц.
+- [`bench/analysis/`](bench/analysis/) — графики (PDF/EPS/SVG/PNG) и
+  `CLAIMS.md`. Сгенерированные CSV/Markdown-таблицы, плоские `runs.csv` /
+  `groups.csv` и `CLAIMS_EXTRA.md` лежат в `review/full-evidence`.
 - [`bench/docs/`](bench/docs/) — отчёт по бенчмарку, отчёт по mock, руководство
   по runner'у, правила тюнинга и разборы GC, лимитов heap, s3 и гонки Telebof.
+
+### Воспроизводимость
+
+В `main` лежат сырые `run.json` всех опубликованных серий и пайплайн анализа,
+поэтому публичные графики и claims можно пересобрать из исходных данных.
+Производные рабочие материалы — сгенерированные таблицы, плоские данные
+прогонов, внутренние матрицы, дополнительные эксперименты Telebof и сырые
+диагностические логи/JFR — находятся в ветке `review/full-evidence` для аудита
+и дальнейшего анализа.
 
 Пересобрать анализ для каталога результатов:
 
@@ -246,8 +256,12 @@ python3 runner/runner.py summarize --results results/<timestamp>
 python3 -m venv .venv
 . .venv/bin/activate
 python3 -m pip install -r bench/analysis/requirements.txt
-python3 bench/analysis/analyze.py --results bench/results/<timestamp> --out bench/analysis
+cd bench
+python3 analysis/analyze.py --results results/<timestamp> --out analysis
 ```
+
+Если сырых `run.json` нет, `analyze.py` использует `runs.csv`, сохранённый
+предыдущим запуском в каталоге `--out`.
 
 ## Research-заметки
 
