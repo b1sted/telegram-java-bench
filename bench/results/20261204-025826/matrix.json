@@ -1,0 +1,30 @@
+{
+  "corpus": "corpus/corpus-50000.jsonl",
+  "pause_sec": 1,
+  "runs": [
+    {
+      "bot": "telebof",
+      "mode": "tuned",
+      "scenario": "s1b",
+      "threads": 1,
+      "telebof_num_threads": 1,
+      "updates": 5000,
+      "runs": 30
+    }
+  ],
+  "java_opts": [
+    "-Xms2g",
+    "-Xmx2g",
+    "-XX:+UseG1GC"
+  ],
+  "mock": {
+    "event_loops": 4,
+    "hold_max_seconds": 1,
+    "java_opts": [
+      "-Xms2g",
+      "-Xmx2g",
+      "-XX:+UseG1GC"
+    ]
+  },
+  "cpu": {}
+}
