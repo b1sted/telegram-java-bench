@@ -1,0 +1,37 @@
+# Gradle build artifacts
+.gradle/
+build/
+**/build/
+
+# Generated benchmark inputs and raw run artifacts
+bench/corpus/
+bench/results/**/raw-artifacts.tar.zst
+bench/results/raw-artifacts.tar.zst
+smoke/results/
+
+# Third-party source checkouts created by scripts/fetch-libs.sh
+libs/
+
+# Python virtual environments and caches
+.venv/
+__pycache__/
+*.py[cod]
+
+# Local JVM artifacts
+*.jfr
+*.hprof
+hs_err_pid*.log
+replay_pid*.log
+
+# Local archives and logs
+*.tar.gz
+*.tar.zst
+*.log
+
+# IDEs and operating system files
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.DS_Store
