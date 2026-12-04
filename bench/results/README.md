@@ -11,14 +11,16 @@ reports in `../docs/`. A series directory contains:
 | `host.json` | Host, JDK, governor, and frequency metadata captured by the runner |
 | `PROGRESS.md` | Per-run progress log, when the runner wrote one |
 
-Raw per-run artifacts (`bot.log`, `mock.log`, `gc.log`, `dump.csv`,
-`metrics.json`, `run.json`, JFR recordings) are **not stored in git**. They are
-large and are not needed to read the reports. The final series has 553 runs and
-would add hundreds of megabytes.
+The raw `run.json` files for every published series are stored in git so the
+analysis can be rebuilt from source data. Other per-run artifacts (`bot.log`,
+`mock.log`, `gc.log`, `dump.csv`, `metrics.json`, JFR recordings) are **not
+stored in `main`**: they are large and are not needed to read the reports or
+rebuild the plots. The diagnostic raw logs and JFR recordings are kept in the
+`review/full-evidence` branch.
 
 To regenerate a series, use the matrix and the instructions in
-`../docs/RUNNER.md`. The raw data behind the published summaries is available
-from the author on request.
+`../docs/RUNNER.md`. Raw artifacts that are not stored in git are available from
+the author on request.
 
 The main series referenced by the reports:
 
@@ -31,6 +33,16 @@ The main series referenced by the reports:
 | `20261204-1340-pending-s2virtual` | s2 with virtual threads, N=30000 |
 | `20261204-1435`, `20261204-1510`, `20261204-1535`–`20261204-1635` | s3 diagnostics (selected series with summaries) |
 | `20261204-025826`, `20261204-030256`, `20261204-032043` | Early acceptance and Telebof reliability experiments |
+
+Diagnostic series (raw logs and JFR in `review/full-evidence`):
+
+| Series | What it contains |
+| :--- | :--- |
+| `20261204-1340-pending-jfr` | JFR for s1b cold/warm and s3 sync d0 |
+| `20261204-1350-pending-jfr2`, `20261204-1355-pending-jfr3`, `20261204-1400-pending-jfr4`, `20261204-1405-pending-jfr5` | Follow-up JFR runs for TelegramBots and pengrad |
+| `20261204-1445-s3-jfr-50k`, `20261204-1448-s3-jfr-50k`, `20261204-1520-s3-direct-jfr` | JFR for the 50k s3 runs |
+| `20261204-1455-s3-direct-dispatcher`, `20261204-1530-s3-naive-direct` | Direct-dispatcher diagnostics |
+| `20261204-1505-s3-okhttp5`, `20261204-1615-s3-okhttp5-50k`, `20261204-1708-s3-okhttp5-check` | OkHttp 5 diagnostics |
 
 The JSON files in this directory are the acceptance and calibration summaries
 produced by `../scripts/acceptance-smoke.sh` and `../scripts/calibrate.sh`.
