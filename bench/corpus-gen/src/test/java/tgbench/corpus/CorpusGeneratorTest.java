@@ -1,9 +1,14 @@
 package tgbench.corpus;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -15,26 +20,33 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Set;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
+/** Deterministic-output and structural checks for {@link CorpusGenerator}. */
 class CorpusGeneratorTest {
 
-    private static final Set<String> ENTITY_TYPES = Set.of(
-            "bold", "italic", "code", "pre", "url", "text_link",
-            "mention", "hashtag", "bot_command", "custom_emoji");
+    private static final Set<String> ENTITY_TYPES =
+            Set.of(
+                    "bold",
+                    "italic",
+                    "code",
+                    "pre",
+                    "url",
+                    "text_link",
+                    "mention",
+                    "hashtag",
+                    "bot_command",
+                    "custom_emoji");
 
-    @TempDir
-    Path temp;
+    @TempDir Path temp;
 
     @Test
     void sameSeedProducesSameShaAndBytes() throws Exception {
-        CorpusConfig config = new CorpusConfig(123L, 5_000, temp.resolve("a.jsonl"),
-                0.60, 0.15, 0.10, 0.10, 0.05);
+        CorpusConfig config =
+                new CorpusConfig(
+                        123L, 5_000, temp.resolve("a.jsonl"), 0.60, 0.15, 0.10, 0.10, 0.05);
         CorpusGenerator.Result first = CorpusGenerator.generate(config);
-        CorpusConfig secondConfig = new CorpusConfig(123L, 5_000, temp.resolve("b.jsonl"),
-                0.60, 0.15, 0.10, 0.10, 0.05);
+        CorpusConfig secondConfig =
+                new CorpusConfig(
+                        123L, 5_000, temp.resolve("b.jsonl"), 0.60, 0.15, 0.10, 0.10, 0.05);
         CorpusGenerator.Result second = CorpusGenerator.generate(secondConfig);
 
         assertEquals(first.sha256(), second.sha256());
@@ -44,8 +56,9 @@ class CorpusGeneratorTest {
 
     @Test
     void updateIdsAreSequentialAndEntitiesStayInsideText() throws Exception {
-        CorpusConfig config = new CorpusConfig(7L, 2_000, temp.resolve("corpus.jsonl"),
-                0.60, 0.15, 0.10, 0.10, 0.05);
+        CorpusConfig config =
+                new CorpusConfig(
+                        7L, 2_000, temp.resolve("corpus.jsonl"), 0.60, 0.15, 0.10, 0.10, 0.05);
         CorpusGenerator.Result result = CorpusGenerator.generate(config);
         List<String> lines = Files.readAllLines(result.jsonl(), StandardCharsets.UTF_8);
         assertEquals(2_000, lines.size());
@@ -53,8 +66,7 @@ class CorpusGeneratorTest {
         long entities = 0;
         for (int i = 0; i < lines.size(); i++) {
             JsonObject update = JsonParser.parseString(lines.get(i)).getAsJsonObject();
-            assertEquals(CorpusGenerator.BASE_UPDATE_ID + i,
-                    update.get("update_id").getAsInt());
+            assertEquals(CorpusGenerator.BASE_UPDATE_ID + i, update.get("update_id").getAsInt());
 
             int payloads = 0;
             if (update.has("message")) {
@@ -80,8 +92,9 @@ class CorpusGeneratorTest {
 
     @Test
     void commandTextsRemainRoutableAndCarryCorrelationPrefix() throws Exception {
-        CorpusConfig config = new CorpusConfig(11L, 2_000, temp.resolve("corpus.jsonl"),
-                0.60, 0.15, 0.10, 0.10, 0.05);
+        CorpusConfig config =
+                new CorpusConfig(
+                        11L, 2_000, temp.resolve("corpus.jsonl"), 0.60, 0.15, 0.10, 0.10, 0.05);
         CorpusGenerator.Result result = CorpusGenerator.generate(config);
         List<String> lines = Files.readAllLines(result.jsonl(), StandardCharsets.UTF_8);
 
@@ -96,7 +109,8 @@ class CorpusGeneratorTest {
             if (text.startsWith("/cmd")) {
                 commands++;
                 int id = update.get("update_id").getAsInt();
-                assertTrue(text.matches("(?s)^/cmd([1-9]|1[0-9]|20) u" + id + ":.*"),
+                assertTrue(
+                        text.matches("(?s)^/cmd([1-9]|1[0-9]|20) u" + id + ":.*"),
                         "command text: " + text.substring(0, Math.min(40, text.length())));
                 JsonArray entities = message.getAsJsonArray("entities");
                 JsonObject first = entities.get(0).getAsJsonObject();
@@ -127,8 +141,15 @@ class CorpusGeneratorTest {
             int length = entity.get("length").getAsInt();
             assertTrue(offset >= 0, "offset >= 0");
             assertTrue(length > 0, "length > 0");
-            assertTrue(offset + length <= text.length(),
-                    "entity " + type + " [" + offset + "," + (offset + length) + ") in "
+            assertTrue(
+                    offset + length <= text.length(),
+                    "entity "
+                            + type
+                            + " ["
+                            + offset
+                            + ","
+                            + (offset + length)
+                            + ") in "
                             + text.length());
         }
         long count = entities.size();

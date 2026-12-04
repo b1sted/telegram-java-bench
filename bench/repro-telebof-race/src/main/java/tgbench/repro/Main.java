@@ -5,7 +5,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+
 import io.github.natanimn.telebof.BotClient;
+
 import org.telegram.telegrambots.client.okhttp.OkHttpTelegramClient;
 import org.telegram.telegrambots.longpolling.TelegramBotsLongPollingApplication;
 import org.telegram.telegrambots.longpolling.util.DefaultGetUpdatesGenerator;
@@ -37,20 +39,26 @@ import java.util.concurrent.atomic.LongAdder;
 /**
  * Minimal reproduction of the Telebof 2.3.0 shared Request.Builder race.
  *
- * <p>The server counts every expected unique text. A request whose body was
- * paired with another call's URL/body shows up as a duplicate + a loss. When
- * polling runs in parallel, URL/body mixes across getUpdates/sendMessage are
- * additionally visible as wrong-method / wrong-body requests.</p>
+ * <p>The server counts every expected unique text. A request whose body was paired with another
+ * call's URL/body shows up as a duplicate + a loss. When polling runs in parallel, URL/body mixes
+ * across getUpdates/sendMessage are additionally visible as wrong-method / wrong-body requests.
  */
 public final class Main {
     private static final String TOKEN = "123456:TESTTOKEN";
     private static final ObjectMapper MAPPER = new ObjectMapper();
-    private static final Set<String> KNOWN_METHODS = Set.of(
-            "getme", "deletewebhook", "setwebhook", "setmycommands", "deletemycommands",
-            "setmydescription", "setmyname", "setmyprofilephoto", "setchatmenubutton");
+    private static final Set<String> KNOWN_METHODS =
+            Set.of(
+                    "getme",
+                    "deletewebhook",
+                    "setwebhook",
+                    "setmycommands",
+                    "deletemycommands",
+                    "setmydescription",
+                    "setmyname",
+                    "setmyprofilephoto",
+                    "setchatmenubutton");
 
-    private Main() {
-    }
+    private Main() {}
 
     public static void main(String[] args) throws Exception {
         Map<String, String> options = parseArgs(args);
@@ -73,8 +81,9 @@ public final class Main {
             Thread.sleep(300);
         }
 
-        ExecutorService workers = Executors.newFixedThreadPool(threads,
-                Thread.ofPlatform().name("sender-", 0).factory());
+        ExecutorService workers =
+                Executors.newFixedThreadPool(
+                        threads, Thread.ofPlatform().name("sender-", 0).factory());
         CountDownLatch ready = new CountDownLatch(threads);
         CountDownLatch start = new CountDownLatch(1);
         CountDownLatch done = new CountDownLatch(threads);
@@ -83,29 +92,36 @@ public final class Main {
 
         for (int thread = 0; thread < threads; thread++) {
             final int threadIndex = thread;
-            workers.submit(() -> {
-                ready.countDown();
-                try {
-                    start.await();
-                    for (int i = threadIndex; i < calls; i += threads) {
-                        String text = stats.text(threadIndex, i);
-                        long chatId = stats.chatId(threadIndex);
+            workers.submit(
+                    () -> {
+                        ready.countDown();
                         try {
-                            sender.send(chatId, text);
-                        } catch (Throwable t) {
-                            long count = clientErrors.incrementAndGet();
-                            if (count <= 5) {
-                                System.out.printf("CLIENT_ERROR library=%s thread=%d i=%d ex=%s msg=%s%n",
-                                        library, threadIndex, i, t.getClass().getName(), t.getMessage());
+                            start.await();
+                            for (int i = threadIndex; i < calls; i += threads) {
+                                String text = stats.text(threadIndex, i);
+                                long chatId = stats.chatId(threadIndex);
+                                try {
+                                    sender.send(chatId, text);
+                                } catch (Throwable t) {
+                                    long count = clientErrors.incrementAndGet();
+                                    if (count <= 5) {
+                                        System.out.printf(
+                                                "CLIENT_ERROR library=%s thread=%d i=%d ex=%s"
+                                                        + " msg=%s%n",
+                                                library,
+                                                threadIndex,
+                                                i,
+                                                t.getClass().getName(),
+                                                t.getMessage());
+                                    }
+                                }
                             }
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                        } finally {
+                            done.countDown();
                         }
-                    }
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                } finally {
-                    done.countDown();
-                }
-            });
+                    });
         }
 
         ready.await(10, TimeUnit.SECONDS);
@@ -124,38 +140,44 @@ public final class Main {
                 "RESULT library=%s polling=%s threads=%d calls=%d lost=%d duplicates=%d "
                         + "wrong_method=%d wrong_body=%d unknown_text=%d client_errors=%d "
                         + "send_requests=%d requests_total=%d wall_ms=%d rps=%.1f%n",
-                library, polling, threads, calls, result.lost(), result.duplicates(),
-                result.wrongMethod(), result.wrongBody(), result.unknownText(),
-                result.clientErrors(), result.sendRequests(), result.requestsTotal(),
-                wallMs, wallMs == 0 ? 0.0 : calls * 1000.0 / wallMs);
+                library,
+                polling,
+                threads,
+                calls,
+                result.lost(),
+                result.duplicates(),
+                result.wrongMethod(),
+                result.wrongBody(),
+                result.unknownText(),
+                result.clientErrors(),
+                result.sendRequests(),
+                result.requestsTotal(),
+                wallMs,
+                wallMs == 0 ? 0.0 : calls * 1000.0 / wallMs);
         System.out.flush();
         Runtime.getRuntime().halt(0);
     }
 
-    private static ClientBundle createClient(String library, String baseUrl,
-                                             boolean polling, int telebofThreads)
-            throws Exception {
+    private static ClientBundle createClient(
+            String library, String baseUrl, boolean polling, int telebofThreads) throws Exception {
         return switch (library) {
             case "telebof" -> {
-                BotClient bot = new BotClient.Builder(TOKEN)
-                        .localBotApiUrl(baseUrl + "/bot%s/%s")
-                        .limit(100)
-                        .timeout(1)
-                        .skipOldUpdates(false)
-                        .numThreads(telebofThreads)
-                        .build();
+                BotClient bot =
+                        new BotClient.Builder(TOKEN)
+                                .localBotApiUrl(baseUrl + "/bot%s/%s")
+                                .limit(100)
+                                .timeout(1)
+                                .skipOldUpdates(false)
+                                .numThreads(telebofThreads)
+                                .build();
                 if (polling) {
-                    bot.onMessage(filter -> true, (ctx, message) -> {
-                    });
-                    bot.onEditedMessage(filter -> true, (ctx, message) -> {
-                    });
-                    bot.onCallback(filter -> true, (ctx, callback) -> {
-                    });
+                    bot.onMessage(filter -> true, (ctx, message) -> {});
+                    bot.onEditedMessage(filter -> true, (ctx, message) -> {});
+                    bot.onCallback(filter -> true, (ctx, callback) -> {});
                     bot.startPolling();
                 }
                 Sender sender = (chatId, text) -> bot.context.sendMessage(chatId, text).exec();
-                yield new ClientBundle(sender, () -> {
-                });
+                yield new ClientBundle(sender, () -> {});
             }
             case "pengrad" -> {
                 com.pengrad.telegrambot.TelegramBot bot =
@@ -165,39 +187,43 @@ public final class Main {
                                 .build();
                 if (polling) {
                     bot.setUpdatesListener(
-                            updates -> com.pengrad.telegrambot.UpdatesListener.CONFIRMED_UPDATES_ALL,
-                            error -> {
-                            },
+                            updates ->
+                                    com.pengrad.telegrambot.UpdatesListener.CONFIRMED_UPDATES_ALL,
+                            error -> {},
                             new com.pengrad.telegrambot.request.GetUpdates().limit(100).timeout(1));
                 }
-                Sender sender = (chatId, text) -> {
-                    com.pengrad.telegrambot.response.SendResponse response =
-                            bot.execute(new com.pengrad.telegrambot.request.SendMessage(chatId, text));
-                    if (!response.isOk()) {
-                        throw new IOException("ok=false: " + response.description());
-                    }
-                };
-                yield new ClientBundle(sender, () -> {
-                });
+                Sender sender =
+                        (chatId, text) -> {
+                            com.pengrad.telegrambot.response.SendResponse response =
+                                    bot.execute(
+                                            new com.pengrad.telegrambot.request.SendMessage(
+                                                    chatId, text));
+                            if (!response.isOk()) {
+                                throw new IOException("ok=false: " + response.description());
+                            }
+                        };
+                yield new ClientBundle(sender, () -> {});
             }
             case "telegrambots" -> {
                 TelegramClient client = new OkHttpTelegramClient(TOKEN, telegramUrl(baseUrl));
-                Sender sender = (chatId, text) ->
-                        client.execute(new SendMessage(Long.toString(chatId), text));
+                Sender sender =
+                        (chatId, text) ->
+                                client.execute(new SendMessage(Long.toString(chatId), text));
                 if (polling) {
                     TelegramUrl url = telegramUrl(baseUrl);
-                    TelegramBotsLongPollingApplication app = new TelegramBotsLongPollingApplication();
-                    app.registerBot(TOKEN, () -> url, new DefaultGetUpdatesGenerator(),
+                    TelegramBotsLongPollingApplication app =
+                            new TelegramBotsLongPollingApplication();
+                    app.registerBot(
+                            TOKEN,
+                            () -> url,
+                            new DefaultGetUpdatesGenerator(),
                             new DefaultLongPollingUpdateConsumer() {
                                 @Override
-                                public void consume(Update update) {
-                                }
+                                public void consume(Update update) {}
                             });
-                    yield new ClientBundle(sender, () -> {
-                    });
+                    yield new ClientBundle(sender, () -> {});
                 }
-                yield new ClientBundle(sender, () -> {
-                });
+                yield new ClientBundle(sender, () -> {});
             }
             default -> throw new IllegalArgumentException("unknown library: " + library);
         };
@@ -212,12 +238,14 @@ public final class Main {
                 .build();
     }
 
-    private static HttpServer startServer(int port, int pollHoldMs, Stats stats) throws IOException {
+    private static HttpServer startServer(int port, int pollHoldMs, Stats stats)
+            throws IOException {
         // Avoid the classic 40 ms delayed-ACK/Nagle interaction on small JSON replies.
         System.setProperty("sun.net.httpserver.nodelay", "true");
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0);
-        ExecutorService executor = Executors.newFixedThreadPool(32,
-                Thread.ofPlatform().name("repro-http-", 0).factory());
+        ExecutorService executor =
+                Executors.newFixedThreadPool(
+                        32, Thread.ofPlatform().name("repro-http-", 0).factory());
         server.setExecutor(executor);
         server.createContext("/", exchange -> handle(exchange, pollHoldMs, stats));
         server.start();
@@ -260,7 +288,9 @@ public final class Main {
 
         if (lower.equals("getme")) {
             stats.getMe.increment();
-            respondJson(exchange, 200,
+            respondJson(
+                    exchange,
+                    200,
                     "{\"ok\":true,\"result\":{\"id\":1,\"is_bot\":true,"
                             + "\"first_name\":\"Bench\",\"username\":\"bench_bot\"}}");
             return;
@@ -274,8 +304,8 @@ public final class Main {
         if (body.contains(stats.marker())) {
             stats.wrongMethod.increment();
         }
-        respondJson(exchange, 404,
-                "{\"ok\":false,\"error_code\":404,\"description\":\"Not Found\"}");
+        respondJson(
+                exchange, 404, "{\"ok\":false,\"error_code\":404,\"description\":\"Not Found\"}");
     }
 
     private static byte[] messageResponse(Body parsed, Stats stats) {
@@ -372,16 +402,19 @@ public final class Main {
         return options;
     }
 
-    private record Body(String text, Long chatId) {
-    }
+    private record Body(String text, Long chatId) {}
 
-    private record ClientBundle(Sender sender, Poller poller) {
-    }
+    private record ClientBundle(Sender sender, Poller poller) {}
 
-    private record Result(int lost, int duplicates, long wrongMethod, long wrongBody,
-                          long unknownText, long clientErrors, long sendRequests,
-                          long requestsTotal) {
-    }
+    private record Result(
+            int lost,
+            int duplicates,
+            long wrongMethod,
+            long wrongBody,
+            long unknownText,
+            long clientErrors,
+            long sendRequests,
+            long requestsTotal) {}
 
     @FunctionalInterface
     private interface Sender {
@@ -457,8 +490,15 @@ public final class Main {
                     duplicates += value - 1;
                 }
             }
-            return new Result(lost, duplicates, wrongMethod.sum(), wrongBody.sum(),
-                    unknownText.sum(), clientErrors, sendRequests.sum(), requestsTotal.sum());
+            return new Result(
+                    lost,
+                    duplicates,
+                    wrongMethod.sum(),
+                    wrongBody.sum(),
+                    unknownText.sum(),
+                    clientErrors,
+                    sendRequests.sum(),
+                    requestsTotal.sum());
         }
     }
 }

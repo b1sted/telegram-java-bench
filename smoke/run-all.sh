@@ -16,17 +16,19 @@ mkdir -p "$RESULTS"
 if [ "${SKIP_BUILD:-0}" != "1" ]; then
   echo "== building =="
   (cd "$ROOT" && GRADLE_USER_HOME="$HOME/.gradle" "$GRADLE" --no-daemon -q \
-      :stub-server:installDist :smoke-telegrambots:installDist \
-      :smoke-pengrad:installDist :smoke-telebof:installDist) || exit 1
+    :stub-server:installDist :smoke-telegrambots:installDist \
+    :smoke-pengrad:installDist :smoke-telebof:installDist) || exit 1
 fi
 
 run_case() {
   local name="$1" stub_args="$2" app="$3" app_opts="$4" dumps="${5:-no}" limit="${6:-90}"
   local dir="$RESULTS/$name"
-  rm -rf "$dir"; mkdir -p "$dir"
+  rm -rf "$dir"
+  mkdir -p "$dir"
   printf '%s\n' "$stub_args" > "$dir/stub.args"
   printf '%s\n' "$app_opts" > "$dir/app.args"
-  local started; started=$(date +%s)
+  local started
+  started=$(date +%s)
 
   # shellcheck disable=SC2086
   "$STUB" $stub_args > "$dir/stub.log" 2>&1 &

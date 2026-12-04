@@ -12,11 +12,14 @@ public final class Broadcast {
     private static final Logger log = LoggerFactory.getLogger(Broadcast.class);
     private static final long CHAT_ID = 1L;
 
-    private Broadcast() {
-    }
+    private Broadcast() {}
 
-    public static void run(BotConfig config, BotLifecycle lifecycle,
-                           SendFunction syncSend, AsyncSubmitter asyncSubmitter) {
+    /** Runs s3 in the configured sync or async mode. */
+    public static void run(
+            BotConfig config,
+            BotLifecycle lifecycle,
+            SendFunction syncSend,
+            AsyncSubmitter asyncSubmitter) {
         if (config.sendMode().equals("async")) {
             runAsync(config, lifecycle, asyncSubmitter);
         } else {
@@ -45,17 +48,20 @@ public final class Broadcast {
         lifecycle.finish(ok.get(), errors.get(), "s3-sync");
     }
 
-    private static void runAsync(BotConfig config, BotLifecycle lifecycle,
-                                 AsyncSubmitter submitter) {
+    private static void runAsync(
+            BotConfig config, BotLifecycle lifecycle, AsyncSubmitter submitter) {
         int total = config.sendCount();
         CountDownLatch latch = new CountDownLatch(total);
         AtomicInteger ok = new AtomicInteger();
         AtomicInteger errors = new AtomicInteger();
+        // Submit all sends, then wait once for the callbacks to drain.
         for (int i = 0; i < total; i++) {
             final int index = i;
             lifecycle.onEventStart();
             try {
-                submitter.submit(CHAT_ID, "s3-" + i,
+                submitter.submit(
+                        CHAT_ID,
+                        "s3-" + i,
                         () -> {
                             ok.incrementAndGet();
                             latch.countDown();

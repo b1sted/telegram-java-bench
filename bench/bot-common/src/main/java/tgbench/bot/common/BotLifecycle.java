@@ -10,8 +10,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Shared completion gate. The first caller that reaches the expected count
- * writes metrics, optionally reports {@code /_control/done}, and halts.
+ * Shared completion gate. The first caller that reaches the expected count writes metrics,
+ * optionally reports {@code /_control/done}, and halts.
  */
 public final class BotLifecycle {
     private static final Logger log = LoggerFactory.getLogger(BotLifecycle.class);
@@ -37,9 +37,8 @@ public final class BotLifecycle {
     }
 
     /**
-     * Called before processing every update (or every s3 message). The first
-     * event whose 1-based ordinal is greater than {@code WARMUP} opens the
-     * metrics window; earlier events are warm-up.
+     * Called before processing every update (or every s3 message). The first event whose 1-based
+     * ordinal is greater than {@code WARMUP} opens the metrics window; earlier events are warm-up.
      */
     public void onEventStart() {
         int ordinal = events.incrementAndGet();
@@ -91,13 +90,15 @@ public final class BotLifecycle {
             log.warn("cannot write metrics to {}: {}", out, e.toString());
         }
         System.out.println("METRICS " + json);
-        System.out.printf("BOT_DONE bot=%s scenario=%s handled=%d errors=%d reason=%s%n",
+        System.out.printf(
+                "BOT_DONE bot=%s scenario=%s handled=%d errors=%d reason=%s%n",
                 config.botName(), config.scenario(), handledCount, errorCount, reason);
         if (config.s1a()) {
             HttpControl.postDone(config, handledCount);
         }
         System.out.flush();
         System.err.flush();
+        // halt() avoids waiting for non-daemon library threads to finish.
         Runtime.getRuntime().halt(0);
     }
 

@@ -15,8 +15,7 @@ import java.util.Locale;
  */
 public final class CorpusGen {
 
-    private CorpusGen() {
-    }
+    private CorpusGen() {}
 
     public static void main(String[] args) throws Exception {
         long seed = 42L;
@@ -79,15 +78,25 @@ public final class CorpusGen {
             out = Path.of("corpus-" + count + ".jsonl");
         }
 
-        CorpusConfig config = new CorpusConfig(seed, count, out,
-                message, reply, callback, command, edited);
+        CorpusConfig config =
+                new CorpusConfig(seed, count, out, message, reply, callback, command, edited);
         CorpusGenerator.Result result = CorpusGenerator.generate(config);
 
-        System.out.printf(Locale.ROOT,
+        System.out.printf(
+                Locale.ROOT,
                 "CORPUS_GENERATED file=%s meta=%s count=%d bytes=%d sha256=%s "
                         + "avg=%.2f p50=%d p95=%d max=%d entities=%d commands=%d types=%s%n",
-                result.jsonl(), result.meta(), result.count(), result.bytes(), result.sha256(),
-                result.avgBytes(), result.p50Bytes(), result.p95Bytes(), result.maxBytes(),
-                result.entities(), result.commands(), result.kinds());
+                result.jsonl(),
+                result.meta(),
+                result.count(),
+                result.bytes(),
+                result.sha256(),
+                result.avgBytes(),
+                result.p50Bytes(),
+                result.p95Bytes(),
+                result.maxBytes(),
+                result.entities(),
+                result.commands(),
+                result.kinds());
     }
 }

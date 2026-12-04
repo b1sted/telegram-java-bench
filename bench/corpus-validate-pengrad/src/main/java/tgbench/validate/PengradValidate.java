@@ -8,13 +8,10 @@ import com.pengrad.telegrambot.utility.BotUtils;
 
 import java.nio.file.Path;
 
-/**
- * pengrad/java-telegram-bot-api 10.4.0 / Gson validation entry point.
- */
+/** pengrad/java-telegram-bot-api 10.4.0 / Gson validation entry point. */
 public final class PengradValidate {
 
-    private PengradValidate() {
-    }
+    private PengradValidate() {}
 
     public static void main(String[] args) throws Exception {
         Path corpus = null;
@@ -31,8 +28,8 @@ public final class PengradValidate {
         }
 
         LibraryAdapter adapter = new PengradAdapter();
-        CorpusValidator.Result result = CorpusValidator.validate(
-                corpus, sample, "pengrad 10.4.0", adapter);
+        CorpusValidator.Result result =
+                CorpusValidator.validate(corpus, sample, "pengrad 10.4.0", adapter);
         if (result.errors() > 0 || result.sampleErrors() > 0) {
             System.exit(1);
         }
@@ -82,8 +79,8 @@ public final class PengradValidate {
             }
             String text = message.text();
             int entities = message.entities() == null ? 0 : message.entities().length;
-            return new MessageView(text == null ? -1 : text.length(), entities,
-                    view(message.replyToMessage()));
+            return new MessageView(
+                    text == null ? -1 : text.length(), entities, view(message.replyToMessage()));
         }
     }
 }

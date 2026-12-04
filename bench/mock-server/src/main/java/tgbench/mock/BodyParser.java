@@ -7,31 +7,42 @@ import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
 /**
- * Fast field extraction for the handful of Bot API request fields the mock
- * needs. It does not build a JSON tree and never touches the Update payload.
+ * Fast field extraction for the handful of Bot API request fields the mock needs. It does not build
+ * a JSON tree and never touches the Update payload.
  */
 public final class BodyParser {
 
-    public record Params(boolean hasOffset, long offset,
-                         boolean hasLimit, int limit,
-                         boolean hasTimeout, long timeout,
-                         boolean hasChatId, long chatId, String chatIdRaw,
-                         boolean hasText, String text, String textJsonLiteral) {
-        public static final Params EMPTY = new Params(false, 0, false, 100,
-                false, 0, false, 0, null, false, null, null);
+    public record Params(
+            boolean hasOffset,
+            long offset,
+            boolean hasLimit,
+            int limit,
+            boolean hasTimeout,
+            long timeout,
+            boolean hasChatId,
+            long chatId,
+            String chatIdRaw,
+            boolean hasText,
+            String text,
+            String textJsonLiteral) {
+        public static final Params EMPTY =
+                new Params(false, 0, false, 100, false, 0, false, 0, null, false, null, null);
     }
 
-    public record ScenarioParams(String name, int updates, int sendMessageDelayMs,
-                                 double retryAfterRatio, int expectedSends,
-                                 int holdMaxSeconds, int warmupUpdates) {
-    }
+    public record ScenarioParams(
+            String name,
+            int updates,
+            int sendMessageDelayMs,
+            double retryAfterRatio,
+            int expectedSends,
+            int holdMaxSeconds,
+            int warmupUpdates) {}
 
-    private record Raw(String raw, String decoded, boolean quoted) {
-    }
+    private record Raw(String raw, String decoded, boolean quoted) {}
 
-    private BodyParser() {
-    }
+    private BodyParser() {}
 
+    /** Parses a getUpdates/sendMessage body in either JSON or form encoding. */
     public static Params parse(ByteBuf content, String contentType) {
         byte[] body = toBytes(content);
         if (body.length == 0) {
@@ -45,6 +56,7 @@ public final class BodyParser {
         return parseJson(body);
     }
 
+    /** Parses the small JSON object posted to {@code /_control/scenario}. */
     public static ScenarioParams parseScenario(ByteBuf content) {
         byte[] body = toBytes(content);
         requireJsonObject(body);
@@ -65,6 +77,7 @@ public final class BodyParser {
                 warmup == null ? 0 : warmup.intValue());
     }
 
+    /** Reads the {@code handled} counter posted to {@code /_control/done}. */
     public static int parseHandled(ByteBuf content) {
         byte[] body = toBytes(content);
         requireJsonObject(body);
@@ -102,11 +115,17 @@ public final class BodyParser {
             }
         }
         return new Params(
-                offset != null, offset == null ? 0 : offset,
-                limit != null, limit == null ? 100 : limit.intValue(),
-                timeout != null, timeout == null ? 0 : timeout,
-                chat != null, chatId, chat == null ? null : chat.raw(),
-                text != null, text == null ? null : text.decoded(),
+                offset != null,
+                offset == null ? 0 : offset,
+                limit != null,
+                limit == null ? 100 : limit.intValue(),
+                timeout != null,
+                timeout == null ? 0 : timeout,
+                chat != null,
+                chatId,
+                chat == null ? null : chat.raw(),
+                text != null,
+                text == null ? null : text.decoded(),
                 text != null && text.quoted() ? text.raw() : null);
     }
 
@@ -155,12 +174,22 @@ public final class BodyParser {
                     hasText = true;
                     text = decodedValue;
                 }
-                default -> {
-                }
+                default -> {}
             }
         }
-        return new Params(hasOffset, offset, hasLimit, limit, hasTimeout, timeout,
-                hasChatId, chatId, chatIdRaw, hasText, text, null);
+        return new Params(
+                hasOffset,
+                offset,
+                hasLimit,
+                limit,
+                hasTimeout,
+                timeout,
+                hasChatId,
+                chatId,
+                chatIdRaw,
+                hasText,
+                text,
+                null);
     }
 
     private static long parseLong(String value, long def) {
@@ -200,6 +229,11 @@ public final class BodyParser {
         return raw == null ? null : raw.decoded();
     }
 
+    /**
+     * Finds the first {@code "key": value} pair and returns the raw token plus its decoded form.
+     * This deliberately scans bytes instead of building a JSON tree: the mock only needs a handful
+     * of fields and the update payload must stay untouched.
+     */
     private static Raw findRaw(byte[] body, String key) {
         byte[] needle = ("\"" + key + "\"").getBytes(StandardCharsets.UTF_8);
         int keyAt = indexOf(body, needle, 0);
@@ -257,6 +291,7 @@ public final class BodyParser {
         return new Raw(raw, raw, false);
     }
 
+    /** Decodes the escapes inside a JSON string literal. */
     private static String decodeJsonString(byte[] body, int from, int to) {
         StringBuilder sb = new StringBuilder(to - from);
         int runStart = from;

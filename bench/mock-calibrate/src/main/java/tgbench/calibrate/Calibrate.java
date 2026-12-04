@@ -18,17 +18,16 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Standalone load generator for calibrating the mock server. It runs in a
- * separate process from the mock and uses one HttpClient per worker so that
- * HTTP/1.1 keep-alive connections are not shared between workers.
+ * Standalone load generator for calibrating the mock server. It runs in a separate process from the
+ * mock and uses one HttpClient per worker so that HTTP/1.1 keep-alive connections are not shared
+ * between workers.
  */
 public final class Calibrate {
 
     private static final Pattern EVENT_LOOPS = Pattern.compile("\"event_loops\"\\s*:\\s*(\\d+)");
     private static final Pattern TRANSPORT = Pattern.compile("\"transport\"\\s*:\\s*\"([^\"]+)\"");
 
-    private Calibrate() {
-    }
+    private Calibrate() {}
 
     public static void main(String[] args) throws Exception {
         String url = "http://127.0.0.1:8080";
@@ -40,6 +39,7 @@ public final class Calibrate {
         int scenarioUpdates = 50_000;
         String token = "123456:TESTTOKEN";
 
+        // Parse --key=value (or --key value) options.
         for (int i = 0; i < args.length; i++) {
             String arg = args[i];
             String key;
@@ -73,18 +73,22 @@ public final class Calibrate {
             throw new IllegalArgumentException("mode must be sendMessage or getUpdates");
         }
 
-        HttpClient control = HttpClient.newBuilder()
-                .version(HttpClient.Version.HTTP_1_1)
-                .connectTimeout(Duration.ofSeconds(5))
-                .build();
+        HttpClient control =
+                HttpClient.newBuilder()
+                        .version(HttpClient.Version.HTTP_1_1)
+                        .connectTimeout(Duration.ofSeconds(5))
+                        .build();
 
+        // Configure the mock for the requested traffic pattern.
         String scenario;
         if (mode.equals("getUpdates")) {
-            scenario = "{\"name\":\"s1\",\"updates\":" + scenarioUpdates
-                    + ",\"expectedSends\":0,\"holdMaxSeconds\":1}";
+            scenario =
+                    "{\"name\":\"s1\",\"updates\":"
+                            + scenarioUpdates
+                            + ",\"expectedSends\":0,\"holdMaxSeconds\":1}";
         } else {
-            scenario = "{\"name\":\"s3\",\"updates\":0,\"expectedSends\":0,"
-                    + "\"holdMaxSeconds\":1}";
+            scenario =
+                    "{\"name\":\"s3\",\"updates\":0,\"expectedSends\":0," + "\"holdMaxSeconds\":1}";
         }
         post(control, url + "/_control/scenario", scenario);
 
@@ -92,12 +96,17 @@ public final class Calibrate {
         int eventLoops = intMatch(EVENT_LOOPS, statsBefore);
         String transport = stringMatch(TRANSPORT, statsBefore);
 
-        String path = mode.equals("getUpdates")
-                ? "/bot" + token + "/getUpdates" : "/bot" + token + "/sendMessage";
-        byte[] requestBody = (mode.equals("getUpdates")
-                ? "{\"offset\":0,\"limit\":100,\"timeout\":0}"
-                : "{\"chat_id\":1,\"text\":\"bench\"}").getBytes(StandardCharsets.UTF_8);
+        String path =
+                mode.equals("getUpdates")
+                        ? "/bot" + token + "/getUpdates"
+                        : "/bot" + token + "/sendMessage";
+        byte[] requestBody =
+                (mode.equals("getUpdates")
+                                ? "{\"offset\":0,\"limit\":100,\"timeout\":0}"
+                                : "{\"chat_id\":1,\"text\":\"bench\"}")
+                        .getBytes(StandardCharsets.UTF_8);
 
+        // Warm up, then measure CPU around the steady-state phase.
         if (warmupSec > 0) {
             runPhase(url, path, requestBody, connections, warmupSec);
         }
@@ -107,38 +116,70 @@ public final class Calibrate {
         long cpuAfter = cpuNanos(mockPid);
 
         double rps = result.requests() / result.elapsedSeconds();
-        double p50 = result.histogram().getTotalCount() == 0 ? 0
-                : result.histogram().getValueAtPercentile(50) / 1_000_000.0;
-        double p99 = result.histogram().getTotalCount() == 0 ? 0
-                : result.histogram().getValueAtPercentile(99) / 1_000_000.0;
-        double max = result.histogram().getTotalCount() == 0 ? 0
-                : result.histogram().getMaxValue() / 1_000_000.0;
+        double p50 =
+                result.histogram().getTotalCount() == 0
+                        ? 0
+                        : result.histogram().getValueAtPercentile(50) / 1_000_000.0;
+        double p99 =
+                result.histogram().getTotalCount() == 0
+                        ? 0
+                        : result.histogram().getValueAtPercentile(99) / 1_000_000.0;
+        double max =
+                result.histogram().getTotalCount() == 0
+                        ? 0
+                        : result.histogram().getMaxValue() / 1_000_000.0;
         double cpuPercent = -1;
         if (mockPid > 0 && cpuBefore >= 0 && cpuAfter >= 0) {
-            cpuPercent = (cpuAfter - cpuBefore) / 1_000_000_000.0
-                    / result.elapsedSeconds() * 100.0;
+            cpuPercent = (cpuAfter - cpuBefore) / 1_000_000_000.0 / result.elapsedSeconds() * 100.0;
         }
         double updatesPerSec = mode.equals("getUpdates") ? rps * 100.0 : 0;
         double target = mode.equals("getUpdates") ? 3_000 : 30_000;
         boolean targetMet = rps >= target;
 
-        System.out.printf(Locale.ROOT,
+        // Report both a human-readable row and a machine-readable JSON row.
+        System.out.printf(
+                Locale.ROOT,
                 "CALIBRATE mode=%s connections=%d durationSec=%.2f requests=%d "
                         + "rps=%.1f updatesPerSec=%.0f p50_ms=%.3f p99_ms=%.3f max_ms=%.3f "
                         + "errors=%d mockCpuPercent=%.1f eventLoops=%d transport=%s "
                         + "targetRps=%.0f targetMet=%s%n",
-                mode, connections, result.elapsedSeconds(), result.requests(), rps,
-                updatesPerSec, p50, p99, max, result.errors(), cpuPercent, eventLoops,
-                transport, target, targetMet);
-        System.out.printf(Locale.ROOT,
+                mode,
+                connections,
+                result.elapsedSeconds(),
+                result.requests(),
+                rps,
+                updatesPerSec,
+                p50,
+                p99,
+                max,
+                result.errors(),
+                cpuPercent,
+                eventLoops,
+                transport,
+                target,
+                targetMet);
+        System.out.printf(
+                Locale.ROOT,
                 "CALIBRATE_JSON {\"mode\":\"%s\",\"connections\":%d,\"durationSec\":%.3f,"
                         + "\"requests\":%d,\"rps\":%.3f,\"updatesPerSec\":%.1f,"
                         + "\"p50_ms\":%.3f,\"p99_ms\":%.3f,\"max_ms\":%.3f,"
                         + "\"errors\":%d,\"mockCpuPercent\":%.1f,\"eventLoops\":%d,"
                         + "\"transport\":\"%s\",\"targetRps\":%.0f,\"targetMet\":%s}%n",
-                mode, connections, result.elapsedSeconds(), result.requests(), rps,
-                updatesPerSec, p50, p99, max, result.errors(), cpuPercent, eventLoops,
-                transport, target, targetMet);
+                mode,
+                connections,
+                result.elapsedSeconds(),
+                result.requests(),
+                rps,
+                updatesPerSec,
+                p50,
+                p99,
+                max,
+                result.errors(),
+                cpuPercent,
+                eventLoops,
+                transport,
+                target,
+                targetMet);
         if (!result.firstError().isEmpty()) {
             System.out.println("FIRST_ERROR " + result.firstError());
         }
@@ -147,8 +188,12 @@ public final class Calibrate {
         }
     }
 
-    private static PhaseResult runPhase(String url, String path, byte[] body, int connections,
-                                        int seconds) throws Exception {
+    /**
+     * Runs one load phase: every worker builds its own HttpClient, waits on a start barrier, then
+     * loops until the deadline. Per-worker histograms are merged at the end.
+     */
+    private static PhaseResult runPhase(
+            String url, String path, byte[] body, int connections, int seconds) throws Exception {
         CountDownLatch ready = new CountDownLatch(connections);
         CountDownLatch go = new CountDownLatch(1);
         List<Thread> threads = new ArrayList<>(connections);
@@ -157,55 +202,88 @@ public final class Calibrate {
         long durationNanos = TimeUnit.SECONDS.toNanos(seconds);
 
         for (int i = 0; i < connections; i++) {
-            Thread thread = Thread.ofPlatform().name("load-" + i).start(() -> {
-                try {
-                    HttpClient client = HttpClient.newBuilder()
-                            .version(HttpClient.Version.HTTP_1_1)
-                            .connectTimeout(Duration.ofSeconds(5))
-                            .build();
-                    HttpRequest request = HttpRequest.newBuilder(URI.create(url + path))
-                            .header("Content-Type", "application/json")
-                            .POST(HttpRequest.BodyPublishers.ofByteArray(body))
-                            .build();
-                    Histogram histogram = new Histogram(1, TimeUnit.SECONDS.toNanos(120), 3);
-                    long requests = 0;
-                    long failures = 0;
-                    String firstError = "";
-                    ready.countDown();
-                    go.await();
-                    long deadline = System.nanoTime() + durationNanos;
-                    while (System.nanoTime() < deadline) {
-                        long started = System.nanoTime();
-                        try {
-                            HttpResponse<Void> response = client.send(request,
-                                    HttpResponse.BodyHandlers.discarding());
-                            if (response.statusCode() >= 400) {
-                                failures++;
-                                if (firstError.isEmpty()) {
-                                    firstError = "HTTP " + response.statusCode();
-                                }
-                            } else {
-                                histogram.recordValue(System.nanoTime() - started);
-                                requests++;
-                            }
-                        } catch (Throwable t) {
-                            failures++;
-                            if (firstError.isEmpty()) {
-                                firstError = t.getClass().getName() + ": " + t.getMessage();
-                            }
-                        }
-                    }
-                    synchronized (results) {
-                        results.add(new WorkerResult(requests, failures, firstError, histogram));
-                    }
-                } catch (Throwable t) {
-                    ready.countDown();
-                    synchronized (results) {
-                        results.add(new WorkerResult(0, 1, String.valueOf(t), new Histogram(1,
-                                TimeUnit.SECONDS.toNanos(120), 3)));
-                    }
-                }
-            });
+            Thread thread =
+                    Thread.ofPlatform()
+                            .name("load-" + i)
+                            .start(
+                                    () -> {
+                                        try {
+                                            HttpClient client =
+                                                    HttpClient.newBuilder()
+                                                            .version(HttpClient.Version.HTTP_1_1)
+                                                            .connectTimeout(Duration.ofSeconds(5))
+                                                            .build();
+                                            HttpRequest request =
+                                                    HttpRequest.newBuilder(URI.create(url + path))
+                                                            .header(
+                                                                    "Content-Type",
+                                                                    "application/json")
+                                                            .POST(
+                                                                    HttpRequest.BodyPublishers
+                                                                            .ofByteArray(body))
+                                                            .build();
+                                            Histogram histogram =
+                                                    new Histogram(
+                                                            1, TimeUnit.SECONDS.toNanos(120), 3);
+                                            long requests = 0;
+                                            long failures = 0;
+                                            String firstError = "";
+                                            ready.countDown();
+                                            go.await();
+                                            long deadline = System.nanoTime() + durationNanos;
+                                            while (System.nanoTime() < deadline) {
+                                                long started = System.nanoTime();
+                                                try {
+                                                    HttpResponse<Void> response =
+                                                            client.send(
+                                                                    request,
+                                                                    HttpResponse.BodyHandlers
+                                                                            .discarding());
+                                                    if (response.statusCode() >= 400) {
+                                                        failures++;
+                                                        if (firstError.isEmpty()) {
+                                                            firstError =
+                                                                    "HTTP " + response.statusCode();
+                                                        }
+                                                    } else {
+                                                        histogram.recordValue(
+                                                                System.nanoTime() - started);
+                                                        requests++;
+                                                    }
+                                                } catch (Throwable t) {
+                                                    failures++;
+                                                    if (firstError.isEmpty()) {
+                                                        firstError =
+                                                                t.getClass().getName()
+                                                                        + ": "
+                                                                        + t.getMessage();
+                                                    }
+                                                }
+                                            }
+                                            synchronized (results) {
+                                                results.add(
+                                                        new WorkerResult(
+                                                                requests,
+                                                                failures,
+                                                                firstError,
+                                                                histogram));
+                                            }
+                                        } catch (Throwable t) {
+                                            ready.countDown();
+                                            synchronized (results) {
+                                                results.add(
+                                                        new WorkerResult(
+                                                                0,
+                                                                1,
+                                                                String.valueOf(t),
+                                                                new Histogram(
+                                                                        1,
+                                                                        TimeUnit.SECONDS.toNanos(
+                                                                                120),
+                                                                        3)));
+                                            }
+                                        }
+                                    });
             threads.add(thread);
         }
 
@@ -228,27 +306,30 @@ public final class Calibrate {
             }
             merged.add(result.histogram());
         }
-        return new PhaseResult(requests, failures, errors.isEmpty() ? "" : errors.get(0),
-                merged, elapsed / 1_000_000_000.0);
+        return new PhaseResult(
+                requests,
+                failures,
+                errors.isEmpty() ? "" : errors.get(0),
+                merged,
+                elapsed / 1_000_000_000.0);
     }
 
     private static void post(HttpClient client, String url, String body) throws Exception {
-        HttpRequest request = HttpRequest.newBuilder(URI.create(url))
-                .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(body))
-                .build();
-        HttpResponse<String> response = client.send(request,
-                HttpResponse.BodyHandlers.ofString());
+        HttpRequest request =
+                HttpRequest.newBuilder(URI.create(url))
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString(body))
+                        .build();
+        HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
         if (response.statusCode() != 200) {
-            throw new IllegalStateException("control request failed: " + response.statusCode()
-                    + " " + response.body());
+            throw new IllegalStateException(
+                    "control request failed: " + response.statusCode() + " " + response.body());
         }
     }
 
     private static String get(HttpClient client, String url) throws Exception {
         HttpRequest request = HttpRequest.newBuilder(URI.create(url)).GET().build();
-        HttpResponse<String> response = client.send(request,
-                HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
         return response.body();
     }
 
@@ -274,11 +355,13 @@ public final class Calibrate {
         return cpu.map(Duration::toNanos).orElse(-1L);
     }
 
-    private record WorkerResult(long requests, long failures, String firstError,
-                                Histogram histogram) {
-    }
+    private record WorkerResult(
+            long requests, long failures, String firstError, Histogram histogram) {}
 
-    private record PhaseResult(long requests, long errors, String firstError,
-                               Histogram histogram, double elapsedSeconds) {
-    }
+    private record PhaseResult(
+            long requests,
+            long errors,
+            String firstError,
+            Histogram histogram,
+            double elapsedSeconds) {}
 }

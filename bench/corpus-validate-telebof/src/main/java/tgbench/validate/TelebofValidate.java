@@ -1,19 +1,17 @@
 package tgbench.validate;
 
 import com.google.gson.Gson;
+
 import io.github.natanimn.telebof.types.updates.CallbackQuery;
 import io.github.natanimn.telebof.types.updates.Message;
 import io.github.natanimn.telebof.types.updates.Update;
 
 import java.nio.file.Path;
 
-/**
- * Telebof 2.3.0 / Gson validation entry point.
- */
+/** Telebof 2.3.0 / Gson validation entry point. */
 public final class TelebofValidate {
 
-    private TelebofValidate() {
-    }
+    private TelebofValidate() {}
 
     public static void main(String[] args) throws Exception {
         Path corpus = null;
@@ -30,8 +28,8 @@ public final class TelebofValidate {
         }
 
         LibraryAdapter adapter = new TelebofAdapter();
-        CorpusValidator.Result result = CorpusValidator.validate(
-                corpus, sample, "Telebof 2.3.0", adapter);
+        CorpusValidator.Result result =
+                CorpusValidator.validate(corpus, sample, "Telebof 2.3.0", adapter);
         if (result.errors() > 0 || result.sampleErrors() > 0) {
             System.exit(1);
         }
@@ -71,9 +69,9 @@ public final class TelebofValidate {
                     callback.getData(),
                     callback.getChatInstance(),
                     callback.getFrom() == null || callback.getFrom().getId() == null
-                            ? 0L : callback.getFrom().getId(),
-                    message == null || message.getMessageId() == null
-                            ? 0 : message.getMessageId(),
+                            ? 0L
+                            : callback.getFrom().getId(),
+                    message == null || message.getMessageId() == null ? 0 : message.getMessageId(),
                     view(message));
         }
 
@@ -83,8 +81,8 @@ public final class TelebofValidate {
             }
             String text = message.getText();
             int entities = message.getEntities() == null ? 0 : message.getEntities().size();
-            return new MessageView(text == null ? -1 : text.length(), entities,
-                    view(message.getReplyToMessage()));
+            return new MessageView(
+                    text == null ? -1 : text.length(), entities, view(message.getReplyToMessage()));
         }
     }
 }

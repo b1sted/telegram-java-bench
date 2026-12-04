@@ -1,8 +1,6 @@
 package tgbench.mock;
 
-/**
- * A long-poll getUpdates request parked on an event-loop timer.
- */
+/** A long-poll getUpdates request parked on an event-loop timer. */
 public interface PendingPoll {
 
     /** Try to serve the request again; respond immediately if data is available. */

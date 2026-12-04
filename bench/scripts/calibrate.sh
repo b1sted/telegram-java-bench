@@ -29,7 +29,7 @@ MOCK_PID=$!
 trap 'kill "$MOCK_PID" 2>/dev/null || true' EXIT
 
 for _ in $(seq 1 100); do
-  if curl -sf "http://127.0.0.1:$PORT/_control/stats" >/dev/null 2>&1; then
+  if curl -sf "http://127.0.0.1:$PORT/_control/stats" > /dev/null 2>&1; then
     break
   fi
   sleep 0.2

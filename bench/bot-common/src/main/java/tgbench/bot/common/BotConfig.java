@@ -6,8 +6,8 @@ import java.util.Map;
 /**
  * Environment-driven configuration shared by every bot.
  *
- * <p>All values are read once at startup. Unknown scenarios are rejected so a
- * typo cannot silently turn into a different benchmark.</p>
+ * <p>All values are read once at startup. Unknown scenarios are rejected so a typo cannot silently
+ * turn into a different benchmark.
  */
 public record BotConfig(
         String botName,
@@ -26,14 +26,17 @@ public record BotConfig(
         int telebofNumThreads,
         int warmup,
         int concurrency,
-        int dbPool
-) {
+        int dbPool) {
 
     public static BotConfig load(String botName) {
         Map<String, String> env = System.getenv();
+
+        // Validate the enumerated settings first so a typo fails fast.
         String scenario = value(env, "SCENARIO", "s1b").toLowerCase(Locale.ROOT);
-        if (!scenario.equals("s1a") && !scenario.equals("s1b")
-                && !scenario.equals("s2") && !scenario.equals("s3")) {
+        if (!scenario.equals("s1a")
+                && !scenario.equals("s1b")
+                && !scenario.equals("s2")
+                && !scenario.equals("s3")) {
             throw new IllegalArgumentException("unknown SCENARIO=" + scenario);
         }
         String sendMode = value(env, "SEND_MODE", "sync").toLowerCase(Locale.ROOT);
@@ -48,6 +51,7 @@ public record BotConfig(
         if (!executor.equals("platform") && !executor.equals("virtual")) {
             throw new IllegalArgumentException("unknown EXECUTOR=" + executor);
         }
+
         // THREADS accepts either a positive integer or the literal "virtual".
         String threadsRaw = value(env, "THREADS", "8").toLowerCase(Locale.ROOT);
         int threads;
@@ -60,6 +64,8 @@ public record BotConfig(
                 throw new IllegalArgumentException("THREADS must be positive or virtual");
             }
         }
+
+        // Optional load-shaping limits; zero means "unlimited".
         int warmup = intValue(env, "WARMUP", 0);
         if (warmup < 0) {
             throw new IllegalArgumentException("WARMUP must be >= 0");
@@ -90,8 +96,7 @@ public record BotConfig(
                 intValue(env, "TELEBOF_NUM_THREADS", 2),
                 warmup,
                 concurrency,
-                dbPool
-        );
+                dbPool);
     }
 
     public boolean virtualThreads() {
@@ -99,9 +104,9 @@ public record BotConfig(
     }
 
     /**
-     * Telebof 2.3.0 has a library-level Request.Builder race; a tuned mode
-     * cannot safely use more than one handler thread, so it is flagged in the
-     * metrics instead of being presented as a real tuned configuration.
+     * Telebof 2.3.0 has a library-level Request.Builder race; a tuned mode cannot safely use more
+     * than one handler thread, so it is flagged in the metrics instead of being presented as a real
+     * tuned configuration.
      */
     public boolean tunedSupported() {
         return !(botName.equals("telebof") && mode.equals("tuned"));

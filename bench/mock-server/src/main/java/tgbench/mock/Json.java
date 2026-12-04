@@ -3,13 +3,12 @@ package tgbench.mock;
 import java.util.Locale;
 
 /**
- * Tiny JSON output helper. The mock deliberately avoids a JSON library in the
- * hot path; only request parsing and small response bodies need it.
+ * Tiny JSON output helper. The mock deliberately avoids a JSON library in the hot path; only
+ * request parsing and small response bodies need it.
  */
 public final class Json {
 
-    private Json() {
-    }
+    private Json() {}
 
     public static void key(StringBuilder sb, String key) {
         sb.append('"');

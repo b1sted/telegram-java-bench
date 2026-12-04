@@ -1,11 +1,12 @@
 package tgbench.bot.telegrambots;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.telegram.telegrambots.client.okhttp.OkHttpTelegramClient;
 import okhttp3.ConnectionPool;
 import okhttp3.Dispatcher;
 import okhttp3.OkHttpClient;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.telegram.telegrambots.client.okhttp.OkHttpTelegramClient;
 import org.telegram.telegrambots.longpolling.TelegramBotsLongPollingApplication;
 import org.telegram.telegrambots.longpolling.interfaces.LongPollingUpdateConsumer;
 import org.telegram.telegrambots.longpolling.util.DefaultGetUpdatesGenerator;
@@ -17,6 +18,7 @@ import org.telegram.telegrambots.meta.api.objects.Update;
 import org.telegram.telegrambots.meta.api.objects.message.MaybeInaccessibleMessage;
 import org.telegram.telegrambots.meta.api.objects.message.Message;
 import org.telegram.telegrambots.meta.generics.TelegramClient;
+
 import tgbench.bot.common.AsyncSubmitter;
 import tgbench.bot.common.BotConfig;
 import tgbench.bot.common.BotLifecycle;
@@ -38,8 +40,7 @@ import java.util.function.Consumer;
 public final class Main {
     private static final Logger log = LoggerFactory.getLogger(Main.class);
 
-    private Main() {
-    }
+    private Main() {}
 
     public static void main(String[] args) {
         BotConfig config = BotConfig.load("telegrambots");
@@ -48,26 +49,35 @@ public final class Main {
         Limits limits = new Limits(config);
         try {
             TelegramUrl url = telegramUrl(config);
-            boolean direct = Boolean.parseBoolean(System.getenv().getOrDefault(
-                    "TELEGRAMBOTS_DIRECT_DISPATCHER", "false"));
-            OkHttpClient sendClient = tuned
-                    ? tunedClient(config, direct)
-                    : (direct ? directClient() : null);
-            TelegramClient client = tuned || direct
-                    ? new OkHttpTelegramClient(sendClient, config.token(), url)
-                    : new OkHttpTelegramClient(config.token(), url);
-            SendFunction sync = limits.sync((chatId, text) ->
-                    client.execute(new SendMessage(Long.toString(chatId), text)));
-            AsyncSubmitter async = limits.async((chatId, text, ok, fail) ->
-                    client.executeAsync(new SendMessage(Long.toString(chatId), text))
-                            .whenComplete((result, error) -> {
-                                if (error != null) {
-                                    fail.accept(error);
-                                } else {
-                                    ok.run();
-                                }
-                            }));
+            boolean direct =
+                    Boolean.parseBoolean(
+                            System.getenv()
+                                    .getOrDefault("TELEGRAMBOTS_DIRECT_DISPATCHER", "false"));
+            OkHttpClient sendClient =
+                    tuned ? tunedClient(config, direct) : (direct ? directClient() : null);
+            TelegramClient client =
+                    tuned || direct
+                            ? new OkHttpTelegramClient(sendClient, config.token(), url)
+                            : new OkHttpTelegramClient(config.token(), url);
+            SendFunction sync =
+                    limits.sync(
+                            (chatId, text) ->
+                                    client.execute(new SendMessage(Long.toString(chatId), text)));
+            AsyncSubmitter async =
+                    limits.async(
+                            (chatId, text, ok, fail) ->
+                                    client.executeAsync(
+                                                    new SendMessage(Long.toString(chatId), text))
+                                            .whenComplete(
+                                                    (result, error) -> {
+                                                        if (error != null) {
+                                                            fail.accept(error);
+                                                        } else {
+                                                            ok.run();
+                                                        }
+                                                    }));
 
+            // s3 bypasses polling entirely.
             if (config.s3()) {
                 lifecycle.start();
                 Broadcast.run(config, lifecycle, sync, async);
@@ -76,22 +86,28 @@ public final class Main {
 
             CommonHandler handler = new CommonHandler(config, sync, lifecycle, limits);
             lifecycle.start();
-            TelegramBotsLongPollingApplication app = tuned
-                    ? new TelegramBotsLongPollingApplication(
-                            tools.jackson.databind.json.JsonMapper::new,
-                            () -> new OkHttpClient.Builder().build())
-                    : new TelegramBotsLongPollingApplication();
+
+            // The tuned application uses our executor; the naive one keeps library defaults.
+            TelegramBotsLongPollingApplication app =
+                    tuned
+                            ? new TelegramBotsLongPollingApplication(
+                                    tools.jackson.databind.json.JsonMapper::new,
+                                    () -> new OkHttpClient.Builder().build())
+                            : new TelegramBotsLongPollingApplication();
+            // Tuned mode hands updates to our own executor; naive mode handles them inline.
             LongPollingUpdateConsumer consumer;
             if (tuned) {
-                consumer = new ExecutorConsumer(handlerExecutor(config),
-                        update -> handler.handle(toView(update)));
+                consumer =
+                        new ExecutorConsumer(
+                                handlerExecutor(config), update -> handler.handle(toView(update)));
             } else {
-                consumer = new DefaultLongPollingUpdateConsumer() {
-                    @Override
-                    public void consume(Update update) {
-                        handler.handle(toView(update));
-                    }
-                };
+                consumer =
+                        new DefaultLongPollingUpdateConsumer() {
+                            @Override
+                            public void consume(Update update) {
+                                handler.handle(toView(update));
+                            }
+                        };
             }
             app.registerBot(config.token(), () -> url, new DefaultGetUpdatesGenerator(), consumer);
             log.info("registered bot, waiting for updates (mode={})", config.mode());
@@ -101,40 +117,40 @@ public final class Main {
     }
 
     /**
-     * Diagnostic only: run OkHttp's async call on the calling thread, so
-     * {@code executeAsync().get()} does not hand off to a dispatcher thread.
-     * Used to isolate the cost of the dispatcher hop in s3 sync d0.
+     * Diagnostic only: run OkHttp's async call on the calling thread, so {@code
+     * executeAsync().get()} does not hand off to a dispatcher thread. Used to isolate the cost of
+     * the dispatcher hop in s3 sync d0.
      */
-    private static final ExecutorService DIRECT_EXECUTOR = new AbstractExecutorService() {
-        @Override
-        public void execute(Runnable command) {
-            command.run();
-        }
+    private static final ExecutorService DIRECT_EXECUTOR =
+            new AbstractExecutorService() {
+                @Override
+                public void execute(Runnable command) {
+                    command.run();
+                }
 
-        @Override
-        public void shutdown() {
-        }
+                @Override
+                public void shutdown() {}
 
-        @Override
-        public java.util.List<Runnable> shutdownNow() {
-            return java.util.List.of();
-        }
+                @Override
+                public List<Runnable> shutdownNow() {
+                    return List.of();
+                }
 
-        @Override
-        public boolean isShutdown() {
-            return false;
-        }
+                @Override
+                public boolean isShutdown() {
+                    return false;
+                }
 
-        @Override
-        public boolean isTerminated() {
-            return false;
-        }
+                @Override
+                public boolean isTerminated() {
+                    return false;
+                }
 
-        @Override
-        public boolean awaitTermination(long timeout, TimeUnit unit) {
-            return true;
-        }
-    };
+                @Override
+                public boolean awaitTermination(long timeout, TimeUnit unit) {
+                    return true;
+                }
+            };
 
     private static OkHttpClient tunedClient(BotConfig config, boolean direct) {
         Dispatcher dispatcher = direct ? new Dispatcher(DIRECT_EXECUTOR) : new Dispatcher();
@@ -159,16 +175,15 @@ public final class Main {
         if (config.virtualThreads()) {
             return Executors.newVirtualThreadPerTaskExecutor();
         }
-        return Executors.newFixedThreadPool(config.threads(),
-                Thread.ofPlatform().name("handler-", 0).factory());
+        return Executors.newFixedThreadPool(
+                config.threads(), Thread.ofPlatform().name("handler-", 0).factory());
     }
 
     /**
-     * Tuned consumer: the library still owns polling, but updates are handed
-     * to our fixed or virtual executor instead of the default single thread.
-     * Sync {@code execute()} inside OkHttpTelegramClient uses
-     * {@code executeAsync().get()}, so sends still pass through the OkHttp
-     * Dispatcher and obey maxRequests/maxRequestsPerHost.
+     * Tuned consumer: the library still owns polling, but updates are handed to our fixed or
+     * virtual executor instead of the default single thread. Sync {@code execute()} inside
+     * OkHttpTelegramClient uses {@code executeAsync().get()}, so sends still pass through the
+     * OkHttp Dispatcher and obey maxRequests/maxRequestsPerHost.
      */
     private static final class ExecutorConsumer implements LongPollingUpdateConsumer {
         private final ExecutorService executor;
@@ -198,13 +213,10 @@ public final class Main {
         if (port < 0) {
             port = "https".equalsIgnoreCase(uri.getScheme()) ? 443 : 80;
         }
-        return TelegramUrl.builder()
-                .schema(uri.getScheme())
-                .host(uri.getHost())
-                .port(port)
-                .build();
+        return TelegramUrl.builder().schema(uri.getScheme()).host(uri.getHost()).port(port).build();
     }
 
+    /** Maps the three update shapes present in the corpus to the shared view. */
     private static UpdateView toView(Update update) {
         int idValue = update.getUpdateId() == null ? -1 : update.getUpdateId();
         long updateId = idValue;
@@ -218,16 +230,22 @@ public final class Main {
             if (update.hasCallbackQuery()) {
                 CallbackQuery callback = update.getCallbackQuery();
                 MaybeInaccessibleMessage message = callback.getMessage();
-                Long chatId = message == null || message.getChat() == null
-                        ? null : message.getChat().getId();
+                Long chatId =
+                        message == null || message.getChat() == null
+                                ? null
+                                : message.getChat().getId();
                 Long fromId = callback.getFrom() == null ? null : callback.getFrom().getId();
                 int textLength = 0;
                 int entities = 0;
                 if (message instanceof Message textMessage) {
                     textLength = textMessage.getText() == null ? 0 : textMessage.getText().length();
-                    entities = textMessage.getEntities() == null ? 0 : textMessage.getEntities().size();
+                    entities =
+                            textMessage.getEntities() == null
+                                    ? 0
+                                    : textMessage.getEntities().size();
                 }
-                return new UpdateView(updateId, "callback_query", chatId, fromId, textLength, entities);
+                return new UpdateView(
+                        updateId, "callback_query", chatId, fromId, textLength, entities);
             }
         } catch (Throwable t) {
             log.warn("cannot map update {}: {}", updateId, t.toString());
@@ -236,10 +254,14 @@ public final class Main {
     }
 
     private static UpdateView messageView(long updateId, String type, Message message) {
-        Long chatId = message == null || message.getChat() == null ? null : message.getChat().getId();
-        Long fromId = message == null || message.getFrom() == null ? null : message.getFrom().getId();
-        int textLength = message == null || message.getText() == null ? 0 : message.getText().length();
-        int entities = message == null || message.getEntities() == null ? 0 : message.getEntities().size();
+        Long chatId =
+                message == null || message.getChat() == null ? null : message.getChat().getId();
+        Long fromId =
+                message == null || message.getFrom() == null ? null : message.getFrom().getId();
+        int textLength =
+                message == null || message.getText() == null ? 0 : message.getText().length();
+        int entities =
+                message == null || message.getEntities() == null ? 0 : message.getEntities().size();
         return new UpdateView(updateId, type, chatId, fromId, textLength, entities);
     }
 }
