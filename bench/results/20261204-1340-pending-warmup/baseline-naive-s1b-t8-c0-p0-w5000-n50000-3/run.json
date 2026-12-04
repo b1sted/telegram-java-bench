@@ -1,0 +1,343 @@
+{
+  "cpu": {
+    "bot": "0-11",
+    "system": "12-19",
+    "taskset": "12-19"
+  },
+  "duration_sec": 3.823,
+  "early_exit": false,
+  "entry": {
+    "bot": "baseline",
+    "concurrency": 0,
+    "db_delay": 0,
+    "db_pool": 0,
+    "expected": 50000,
+    "jdk": null,
+    "mock": {
+      "expectedSends": 50000,
+      "holdMaxSeconds": 1,
+      "name": "s1",
+      "updates": 50000,
+      "warmupUpdates": 5000
+    },
+    "mock_send_delay_ms": 0,
+    "mode": "naive",
+    "runs": 5,
+    "scenario": "s1b",
+    "send_count": 0,
+    "send_mode": "sync",
+    "tag": "",
+    "threads": 8,
+    "updates": 50000,
+    "warmup": 5000
+  },
+  "exit_code": 0,
+  "files": {
+    "bot_log": "results/20261204-1340-pending-warmup/baseline-naive-s1b-t8-c0-p0-w5000-n50000-3/bot.log",
+    "dump": "results/20261204-1340-pending-warmup/baseline-naive-s1b-t8-c0-p0-w5000-n50000-3/dump.csv",
+    "gc_log": "results/20261204-1340-pending-warmup/baseline-naive-s1b-t8-c0-p0-w5000-n50000-3/gc.log",
+    "metrics": "results/20261204-1340-pending-warmup/baseline-naive-s1b-t8-c0-p0-w5000-n50000-3/metrics.json",
+    "mock_log": "results/20261204-1340-pending-warmup/baseline-naive-s1b-t8-c0-p0-w5000-n50000-3/mock.log"
+  },
+  "host": {
+    "cpu_map": {
+      "bot": "0-11",
+      "e_cpus": "12-19",
+      "p_cpus": "0-11",
+      "source": "lscpu --extended",
+      "system": "12-19"
+    },
+    "cpu_model": "Intel(R) Core(TM) i5-14600KF",
+    "governor_warning": null,
+    "governors": [
+      "performance"
+    ],
+    "hostname": "RaptorAD",
+    "kernel": "7.3.5-arch1-1",
+    "logical_cpus": 20,
+    "memory": "32682516 kB",
+    "sensors": {
+      "frequencies_mhz": {
+        "cpu0": 5302.3,
+        "cpu1": 5300.0,
+        "cpu10": 5299.8,
+        "cpu11": 4630.4,
+        "cpu12": 4001.0,
+        "cpu13": 4001.7,
+        "cpu14": 3998.5,
+        "cpu15": 3999.6,
+        "cpu16": 4001.9,
+        "cpu17": 4070.7,
+        "cpu18": 3977.0,
+        "cpu19": 3982.9,
+        "cpu2": 5297.4,
+        "cpu3": 5300.0,
+        "cpu4": 5300.0,
+        "cpu5": 4301.0,
+        "cpu6": 5289.7,
+        "cpu7": 5300.0,
+        "cpu8": 5300.0,
+        "cpu9": 5300.0
+      },
+      "frequency_avg_mhz": 4697.7,
+      "frequency_max_mhz": 5302.3,
+      "frequency_min_mhz": 3977.0,
+      "temperatures_c": {
+        "thermal_zone0": 16.8,
+        "thermal_zone1": 27.8,
+        "thermal_zone2": 55.0
+      }
+    }
+  },
+  "invalid_reasons": [],
+  "jdk": {
+    "path": null,
+    "version": "openjdk version \"21.0.13.1\" 2026-11-17"
+  },
+  "metrics": {
+    "alloc_bytes_per_event": 53639.347,
+    "alloc_bytes_since_start": 2819535000,
+    "alloc_bytes_total": 2842081056,
+    "alloc_bytes_window": 2413770608,
+    "alloc_source": "threadmxbean",
+    "bot": "baseline",
+    "concurrency": 0,
+    "cpu_ms": 9400.0,
+    "cpu_total_ms": 13030.0,
+    "cpu_us_per_event": 208.889,
+    "db_delay_ms": 0,
+    "db_pool": 0,
+    "errors": 0,
+    "events_in_window": 45000,
+    "events_total": 50000,
+    "executor": "platform",
+    "expected": 50000,
+    "gc_count": 1,
+    "gc_count_total": 3,
+    "gc_ms_per_1k_events": 0.044,
+    "gc_time_ms": 2,
+    "gc_time_ms_total": 5,
+    "handled": 50000,
+    "heap_peak_bytes": 1652555776,
+    "heap_peak_sampled_bytes": 1639503960,
+    "heap_peak_source": "gc-log",
+    "heap_peak_window_bytes": 1652555776,
+    "jdk": "21.0.13.1 (OpenJDK 64-Bit Server VM)",
+    "jvm_flags": [
+      "-Xms256m",
+      "-Xmx1g",
+      "-Dorg.slf4j.simpleLogger.defaultLogLevel=warn",
+      "-Xms2g",
+      "-Xmx2g",
+      "-XX:+UseG1GC",
+      "-Xlog:gc*:file=results/20261204-1340-pending-warmup/baseline-naive-s1b-t8-c0-p0-w5000-n50000-3/gc.log"
+    ],
+    "mode": "naive",
+    "reason": "expected",
+    "rss_peak_bytes": 1689927680,
+    "scenario": "s1b",
+    "send_count": 0,
+    "send_mode": "sync",
+    "sends_in_window": 45000,
+    "threads": 8,
+    "threads_peak": 32,
+    "throughput_window": 32298.942,
+    "tuned_supported": true,
+    "wall_ms": 1393.234,
+    "warmup": 5000,
+    "window_started": true
+  },
+  "oom": false,
+  "port": 51927,
+  "scenario_response": {
+    "ok": true,
+    "scenario": {
+      "effective_updates": 50000,
+      "expectedSends": 50000,
+      "holdMaxSeconds": 1,
+      "name": "s1",
+      "retryAfterRatio": 0.0,
+      "sendMessageDelayMs": 0,
+      "updates": 50000,
+      "warmupUpdates": 5000
+    }
+  },
+  "sensors": {
+    "frequencies_mhz": {
+      "cpu0": 5300.0,
+      "cpu1": 5300.0,
+      "cpu10": 5262.4,
+      "cpu11": 5300.0,
+      "cpu12": 4000.2,
+      "cpu13": 3999.7,
+      "cpu14": 3999.9,
+      "cpu15": 3999.0,
+      "cpu16": 4000.3,
+      "cpu17": 3999.2,
+      "cpu18": 4001.8,
+      "cpu19": 3999.6,
+      "cpu2": 5146.1,
+      "cpu3": 5226.7,
+      "cpu4": 5304.6,
+      "cpu5": 5300.0,
+      "cpu6": 5300.0,
+      "cpu7": 5300.0,
+      "cpu8": 5042.3,
+      "cpu9": 5300.0
+    },
+    "frequency_avg_mhz": 4754.1,
+    "frequency_max_mhz": 5304.6,
+    "frequency_min_mhz": 3999.0,
+    "temperatures_c": {
+      "thermal_zone0": 16.8,
+      "thermal_zone1": 27.8,
+      "thermal_zone2": 53.0
+    }
+  },
+  "started_at": "2026-12-04T13:38:34",
+  "stats": {
+    "bytes": {
+      "in": 2072288,
+      "out": 178195531
+    },
+    "completed": true,
+    "connections": {
+      "active": 1,
+      "bot_opened": 9,
+      "bot_requests_per_connection": {
+        "5466": 1,
+        "5512": 1,
+        "5601": 1,
+        "5628": 1,
+        "5649": 1,
+        "5651": 1,
+        "5661": 1,
+        "5666": 1,
+        "5667": 1
+      },
+      "max_active": 10,
+      "max_in_flight": 5,
+      "opened": 12,
+      "requests_per_connection": {
+        "0": 4,
+        "5466": 1,
+        "5512": 1,
+        "5601": 1,
+        "5628": 1,
+        "5649": 1,
+        "5651": 1,
+        "5661": 1,
+        "5666": 1,
+        "5667": 1
+      }
+    },
+    "counts": {
+      "delivered_unique": 50000,
+      "done_handled": 0,
+      "duplicates": 0,
+      "lost": 0,
+      "redeliveries": 0,
+      "send_attempts": 50000,
+      "send_messages": 50000,
+      "uncorrelated_sends": 0,
+      "unique_replied": 50000,
+      "updates": 50000,
+      "updates_redelivered": 0
+    },
+    "latency_ms": {
+      "max": 132.382719,
+      "p50": 4.366335,
+      "p90": 109.182975,
+      "p95": 126.681087,
+      "p99": 130.940927
+    },
+    "latency_ns": {
+      "max": 132382719,
+      "p50": 4366335,
+      "p90": 109182975,
+      "p95": 126681087,
+      "p99": 130940927
+    },
+    "requests": {
+      "by_case": {
+        "lower": 0,
+        "mixed": 50501,
+        "none": 0,
+        "upper": 0
+      },
+      "by_method": {
+        "getupdates": 501,
+        "sendmessage": 50000
+      },
+      "http_versions": {
+        "HTTP/1.1": 50501
+      },
+      "protocol_errors": 0,
+      "total": 50501
+    },
+    "scenario": {
+      "effective_updates": 50000,
+      "expectedSends": 50000,
+      "holdMaxSeconds": 1,
+      "name": "s1",
+      "retryAfterRatio": 0.0,
+      "sendMessageDelayMs": 0,
+      "updates": 50000,
+      "warmupUpdates": 5000
+    },
+    "server": {
+      "base_update_id": 1000000,
+      "corpus": "corpus/corpus-50000.jsonl",
+      "corpus_updates": 50000,
+      "event_loops": 4,
+      "port": 51927,
+      "transport": "epoll"
+    },
+    "time": {
+      "duration_first_to_last_delivery_ms": 1756.913719,
+      "duration_first_to_last_reply_ms": 1760.338404,
+      "first_delivery_ns": 231818759,
+      "first_reply_ns": 264900538,
+      "first_send_ns": 264900538,
+      "last_delivery_ns": 1988732478,
+      "last_reply_ns": 1992157163,
+      "last_send_ns": 1992157163,
+      "send_duration_ms": 1727.256625,
+      "throughput_delivery_updates_per_sec": 28458.995715,
+      "throughput_reply_updates_per_sec": 28403.629601,
+      "warmup_updates": 5000,
+      "window_duration_ms": 1502.618391,
+      "window_first_delivery_ns": 489538772,
+      "window_last_reply_ns": 1992157163,
+      "window_throughput_updates_per_sec": 29947.723434,
+      "window_unique_delivered": 45000,
+      "window_unique_replied": 45000
+    }
+  },
+  "status": "ok",
+  "timed_out": false,
+  "valid": true,
+  "versions": {
+    "java": "openjdk version \"21.0.13.1\" 2026-11-17",
+    "jdk_path": null,
+    "library_commits": {
+      "TelegramBots": "4c710951c7967d81530ee639e6c48eaa85300462",
+      "java-telegram-bot-api": "576810c88ce1e666441898e3cf5fcf29f197f544",
+      "telebof": "220f6f454243fffd131c8d750b3337fdc96673cd"
+    },
+    "library_jars": {
+      "pengrad": [
+        "java-telegram-bot-api-10.4.0.jar"
+      ],
+      "telebof": [
+        "telebof-2.3.0.jar"
+      ],
+      "telegrambots": [
+        "telegrambots-client-10.4.0.jar",
+        "telegrambots-longpolling-10.4.0.jar",
+        "telegrambots-meta-10.4.0.jar"
+      ]
+    },
+    "main_commit": "n/a"
+  }
+}
