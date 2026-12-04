@@ -1,0 +1,17 @@
+plugins {
+    id 'application'
+}
+
+dependencies {
+    implementation 'org.hdrhistogram:HdrHistogram:2.1.12'
+}
+
+application {
+    mainClass = 'tgbench.calibrate.Calibrate'
+    applicationName = 'mock-calibrate'
+}
+
+tasks.named('run') {
+    standardOutput = System.out
+    errorOutput = System.err
+}
