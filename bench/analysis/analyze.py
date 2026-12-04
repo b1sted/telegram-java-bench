@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Stage-3 analysis: plots, tables and CLAIMS.md for one results directory.
+"""Stage-3 analysis: academic plots, tables and CLAIMS.md for one results directory.
 
-Reads runner run.json files, uses only valid runs for performance statistics,
-and writes PNG/SVG plots plus CSV/Markdown tables under analysis/.
+Reads runner run.json files (falling back to a cached runs.csv when raw runs
+are absent), uses only valid runs for performance statistics, and writes
+PDF/EPS/SVG/PNG(600 DPI) plots plus CSV/Markdown tables under analysis/.
 """
 
 from __future__ import annotations
@@ -29,6 +30,65 @@ PERF_COLS = [
     "heap_mib", "rss_mib", "send_duration_ms", "bot_opened", "max_in_flight",
 ]
 
+# High-contrast academic palette (readable both in color and in grayscale)
+BOT_STYLES = {
+    "baseline":     {"color": "#444444", "hatch": "",    "marker": "o", "label": "baseline"},
+    "pengrad":      {"color": "#1f77b4", "hatch": "///", "marker": "s", "label": "pengrad"},
+    "telegrambots": {"color": "#2ca02c", "hatch": "...", "marker": "^", "label": "TelegramBots"},
+    "telebof":      {"color": "#d62728", "hatch": "xxx", "marker": "D", "label": "Telebof"},
+}
+COLOR_COLD = "#1f77b4"
+COLOR_WARM = "#d62728"
+COLOR_UNSTABLE = "#d62728"
+COLOR_DEFAULT = "#1f77b4"
+
+
+def setup_academic_style() -> None:
+    """Configure styles to match scientific publication standards."""
+    plt.rcParams.update(
+        {
+            "font.family": "serif",
+            "font.serif": ["Times New Roman", "DejaVu Serif", "Liberation Serif"],
+            "mathtext.fontset": "cm",
+            "font.size": 10,
+            "axes.labelsize": 11,
+            "axes.titlesize": 11,
+            "xtick.labelsize": 9.5,
+            "ytick.labelsize": 10,
+            "legend.fontsize": 9,
+            "legend.edgecolor": "#888888",
+            "legend.framealpha": 1.0,
+            "xtick.direction": "in",
+            "ytick.direction": "in",
+            "xtick.top": True,
+            "ytick.right": True,
+            "axes.edgecolor": "#000000",
+            "axes.linewidth": 1.0,
+            "grid.color": "#e0e0e0",
+            "grid.linestyle": ":",
+            "grid.linewidth": 0.8,
+            "figure.autolayout": True,
+        }
+    )
+
+
+def save_academic_figure(fig: plt.Figure, out_base: Path) -> None:
+    """Export to every format (PDF, EPS, SVG, PNG at 600 DPI)."""
+    out_base.parent.mkdir(parents=True, exist_ok=True)
+    for ext in ["pdf", "eps", "svg", "png"]:
+        path = out_base.with_suffix(f".{ext}")
+        fig.savefig(path, dpi=600 if ext == "png" else None)
+
+
+def format_val(val: float) -> str:
+    if val >= 10_000:
+        return f"{val / 1000:.1f}k"
+    if val >= 1_000:
+        return f"{val:.0f}"
+    if val >= 10:
+        return f"{val:.1f}"
+    return f"{val:.2f}"
+
 
 def load_runs(root: Path) -> list[dict]:
     records = []
@@ -37,6 +97,42 @@ def load_runs(root: Path) -> list[dict]:
         record["_dir"] = str(path.parent)
         records.append(record)
     return records
+
+
+def normalize_runs(df: pd.DataFrame) -> pd.DataFrame:
+    """Coerce a cached runs.csv back to the shape produced by flatten()."""
+    df = df.copy()
+    for col in ("valid", "oom", "early_exit"):
+        if col in df.columns:
+            df[col] = df[col].astype(str).str.lower().isin(("true", "1"))
+    for col in ("tag", "send_mode", "jdk", "status", "bot", "mode", "scenario"):
+        if col in df.columns:
+            df[col] = df[col].fillna("")
+    if "threads" in df.columns:
+        df["threads"] = df["threads"].map(str)
+    if "telebof_num_threads" in df.columns:
+        df["telebof_num_threads"] = df["telebof_num_threads"].map(
+            lambda v: "" if pd.isna(v)
+            else str(int(v)) if float(v).is_integer() else str(v)
+        )
+    return df
+
+
+def load_cached_runs(out: Path, root: Path) -> pd.DataFrame:
+    """Reuse runs.csv written by an earlier pass when raw run.json files are gone."""
+    cached = out / "runs.csv"
+    if not cached.exists():
+        raise SystemExit(
+            f"no run.json under {root} and no cached runs at {cached}"
+        )
+    df = normalize_runs(pd.read_csv(cached))
+    dirs = df.get("dir", pd.Series(dtype=str)).astype(str)
+    if not dirs.str.contains(root.name, regex=False).any():
+        raise SystemExit(
+            f"no run.json under {root}; cached {cached} belongs to another results set"
+        )
+    print(f"No run.json under {root}; reusing cached {cached}")
+    return df
 
 
 def flatten(record: dict) -> dict:
@@ -123,34 +219,290 @@ def bar_metric(df: pd.DataFrame, metric: str, title: str, ylabel: str,
         return
     df = df.reset_index(drop=True)
     values = df[f"{metric}_median"].to_numpy(dtype=float)
-    low = values - df[f"{metric}_q25"].to_numpy(dtype=float)
-    high = df[f"{metric}_q75"].to_numpy(dtype=float) - values
-    low = np.maximum(low, 0)
-    high = np.maximum(high, 0)
-    fig, ax = plt.subplots(figsize=(max(9, 1.0 * len(df)), 5.4))
+    low = np.maximum(values - df[f"{metric}_q25"].to_numpy(dtype=float), 0.0)
+    high = np.maximum(df[f"{metric}_q75"].to_numpy(dtype=float) - values, 0.0)
+
+    fig, ax = plt.subplots(figsize=(max(6.8, 1.05 * len(df)), 4.4))
     x = np.arange(len(df))
-    colors = ["#c0392b" if u else "#2e86c1" for u in df["unstable"]]
-    ax.bar(x, values, yerr=[low, high], capsize=3, color=colors, alpha=0.85)
+
+    colors = []
+    hatches = []
+    for _, row in df.iterrows():
+        if row["unstable"]:
+            colors.append(COLOR_UNSTABLE)
+            hatches.append("xxx")
+        else:
+            style = BOT_STYLES.get(str(row["bot"]), {})
+            colors.append(style.get("color", COLOR_DEFAULT))
+            hatches.append(style.get("hatch", ""))
+
+    bars = ax.bar(
+        x,
+        values,
+        width=0.56,
+        yerr=[low, high],
+        capsize=4,
+        color=colors,
+        edgecolor="#000000",
+        linewidth=0.8,
+        error_kw={"elinewidth": 1.0, "ecolor": "#000000"},
+        zorder=3,
+    )
+    for bar, hatch in zip(bars, hatches):
+        if hatch:
+            bar.set_hatch(hatch)
+
+    top_max = float(np.max(values + high)) if len(values) else 1.0
+    offset = top_max * 0.025 if top_max > 0 else 0.1
+    for bar, val, hi in zip(bars, values, high):
+        ax.text(
+            bar.get_x() + bar.get_width() / 2,
+            val + hi + offset,
+            format_val(val),
+            ha="center",
+            va="bottom",
+            fontsize=8.2,
+            fontweight="bold",
+        )
+
     labels = []
     for _, row in df.iterrows():
         label = str(row["label"])
         if row["unstable"]:
             label += " *"
         labels.append(label)
-    if not rotate and labels and max(len(label) for label in labels) > 12:
+
+    longest_line = max((len(part) for lbl in labels for part in lbl.split("\n")), default=0)
+    if not rotate and longest_line > 11:
         rotate = 20
+
     ax.set_xticks(x)
-    ax.set_xticklabels(labels, rotation=rotate, ha="right" if rotate else "center")
+    ax.set_xticklabels(
+        labels,
+        rotation=rotate,
+        ha="right" if rotate else "center",
+        fontweight="bold",
+    )
+    ax.set_ylim(0, top_max * 1.20 if top_max > 0 else 1.0)
     ax.set_ylabel(ylabel)
     ax.set_title(title)
-    ax.grid(axis="y", alpha=0.3)
+    ax.grid(True, axis="y", zorder=0)
     if any(df["unstable"]):
-        ax.text(0.99, 0.99, "* CV > 10%", transform=ax.transAxes,
-                ha="right", va="top", fontsize=8)
-    fig.tight_layout()
-    out_base.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out_base.with_suffix(".png"), dpi=160)
-    fig.savefig(out_base.with_suffix(".svg"))
+        ax.text(0.99, 0.97, "* CV > 10%", transform=ax.transAxes,
+                ha="right", va="top", fontsize=8.5, fontweight="bold")
+
+    save_academic_figure(fig, out_base)
+    plt.close(fig)
+
+
+def plot_s1a_grouped(df: pd.DataFrame, metric: str, title: str, ylabel: str,
+                     out_base: Path) -> None:
+    """Grouped bar chart for s1a: cold vs warm 5000 per bot (fig1_offheap_write style)."""
+    if df.empty:
+        return
+    bots = ["baseline", "telegrambots", "pengrad", "telebof"]
+    bots = [b for b in bots if b in set(df["bot"])]
+    phases = sorted(df["warmup"].unique())
+    if len(phases) != 2:
+        bar_metric(df, metric, title, ylabel, out_base)
+        return
+
+    x = np.arange(len(bots))
+    width = 0.35
+    fig, ax = plt.subplots(figsize=(7.0, 4.4))
+
+    max_top = 0.0
+    bot_labels = []
+    for b in bots:
+        part = df[df["bot"] == b]
+        if b == "telebof":
+            tt = part["telebof_num_threads"].iloc[0]
+            bot_labels.append(f"Telebof\n(tt{tt})")
+        else:
+            bot_labels.append(BOT_STYLES.get(b, {}).get("label", b))
+
+    phase_cfg = [
+        (phases[0], "Cold start", COLOR_COLD, "", -width / 2),
+        (phases[1], f"Warm-up {phases[1]}", COLOR_WARM, "///", width / 2),
+    ]
+
+    bar_groups = []
+    for w, label, color, hatch, shift in phase_cfg:
+        vals, lows, highs = [], [], []
+        for b in bots:
+            sub = df[(df["bot"] == b) & (df["warmup"] == w)]
+            if sub.empty:
+                vals.append(0.0)
+                lows.append(0.0)
+                highs.append(0.0)
+            else:
+                row = sub.iloc[0]
+                v = float(row[f"{metric}_median"])
+                vals.append(v)
+                lows.append(max(v - float(row[f"{metric}_q25"]), 0.0))
+                highs.append(max(float(row[f"{metric}_q75"]) - v, 0.0))
+        vals_arr = np.array(vals)
+        highs_arr = np.array(highs)
+        max_top = max(max_top, float(np.max(vals_arr + highs_arr)))
+
+        bars = ax.bar(
+            x + shift,
+            vals_arr,
+            width,
+            yerr=[np.array(lows), highs_arr],
+            capsize=4,
+            label=label,
+            color=color,
+            edgecolor="#000000",
+            linewidth=0.8,
+            hatch=hatch,
+            error_kw={"elinewidth": 1.0, "ecolor": "#000000"},
+            zorder=3,
+        )
+        bar_groups.append((bars, vals_arr, highs_arr))
+
+    offset = max_top * 0.025 if max_top > 0 else 1.0
+    for bars, vals_arr, highs_arr in bar_groups:
+        for bar, val, hi in zip(bars, vals_arr, highs_arr):
+            if val > 0:
+                ax.text(
+                    bar.get_x() + bar.get_width() / 2,
+                    val + hi + offset,
+                    format_val(val),
+                    ha="center",
+                    va="bottom",
+                    fontsize=8.2,
+                    fontweight="bold",
+                )
+
+    ax.set_xticks(x)
+    ax.set_xticklabels(bot_labels, fontweight="bold")
+    ax.set_ylim(0, max_top * 1.24 if max_top > 0 else 1.0)
+    ax.set_ylabel(ylabel)
+    ax.set_title(title)
+    ax.grid(True, axis="y", zorder=0)
+    ax.legend(loc="upper right", ncol=2)
+
+    save_academic_figure(fig, out_base)
+    plt.close(fig)
+
+
+def plot_s3_steady(root: Path, out_base: Path) -> None:
+    """Plot fig4_s3_steady from the 50k follow-up series if present next to root."""
+    series = [
+        ("sync 50k\ncold", root.parent / "20261204-1555-s3-sync-d0-50k"),
+        ("sync 50k\nwarm 5k", root.parent / "20261204-1635-s3-sync-d0-50k-w5000"),
+        ("async 50k\ndelay 0", root.parent / "20261204-1625-s3-async-d0-50k"),
+    ]
+    if not all(d.exists() for _, d in series):
+        return
+
+    rows = []
+    for group_label, sdir in series:
+        recs = load_runs(sdir)
+        if recs:
+            sdf = pd.DataFrame([flatten(r) for r in recs])
+            for bot, g in sdf.groupby("bot"):
+                s = summarize_group(g)
+                if s["runs_valid"] > 0:
+                    rows.append({
+                        "group": group_label,
+                        "bot": bot,
+                        "median": float(s["throughput_window_median"]),
+                        "q25": float(s["throughput_window_q25"]),
+                        "q75": float(s["throughput_window_q75"]),
+                        "cv": float(s["throughput_window_cv"]),
+                        "unstable": bool(s["unstable"]),
+                    })
+            continue
+
+        summary = sdir / "summary.csv"
+        if not summary.exists():
+            continue
+        sdf = pd.read_csv(summary)
+        for _, r in sdf.iterrows():
+            valid = r.get("runs_valid", 0)
+            if pd.isna(valid) or int(valid) <= 0:
+                continue
+            median = float(r["throughput_median"])
+            iqr = float(r.get("throughput_iqr", 0.0) or 0.0)
+            rows.append({
+                "group": group_label,
+                "bot": r["bot"],
+                "median": median,
+                "q25": median - iqr / 2.0,
+                "q75": median + iqr / 2.0,
+                "cv": float(r.get("throughput_cv_pct", 0.0) or 0.0),
+                "unstable": bool(r.get("unstable", False)),
+            })
+    if not rows:
+        return
+
+    df = pd.DataFrame(rows)
+    bots = [b for b in ["baseline", "telegrambots", "pengrad", "telebof"] if b in set(df["bot"])]
+    groups = [g for g, _ in series]
+    x = np.arange(len(groups))
+    width = 0.20
+
+    fig, ax = plt.subplots(figsize=(7.6, 4.6))
+    max_val = float(df["median"].max())
+    has_unstable = bool(df["unstable"].any())
+
+    for i, bot in enumerate(bots):
+        style = BOT_STYLES[bot]
+        shift = (i - (len(bots) - 1) / 2.0) * width
+        vals, unstables = [], []
+        for g in groups:
+            sub = df[(df["group"] == g) & (df["bot"] == bot)]
+            if sub.empty:
+                vals.append(0.0)
+                unstables.append(False)
+            else:
+                vals.append(float(sub.iloc[0]["median"]))
+                unstables.append(bool(sub.iloc[0]["unstable"]))
+
+        bars = ax.bar(
+            x + shift,
+            vals,
+            width,
+            label=style["label"],
+            color=style["color"],
+            edgecolor="#000000",
+            linewidth=0.8,
+            hatch=style["hatch"],
+            zorder=3,
+        )
+        for bar, val, u in zip(bars, vals, unstables):
+            if val > 0:
+                lbl = format_val(val) + ("*" if u else "")
+                ax.text(
+                    bar.get_x() + bar.get_width() / 2,
+                    val + max_val * 0.02,
+                    lbl,
+                    ha="center",
+                    va="bottom",
+                    fontsize=7.8,
+                    fontweight="bold",
+                )
+
+    ax.set_xticks(x)
+    ax.set_xticklabels(groups, fontweight="bold")
+    ax.set_ylim(0, max_val * 1.26)
+    ax.set_ylabel("Throughput, messages / s")
+    ax.set_title("s3: 50 000 sendMessage, steady state (median)")
+    ax.grid(True, axis="y", zorder=0)
+    ax.legend(loc="upper left", ncol=2)
+    if has_unstable:
+        u_rows = df[df["unstable"]]
+        u_txt = "; ".join(
+            f"* {BOT_STYLES[r['bot']]['label']} {r['group'].replace(chr(10), ' ')}: "
+            f"CV {r['cv']:.1f}%, unstable"
+            for _, r in u_rows.iterrows()
+        )
+        ax.text(0.99, 0.97, u_txt, transform=ax.transAxes,
+                ha="right", va="top", fontsize=8.0, fontweight="bold")
+
+    save_academic_figure(fig, out_base)
     plt.close(fig)
 
 
@@ -189,9 +541,9 @@ def label_s1(df: pd.DataFrame, scenario: str) -> pd.DataFrame:
     df = df.copy()
     labels = []
     for _, row in df.iterrows():
-        bot = row["bot"]
-        if bot == "telebof":
-            bot = f"telebof tt{row['telebof_num_threads']}"
+        bot = BOT_STYLES.get(str(row["bot"]), {}).get("label", str(row["bot"]))
+        if row["bot"] == "telebof":
+            bot = f"Telebof tt{row['telebof_num_threads']}"
         if scenario == "s1a":
             phase = "cold" if row["warmup"] == 0 else f"warm {row['warmup']}"
         else:
@@ -202,6 +554,8 @@ def label_s1(df: pd.DataFrame, scenario: str) -> pd.DataFrame:
 
 
 def main() -> None:
+    setup_academic_style()
+
     parser = argparse.ArgumentParser()
     parser.add_argument("--results", required=True)
     parser.add_argument("--out", default="analysis")
@@ -215,9 +569,10 @@ def main() -> None:
     tables.mkdir(parents=True, exist_ok=True)
 
     records = load_runs(root)
-    if not records:
-        raise SystemExit(f"no run.json under {root}")
-    df = pd.DataFrame([flatten(r) for r in records])
+    if records:
+        df = pd.DataFrame([flatten(r) for r in records])
+    else:
+        df = load_cached_runs(out, root)
     df.to_csv(out / "runs.csv", index=False)
 
     grouped = (df.groupby(GROUP_COLS, dropna=False)
@@ -242,12 +597,12 @@ def main() -> None:
                   & (grouped["tag"] == "")].copy()
     s1a = label_s1(s1a, "s1a")
     s1a = s1a[s1a["runs_valid"] > 0].sort_values(["bot", "warmup"])
-    bar_metric(s1a, "throughput_window",
-               "s1a: throughput_window, cold vs warm (median, IQR)",
-               "events / s", plots / "s1a_throughput")
-    bar_metric(s1a, "cpu_us_per_event",
-               "s1a: cpu_us_per_event, cold vs warm (median, IQR)",
-               "CPU us / event", plots / "s1a_cpu")
+    plot_s1a_grouped(s1a, "throughput_window",
+                     "s1a: throughput_window, cold vs warm (median, IQR)",
+                     "Throughput, events / s", plots / "s1a_throughput")
+    plot_s1a_grouped(s1a, "cpu_us_per_event",
+                     "s1a: cpu_us_per_event, cold vs warm (median, IQR)",
+                     "CPU time, µs / event", plots / "s1a_cpu")
 
     s1b = grouped[(grouped["scenario"] == "s1b")
                   & (grouped["mode"] == "naive")
@@ -257,10 +612,10 @@ def main() -> None:
         ["bot", "updates", "telebof_num_threads"])
     bar_metric(s1b, "throughput_window",
                "s1b: throughput_window by N (median, IQR)",
-               "events / s", plots / "s1b_throughput")
+               "Throughput, events / s", plots / "s1b_throughput")
     bar_metric(s1b, "cpu_us_per_event",
                "s1b: cpu_us_per_event by N (median, IQR)",
-               "CPU us / event", plots / "s1b_cpu")
+               "CPU time, µs / event", plots / "s1b_cpu")
 
     memory_cols = ["bot", "mode", "scenario", "updates", "warmup", "tag",
                    "telebof_num_threads", "runs_valid", "runs_total",
@@ -288,54 +643,93 @@ def main() -> None:
                   & (s2["runs_valid"] > 0)].copy()
     s2_tuned["x"] = s2_tuned["threads"].map(
         lambda t: 220.0 if t == "virtual" else float(t))
-    fig, ax = plt.subplots(figsize=(8.5, 5.4))
-    for bot, part in s2_tuned.groupby("bot"):
-        part = part.sort_values("x")
-        ax.plot(part["x"], part["throughput_window_median"], marker="o",
-                label=bot)
-        for _, row in part.iterrows():
-            if row["threads"] == "virtual":
-                ax.annotate("virtual", (row["x"], row["throughput_window_median"]),
-                            textcoords="offset points", xytext=(4, 6), fontsize=8)
+    fig, ax = plt.subplots(figsize=(7.4, 4.6))
+    for bot in ["baseline", "pengrad", "telegrambots"]:
+        part = s2_tuned[s2_tuned["bot"] == bot].sort_values("x")
+        if part.empty:
+            continue
+        style = BOT_STYLES[bot]
+        ax.plot(
+            part["x"],
+            part["throughput_window_median"],
+            marker=style["marker"],
+            markersize=6,
+            linewidth=1.5,
+            color=style["color"],
+            label=style["label"],
+            zorder=3,
+        )
     xs = np.array([1, 10, 50, 200], dtype=float)
-    ax.plot(xs, xs / 0.05, "k--", linewidth=1.2, label="ideal THREADS/0.05")
-    ax.axhline(20, color="gray", linestyle=":", linewidth=1)
-    ax.text(1.05, 21, "naive 1 thread ≈20/s", fontsize=8, color="gray")
+    ax.plot(xs, xs / 0.05, "k--", linewidth=1.2, label="ideal THREADS / 0.05", zorder=2)
+    ax.axhline(20, color="#666666", linestyle=":", linewidth=1.1, zorder=1)
+    ax.text(1.1, 22, "naive 1 thread ≈ 20/s", fontsize=8.5, color="#555555")
+
+    virt = s2_tuned[s2_tuned["threads"] == "virtual"]
+    if not virt.empty:
+        ax.axvline(220, color="#aaaaaa", linestyle="--", linewidth=0.9, zorder=1)
+        ax.annotate(
+            "virtual\nthreads",
+            (220, float(virt["throughput_window_median"].max())),
+            textcoords="offset points",
+            xytext=(0, 8),
+            ha="center",
+            fontsize=8.5,
+            fontweight="bold",
+        )
+
     ax.set_xscale("log")
     ax.set_yscale("log")
+    ax.set_xlim(0.75, 310)
+    ax.set_ylim(12, 45000)
     ax.set_xlabel("THREADS (virtual shown at 220)")
     ax.set_ylabel("throughput_window, events / s")
     ax.set_title("s2 tuned: throughput vs THREADS (DB_DELAY_MS=50)")
-    ax.grid(True, which="both", alpha=0.3)
-    ax.legend(fontsize=8)
-    fig.tight_layout()
-    fig.savefig(plots / "s2_throughput_vs_threads.png", dpi=160)
-    fig.savefig(plots / "s2_throughput_vs_threads.svg")
+    ax.grid(True, which="both", zorder=0)
+    ax.legend(loc="upper left")
+    save_academic_figure(fig, plots / "s2_throughput_vs_threads")
     plt.close(fig)
 
     s2_pool = s2[(s2["db_pool"] == 20) & (s2["runs_valid"] > 0)].copy()
     if not s2_pool.empty:
-        s2_pool["label"] = s2_pool["bot"] + "\n" + s2_pool["threads"]
+        s2_pool["label"] = s2_pool["bot"].map(
+            lambda b: BOT_STYLES.get(str(b), {}).get("label", str(b))
+        ) + "\n" + s2_pool["threads"]
         s2_pool = s2_pool.sort_values(["bot", "threads"])
         bar_metric(s2_pool, "throughput_window",
                    "s2 tuned, DB_POOL=20 (median, IQR)",
-                   "events / s", plots / "s2_db_pool20", rotate=30)
-        # ideal line for DB_POOL=20 / 50 ms
-        fig, ax = plt.subplots(figsize=(8, 4.8))
+                   "Throughput, events / s", plots / "s2_db_pool20", rotate=20)
+
+        fig, ax = plt.subplots(figsize=(7.0, 4.4))
         x = np.arange(len(s2_pool))
-        ax.bar(x, s2_pool["throughput_window_median"], color="#2e86c1", alpha=0.85)
-        ax.axhline(20 / 0.05, color="k", linestyle="--",
-                   label="ideal DB_POOL/0.05 = 400/s")
+        colors = [BOT_STYLES.get(str(b), {}).get("color", COLOR_DEFAULT) for b in s2_pool["bot"]]
+        hatches = [BOT_STYLES.get(str(b), {}).get("hatch", "") for b in s2_pool["bot"]]
+        bars = ax.bar(
+            x,
+            s2_pool["throughput_window_median"],
+            width=0.52,
+            color=colors,
+            edgecolor="#000000",
+            linewidth=0.8,
+            zorder=3,
+        )
+        for bar, hatch in zip(bars, hatches):
+            if hatch:
+                bar.set_hatch(hatch)
+        ax.axhline(20 / 0.05, color="#000000", linestyle="--", linewidth=1.1,
+                   label="ideal DB_POOL / 0.05 = 400/s", zorder=2)
+        for bar, val in zip(bars, s2_pool["throughput_window_median"]):
+            ax.text(bar.get_x() + bar.get_width() / 2, val + 8, f"{val:.1f}",
+                    ha="center", va="bottom", fontsize=8.2, fontweight="bold")
         ax.set_xticks(x)
-        ax.set_xticklabels(s2_pool["label"], rotation=30, ha="right")
-        ax.set_ylabel("events / s")
+        ax.set_xticklabels(s2_pool["label"], rotation=20, ha="right", fontweight="bold")
+        ax.set_ylim(0, 500)
+        ax.set_ylabel("Throughput, events / s")
         ax.set_title("s2 tuned, DB_POOL=20")
-        ax.grid(axis="y", alpha=0.3)
-        ax.legend(fontsize=8)
-        fig.tight_layout()
-        fig.savefig(plots / "s2_db_pool20_ideal.png", dpi=160)
-        fig.savefig(plots / "s2_db_pool20_ideal.svg")
+        ax.grid(True, axis="y", zorder=0)
+        ax.legend(loc="upper right")
+        save_academic_figure(fig, plots / "s2_db_pool20_ideal")
         plt.close(fig)
+
     s2_cols = ["bot", "mode", "threads", "concurrency", "db_pool", "updates",
                "warmup", "runs_valid", "runs_total", "throughput_window_median",
                "throughput_window_cv", "cpu_us_per_event_median",
@@ -358,99 +752,130 @@ def main() -> None:
                                         "mock_send_delay_ms"]),
                tables / "s3")
 
-    # time at delay 0/30 for sync, async naive, tuned c64
     s3_time = s3_perf[(s3_perf["mode"] == "naive")
                       | ((s3_perf["mode"] == "tuned")
                          & (s3_perf["concurrency"] == 64))].copy()
     if not s3_time.empty:
-        fig, ax = plt.subplots(figsize=(max(8, 1.1 * len(s3_time)), 5.4))
+        fig, ax = plt.subplots(figsize=(max(7.6, 0.75 * len(s3_time)), 4.6))
         delays = sorted(s3_time["mock_send_delay_ms"].unique())
-        width = 0.8 / max(1, len(delays))
+        width = 0.76 / max(1, len(delays))
         labels = sorted(s3_time["label"].unique())
         x = np.arange(len(labels))
+        delay_colors = [COLOR_COLD, COLOR_WARM]
+        delay_hatches = ["", "///"]
+        max_y = 0.0
         for i, delay in enumerate(delays):
             part = s3_time[s3_time["mock_send_delay_ms"] == delay].set_index("label")
-            vals = [part.loc[l, "send_duration_ms_median"] if l in part.index else 0
+            vals = [float(part.loc[l, "send_duration_ms_median"]) if l in part.index else 0.0
                     for l in labels]
-            ax.bar(x + i * width, vals, width=width, label=f"delay {delay} ms")
+            if vals:
+                max_y = max(max_y, max(vals))
+            ax.bar(
+                x + i * width,
+                vals,
+                width=width,
+                color=delay_colors[i % len(delay_colors)],
+                edgecolor="#000000",
+                linewidth=0.8,
+                hatch=delay_hatches[i % len(delay_hatches)],
+                label=f"delay {delay} ms",
+                zorder=3,
+            )
         ax.set_xticks(x + width * (len(delays) - 1) / 2)
-        ax.set_xticklabels(labels, rotation=35, ha="right")
-        ax.set_ylabel("send duration, ms (mock)")
+        ax.set_xticklabels(labels, rotation=35, ha="right", fontweight="bold")
+        ax.set_ylim(0, max_y * 1.22 if max_y > 0 else 1.0)
+        ax.set_ylabel("Send duration, ms (mock)")
         ax.set_title("s3: broadcast time, sync/async naive and tuned c64")
-        ax.grid(axis="y", alpha=0.3)
-        ax.legend(fontsize=8)
-        fig.tight_layout()
-        fig.savefig(plots / "s3_time_by_delay.png", dpi=160)
-        fig.savefig(plots / "s3_time_by_delay.svg")
+        ax.grid(True, axis="y", zorder=0)
+        ax.legend(loc="upper center", ncol=len(delays))
+        save_academic_figure(fig, plots / "s3_time_by_delay")
         plt.close(fig)
 
-    # tuned d30: time vs concurrency + ideal N/conc*delay
     s3_tuned30 = s3_perf[(s3_perf["mode"] == "tuned")
                          & (s3_perf["mock_send_delay_ms"] == 30)].copy()
     if not s3_tuned30.empty:
-        fig, ax = plt.subplots(figsize=(8.5, 5.2))
-        for bot, part in s3_tuned30.groupby("bot"):
-            part = part.sort_values("concurrency")
+        fig, ax = plt.subplots(figsize=(7.2, 4.4))
+        for bot in ["baseline", "pengrad", "telegrambots"]:
+            part = s3_tuned30[s3_tuned30["bot"] == bot].sort_values("concurrency")
+            if part.empty:
+                continue
+            style = BOT_STYLES[bot]
             ax.plot(part["concurrency"], part["send_duration_ms_median"],
-                    marker="o", label=bot)
+                    marker=style["marker"], markersize=6, linewidth=1.5,
+                    color=style["color"], label=style["label"], zorder=3)
         conc = np.array([5, 64, 200], dtype=float)
-        ideal = 5000.0 / conc * 0.03 * 1000.0  # ms
-        ax.plot(conc, ideal, "k--", label="ideal N/CONCURRENCY × 30 ms")
+        ideal = 5000.0 / conc * 0.03 * 1000.0
+        ax.plot(conc, ideal, "k--", linewidth=1.2, label="ideal N/CONCURRENCY × 30 ms", zorder=2)
         ax.set_xscale("log")
         ax.set_yscale("log")
         ax.set_xlabel("CONCURRENCY")
-        ax.set_ylabel("send duration, ms (mock)")
+        ax.set_ylabel("Send duration, ms (mock)")
         ax.set_title("s3 tuned async, delay 30 ms: time vs concurrency")
-        ax.grid(True, which="both", alpha=0.3)
-        ax.legend(fontsize=8)
-        fig.tight_layout()
-        fig.savefig(plots / "s3_time_vs_concurrency_d30.png", dpi=160)
-        fig.savefig(plots / "s3_time_vs_concurrency_d30.svg")
+        ax.grid(True, which="both", zorder=0)
+        ax.legend(loc="upper right")
+        save_academic_figure(fig, plots / "s3_time_vs_concurrency_d30")
         plt.close(fig)
 
     s3_tuned0 = s3_perf[(s3_perf["mode"] == "tuned")
                         & (s3_perf["mock_send_delay_ms"] == 0)].copy()
     if not s3_tuned0.empty:
-        fig, ax = plt.subplots(figsize=(8.5, 5.2))
-        for bot, part in s3_tuned0.groupby("bot"):
-            part = part.sort_values("concurrency")
+        fig, ax = plt.subplots(figsize=(7.2, 4.4))
+        for bot in ["baseline", "pengrad", "telegrambots"]:
+            part = s3_tuned0[s3_tuned0["bot"] == bot].sort_values("concurrency")
+            if part.empty:
+                continue
+            style = BOT_STYLES[bot]
             ax.plot(part["concurrency"], part["send_duration_ms_median"],
-                    marker="o", label=bot)
+                    marker=style["marker"], markersize=6, linewidth=1.5,
+                    color=style["color"], label=style["label"], zorder=3)
         ax.set_xscale("log")
         ax.set_yscale("log")
         ax.set_xlabel("CONCURRENCY")
-        ax.set_ylabel("send duration, ms (mock)")
+        ax.set_ylabel("Send duration, ms (mock)")
         ax.set_title("s3 tuned async, delay 0 ms: time vs concurrency")
-        ax.grid(True, which="both", alpha=0.3)
-        ax.legend(fontsize=8)
-        fig.tight_layout()
-        fig.savefig(plots / "s3_time_vs_concurrency_d0.png", dpi=160)
-        fig.savefig(plots / "s3_time_vs_concurrency_d0.svg")
+        ax.grid(True, which="both", zorder=0)
+        ax.legend(loc="upper right")
+        save_academic_figure(fig, plots / "s3_time_vs_concurrency_d0")
         plt.close(fig)
 
-    # connections at delay 0/30
     if not s3_time.empty:
-        fig, ax = plt.subplots(figsize=(max(8, 1.1 * len(s3_time)), 5.4))
+        fig, ax = plt.subplots(figsize=(max(7.6, 0.75 * len(s3_time)), 4.6))
+        delays = sorted(s3_time["mock_send_delay_ms"].unique())
         labels = sorted(s3_time["label"].unique())
         x = np.arange(len(labels))
-        width = 0.8 / max(1, len(delays))
+        width = 0.76 / max(1, len(delays))
+        delay_colors = [COLOR_COLD, COLOR_WARM]
+        delay_hatches = ["", "///"]
+        max_y = 0.0
         for i, delay in enumerate(delays):
             part = s3_time[s3_time["mock_send_delay_ms"] == delay].set_index("label")
-            vals = [part.loc[l, "bot_opened_median"] if l in part.index else 0
+            vals = [float(part.loc[l, "bot_opened_median"]) if l in part.index else 0.0
                     for l in labels]
-            ax.bar(x + i * width, vals, width=width, label=f"delay {delay} ms")
+            if vals:
+                max_y = max(max_y, max(vals))
+            ax.bar(
+                x + i * width,
+                vals,
+                width=width,
+                color=delay_colors[i % len(delay_colors)],
+                edgecolor="#000000",
+                linewidth=0.8,
+                hatch=delay_hatches[i % len(delay_hatches)],
+                label=f"delay {delay} ms",
+                zorder=3,
+            )
         ax.set_xticks(x + width * (len(delays) - 1) / 2)
-        ax.set_xticklabels(labels, rotation=35, ha="right")
-        ax.set_ylabel("bot TCP connections opened (median)")
+        ax.set_xticklabels(labels, rotation=35, ha="right", fontweight="bold")
+        ax.set_ylim(0, max_y * 1.22 if max_y > 0 else 1.0)
+        ax.set_ylabel("Bot TCP connections opened (median)")
         ax.set_title("s3: TCP connections, sync/async naive and tuned c64")
-        ax.grid(axis="y", alpha=0.3)
-        ax.legend(fontsize=8)
-        fig.tight_layout()
-        fig.savefig(plots / "s3_connections_by_delay.png", dpi=160)
-        fig.savefig(plots / "s3_connections_by_delay.svg")
+        ax.grid(True, axis="y", zorder=0)
+        ax.legend(loc="upper center", ncol=len(delays))
+        save_academic_figure(fig, plots / "s3_connections_by_delay")
         plt.close(fig)
 
-    # plateau table
+    plot_s3_steady(root, plots / "s3_steady")
+
     plateau = s3_perf[(s3_perf["mock_send_delay_ms"] == 30)
                       & (s3_perf["concurrency"] > 0)
                       & (s3_perf["tag"] == "")].copy()
@@ -469,28 +894,44 @@ def main() -> None:
                     & (reliability["tag"] == "")].copy()
     if not t.empty:
         t["label"] = ("N=" + t["updates"].astype(str) +
-                      " tt" + t["telebof_num_threads"].astype(str))
+                      "\ntt" + t["telebof_num_threads"].astype(str))
         t = t.sort_values(["updates", "telebof_num_threads"])
-        fig, ax = plt.subplots(figsize=(7.5, 4.8))
+        fig, ax = plt.subplots(figsize=(6.5, 4.2))
         x = np.arange(len(t))
-        ax.bar(x, t["valid_fraction"], color="#2e86c1", alpha=0.85)
+        ax.bar(
+            x,
+            t["valid_fraction"],
+            width=0.52,
+            color=BOT_STYLES["telebof"]["color"],
+            edgecolor="#000000",
+            linewidth=0.8,
+            hatch=BOT_STYLES["telebof"]["hatch"],
+            zorder=3,
+        )
         for i, row in t.reset_index(drop=True).iterrows():
-            ax.text(i, row["valid_fraction"] + 0.02,
-                    f"{row['runs_valid']}/{row['runs_total']}",
-                    ha="center", fontsize=8)
+            frac = float(row["valid_fraction"])
+            pct = f"\n({frac:.0%})" if frac > 0 else ""
+            ax.text(
+                i,
+                frac + 0.03,
+                f"{row['runs_valid']}/{row['runs_total']}{pct}",
+                ha="center",
+                va="bottom",
+                fontsize=8.5,
+                fontweight="bold",
+            )
         ax.set_xticks(x)
-        ax.set_xticklabels(t["label"])
-        ax.set_ylim(0, 1.1)
-        ax.set_ylabel("valid fraction")
+        ax.set_xticklabels(t["label"], fontweight="bold")
+        ax.set_ylim(0, 1.18)
+        ax.set_ylabel("Valid fraction")
         ax.set_title("Telebof s1b: valid fraction vs N")
-        ax.grid(axis="y", alpha=0.3)
-        fig.tight_layout()
-        fig.savefig(plots / "telebof_valid_vs_n.png", dpi=160)
-        fig.savefig(plots / "telebof_valid_vs_n.svg")
+        ax.grid(True, axis="y", zorder=0)
+        save_academic_figure(fig, plots / "telebof_valid_vs_n")
         plt.close(fig)
 
     # ---------------- CLAIMS.md -----------------------------------------
     claims = []
+
     def add_claim(claim, value, part, metric=""):
         if part.empty:
             return
@@ -524,7 +965,7 @@ def main() -> None:
                   s3_perf[(s3_perf["label"] == row["label"])
                           & (s3_perf["mock_send_delay_ms"] == row["mock_send_delay_ms"])])
     for _, row in t.iterrows():
-        add_claim(f"Telebof s1b {row['label']} valid fraction",
+        add_claim(f"Telebof s1b {row['label'].replace(chr(10), ' ')} valid fraction",
                   f"{row['valid_fraction']:.0%}",
                   t[t["label"] == row["label"]])
     telebof_s2 = reliability[(reliability["bot"] == "telebof")
