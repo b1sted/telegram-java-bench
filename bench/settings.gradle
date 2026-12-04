@@ -1,0 +1,16 @@
+rootProject.name = 'telegram-java-bots-bench'
+
+include 'corpus-gen'
+include 'corpus-validate-common'
+include 'corpus-validate-telegrambots'
+include 'corpus-validate-pengrad'
+include 'corpus-validate-telebof'
+include 'mock-server'
+include 'mock-calibrate'
+
+include 'repro-telebof-race'
+include 'bot-common'
+include 'bot-baseline'
+include 'bot-telegrambots'
+include 'bot-pengrad'
+include 'bot-telebof'
