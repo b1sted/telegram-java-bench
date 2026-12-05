@@ -1,9 +1,9 @@
-<h3 align="center">Telegram Java bots: long polling under load</h3>
+<h3 align="center">Telegram Java bots: long polling and production under load</h3>
 
 <p align="center">
     <strong>
-    Throughput, CPU, GC, and correctness of three Java Telegram Bot API
-    libraries against a local Netty mock.
+    Throughput, CPU, GC, correctness, webhook, TLS/HTTP/2, files and HTTP 429
+    for three Java Telegram Bot API libraries.
     </strong>
 </p>
 
@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-    <a href="#about-the-benchmark">About</a> •
+    <a href="#about-the-benchmarks">About</a> •
     <a href="#key-results">Key results</a> •
     <a href="#what-is-measured">Scenarios</a> •
     <a href="#repository-structure">Structure</a> •
@@ -33,38 +33,64 @@
 
 <hr>
 
-This repository contains the harness, reports, and aggregated results for a
-long-polling benchmark of Java Telegram Bot API libraries:
+This repository contains two reproducible benchmark harnesses and the published
+evidence for Java Telegram Bot API libraries:
 
-- [TelegramBots](https://github.com/rubenlagus/TelegramBots) `10.4.0`;
-- [pengrad/java-telegram-bot-api](https://github.com/pengrad/java-telegram-bot-api) `10.4.0`;
-- [Telebof](https://github.com/natanimn/telebof) `2.3.0`.
+- **Long polling** (`bench/`) — parsing, dispatch, handler concurrency and
+  outbound `sendMessage` against a local Netty mock. Final matrix: 553 runs,
+  492 valid.
+- **Production-like** (`bench-prod/`) — webhook servers, TLS, HTTP/2, file
+  transfer, heap pressure and Telegram `HTTP 429` limits. Final matrix: 689
+  runs, 654 valid.
 
-A baseline built directly on `java.net.http.HttpClient` + Jackson is measured
-alongside them to show the ceiling of the bare JDK. The `research/` directory
-also reviews [TeleightBots](https://github.com/Teleight/TeleightBots) `1.3.0`,
-which is not part of the main matrix because it requires JDK 25.
+The contestants are [TelegramBots](https://github.com/rubenlagus/TelegramBots)
+`10.4.0`, [pengrad/java-telegram-bot-api](https://github.com/pengrad/java-telegram-bot-api)
+`10.4.0` and [Telebof](https://github.com/natanimn/telebof) `2.3.0`. A baseline
+built directly on `java.net.http.HttpClient` + Jackson is measured alongside
+them to show the ceiling of the bare JDK. The `research/` directory also reviews
+[TeleightBots](https://github.com/Teleight/TeleightBots) `1.3.0`, which is not
+part of the main matrix because it requires JDK 25.
+
+<p align="center">
+  <img src="bench-prod/analysis/plots/w3_tls_h2_throughput.png" alt="Outbound throughput over HTTP/1.1, HTTPS/1.1 and HTTPS/2" width="760">
+  <br>
+  <em>Outbound <code>sendMessage</code> throughput: HTTP/1.1, HTTPS/1.1 and HTTPS/2
+  with 5 and 64 concurrent requests. Median with IQR whiskers.</em>
+</p>
 
 > A Russian translation of this README is available in
 > [`README_RU.md`](README_RU.md).
 
-## About the benchmark
+## About the benchmarks
 
-The question is narrow on purpose: which library is faster when a bot uses
-long polling, the network is local, and TLS and Telegram rate limits are out of
-the picture? A Netty mock serves a deterministic corpus of 50,000 Bot API
-updates; each library runs in its own JVM against a fresh mock process.
+The questions are deliberately narrow.
 
-The benchmark measures both speed and correctness. Every `sendMessage` is
+**Long polling** asks which library is faster when the network is local and TLS
+and Telegram rate limits are out of the picture. A Netty mock serves a
+deterministic corpus of 50,000 Bot API updates; each library runs in its own JVM
+against a fresh mock process.
+
+**Production-like** asks what changes when the bot accepts webhooks through
+Javalin, Tomcat or Netty, sends over TLS and HTTP/2, downloads and uploads files
+up to 20 MB, runs under a constrained heap and has to survive an `HTTP 429`
+storm.
+
+Both harnesses measure speed **and correctness**. Every `sendMessage` is
 correlated with its `update_id`, so a run that reports zero errors but loses or
 duplicates updates is marked invalid. That decision changed the conclusion:
 Telebof 2.3.0 is fast on the runs that survive, but it is not a stable
 configuration under concurrent load.
 
 Everything is reproducible from this repository: the corpus generator, the mock
-server, the bots, the run matrices, the Python runner, and the analysis scripts.
+servers, the bot adapters, the run matrices, the Python runners and the analysis
+scripts. The `main` branch contains everything needed to rebuild the published
+tables and plots, including the raw `run.json` files for the final series. Raw
+logs, dumps and JFR recordings for diagnostic series live in
+[`review/full-evidence`](https://github.com/b1sted/telegram-java-bots/tree/review/full-evidence).
 
 ## Key results
+
+### Long polling
 
 - **Without `sendMessage`, all three libraries parse and dispatch 45–49k
   updates/s.** Warm-up adds 4–6%. TelegramBots spends more CPU per event but
@@ -82,16 +108,34 @@ server, the bots, the run matrices, the Python runner, and the analysis scripts.
   threads and the polling thread at the same time.
 - **JDK 25 fixes the virtual-thread hang, not the race.** Telebof s1b and s2
   runs remain invalid on JDK 25 because of lost and duplicated updates.
-- **The baseline is a reference, not a contestant.** It shows what the JDK HTTP
-  client and Jackson can do without a bot framework in the way.
 
-The full numbers, per-group medians, confidence intervals, and caveats are in
-[`bench/docs/BOTS_REPORT.md`](bench/docs/BOTS_REPORT.md). The Telebof failure is
-analysed in [`bench/docs/TELEBOF_RACE.md`](bench/docs/TELEBOF_RACE.md); the
-upstream issue is
-[#21](https://github.com/natanimn/telebof/issues/21).
+### Production-like
+
+- **In webhook mode, the acknowledgement strategy matters more than the
+  library.** Replying directly in the `200 OK` body reaches 15.7–19.9k events/s
+  at 2.5–4.3 ms p95. Handing the update to a background pool drops this to
+  7.8–8.5k events/s; only the built-in TelegramBots server climbs back to
+  16.4k events/s.
+- **HTTP/2 does not accelerate bulk sending on a fast local link; it halves
+  it.** Plain HTTP reaches 64–66k messages/s, HTTPS/1.1 drops the ceiling to
+  34–35k/s, and HTTPS/2 halves it again to 16.5–17.4k/s because every request
+  is multiplexed over one TCP connection.
+- **Streaming files saves up to 18× memory and adds 40–47% throughput.** On a
+  512 MiB heap, TelegramBots completes none of the 20 MB upload runs (`0/5`),
+  while streamed downloads stay below 1 MiB of buffers.
+- **A strict proactive 429 limiter delivers 100% of messages with zero
+  rejections, but is about twice as slow as a simple `retry_after` retry**
+  (23.1 s versus 11.9 s). Without protection the broadcast loses 89% of
+  messages.
+- **Webhooks do not fix the Telebof race.** Any multithreaded API use, including
+  parallel file downloads, still loses or duplicates requests.
+
+The baseline is a reference, not a contestant: it shows what the JDK HTTP
+client and Jackson can do without a bot framework in the way.
 
 ## What is measured
+
+### Long polling (`bench/`)
 
 | Scenario | Bot behaviour | Updates | Handler delay | What it isolates |
 | :--- | :--- | ---: | ---: | :--- |
@@ -100,22 +144,31 @@ upstream issue is
 | `s2` | `Thread.sleep(50)` in the handler | 1,000 naive / 500–5,000 tuned | 50 ms | Concurrency model ceiling |
 | `s3` | Broadcast without incoming updates | 5,000 (1,000 for sync 30 ms); 50,000 with warm-up for d0 | 0 / 30 ms | Sync vs async, dispatcher, cold vs steady state |
 
-Every run is validated before it enters the statistics:
+Validity gates: `s1a` requires `handled == updates` and `errors == 0`;
+`s1b`/`s2` require `lost == 0`, `duplicates == 0`, `errors == 0` and
+`unique_replied == updates`; `s3` requires `send_messages == send_count` and
+`errors == 0`.
 
-- `s1a`: `handled == updates`, `errors == 0`;
-- `s1b` / `s2`: `lost == 0`, `duplicates == 0`, `errors == 0`,
-  `unique_replied == updates`;
-- `s3`: `send_messages == send_count`, `errors == 0`.
+### Production-like (`bench-prod/`)
 
-Invalid runs are excluded from throughput statistics. For Telebof this means
-the published numbers are **survivor-only**: they describe the runs that did not
-lose data, not a stable configuration.
+| Scenario | Path | What is measured |
+| :--- | :--- | :--- |
+| `w1` | webhook | Webhook throughput and ACK health with a background pool |
+| `w2` | webhook | ACK latency, loss and duplicates with an inline reply |
+| `w3` | outbound | HTTP/1.1 vs HTTPS/1.1 vs HTTPS/2, concurrency 5 and 64 |
+| `w4` | webhook + files | `getFile` download and `sendDocument` upload, `bytes` vs `stream` |
+| `w5` | outbound | `none` / `reactive` / `proactive` strategies against `HTTP 429` |
+
+Every run is rejected if it loses data, returns a non-200 webhook response,
+uses an unexpected HTTP version or transfers the wrong number of file bytes.
+For Telebof the published numbers are **survivor-only**: they describe the runs
+that did not lose data, not a stable configuration.
 
 ## Repository structure
 
 ```text
 .
-├── bench/                     # Gradle benchmark harness
+├── bench/                     # long-polling Gradle harness
 │   ├── corpus-gen/            # deterministic Update corpus generator
 │   ├── corpus-validate-*/     # per-library corpus deserialization checks
 │   ├── mock-server/           # Netty Bot API + control API + metrics
@@ -130,13 +183,23 @@ lose data, not a stable configuration.
 │   ├── scripts/               # corpus, validation, calibration, acceptance
 │   ├── docs/                  # benchmark reports and methodology
 │   ├── analysis/              # plots, tables, and claim tables
-│   └── results/               # aggregated summaries (raw artifacts not in git)
+│   └── results/               # summaries + raw run.json for published series
+├── bench-prod/                # production-like Gradle harness
+│   ├── prod-mock/             # Netty mock: webhook pusher, TLS/H2, files, 429
+│   ├── prod-calibrate/        # webhook load generator calibration target
+│   ├── prod-common/           # webhook servers, rate limiting, file and metrics code
+│   ├── webhook-*/             # webhook bots for w1/w2/w4
+│   ├── prod-*/                # outbound bots for w3/w5
+│   ├── runner/                # Python runner and smoke/final matrices
+│   ├── scripts/gen-certs.sh   # local CA and TLS material
+│   ├── analysis/              # plots, tables, claims, summary
+│   └── results/               # final summary + raw run.json for published series
 ├── smoke/                     # protocol-level smoke tests against a JDK stub
 ├── research/                  # source review of four libraries
 ├── scripts/
 │   └── fetch-libs.sh          # pinned library checkouts for research/
 ├── .github/
-│   ├── workflows/ci.yml       # build and unit tests
+│   ├── workflows/ci.yml       # build and unit tests for all three builds
 │   └── dependabot.yml         # Gradle and Actions updates
 ├── README.md
 ├── README_RU.md
@@ -144,53 +207,57 @@ lose data, not a stable configuration.
 └── LICENSE-CONTENT            # CC BY-NC 4.0 (texts, plots, results)
 ```
 
-The `bench/` and `smoke/` directories are separate Gradle builds on purpose:
-the benchmark has its own dependencies and lifecycle, while the smoke suite is a
-small protocol probe that also builds against the same library versions.
+`bench/`, `bench-prod/` and `smoke/` are separate Gradle builds on purpose:
+each has its own dependencies and lifecycle. `bench-prod/` reuses the corpus
+generator from `bench/`.
 
 ## Requirements
 
-- **JDK 21** (see `.java-version`). The benchmark targets `options.release = 21`.
+- **JDK 21** (see `.java-version`). Both Gradle builds target `options.release = 21`.
   Gradle 8.13 must itself run on JDK 21; if your default `java` is newer, set
   `JAVA_HOME` to a JDK 21 installation before running `./gradlew`.
-- **Linux** with native epoll. The mock falls back to NIO when epoll is
+- **Linux** with native epoll. The mocks fall back to NIO when epoll is
   unavailable, but the reference numbers were taken on Linux.
-- **Gradle 8.13** via the wrapper. Both `bench/` and `smoke/` include it.
-- **Python 3.11+** for the runner and analysis. The runner uses only the
-  standard library; the plotting scripts need `matplotlib`, `numpy`, and
-  `pandas` (see `bench/analysis/requirements.txt`).
-- A machine with a fixed CPU governor for meaningful measurements. The runner
-  preflight checks for the `performance` governor and stray `java` processes.
+- **Gradle 8.13** via the wrappers in `bench/`, `bench-prod/` and `smoke/`.
+- **Python 3.11+** for the runners and analysis. The runners use only the
+  standard library; the plotting scripts need `matplotlib`, `numpy` and `pandas`
+  (see `bench/analysis/requirements.txt` or
+  `bench-prod/analysis/requirements.txt`).
+- A machine with a fixed CPU governor for meaningful measurements. Both runners
+  check for the `performance` governor and stray `java` processes.
+- For `bench-prod/`, the generated TLS material is not stored in git; create it
+  with `bench-prod/scripts/gen-certs.sh`.
 
 ## Build and tests
 
 ```bash
-cd bench
-./gradlew build
+(cd bench && ./gradlew build)
+(cd bench-prod && ./gradlew build)
+(cd smoke && ./gradlew build)
 ```
 
-This builds every module and runs the unit tests in `corpus-gen` and
-`mock-server`. The smoke suite is a separate build:
+`bench` builds every module and runs the unit tests in `corpus-gen` and
+`mock-server`. `bench-prod` builds the mock, the webhook servers, the bot
+adapters and runs the `prod-mock` unit tests. `smoke` is a separate protocol
+probe against a JDK stub.
 
-```bash
-cd smoke
-./gradlew build
-```
+CI builds all three projects. It deliberately **does not** reproduce the
+article numbers: shared runners have different CPUs, neighbours and clock
+behaviour. Absolute numbers require your own machine, a fixed governor and
+minimal background load.
 
 ## Reproducing a run
 
-Generate the corpus:
+### Long polling
+
+Generate the corpus and build the harness:
 
 ```bash
 cd bench
 ./gradlew :corpus-gen:installDist
 corpus-gen/build/install/corpus-gen/bin/corpus-gen \
   --seed 42 --count 50000 --out corpus/corpus-50000.jsonl
-```
 
-Build the bots and the mock:
-
-```bash
 ./gradlew :mock-server:installDist \
           :bot-baseline:installDist \
           :bot-telegrambots:installDist \
@@ -199,24 +266,7 @@ Build the bots and the mock:
           :repro-telebof-race:installDist
 ```
 
-Run one scenario by hand:
-
-```bash
-mock-server/build/install/mock-server/bin/mock-server \
-  --port=18100 --corpus=corpus/corpus-50000.jsonl \
-  --event-loops=4 --hold-max-seconds=1 &
-
-curl -X POST http://127.0.0.1:18100/_control/scenario \
-  -H 'Content-Type: application/json' \
-  -d '{"name":"s1","updates":5000,"expectedSends":5000,"holdMaxSeconds":1}'
-
-MOCK_URL=http://127.0.0.1:18100 TOKEN=123456:TESTTOKEN \
-SCENARIO=s1b EXPECTED=5000 DB_DELAY_MS=0 \
-METRICS_OUT=/tmp/metrics.json \
-bot-telegrambots/build/install/bot-telegrambots/bin/bot-telegrambots
-```
-
-For the full matrix, use the Python runner:
+Run the full matrix:
 
 ```bash
 python3 runner/runner.py run --matrix runner/matrix-final.json
@@ -224,36 +274,69 @@ python3 runner/runner.py summarize --results results/<timestamp>
 ```
 
 See [`bench/docs/RUNNER.md`](bench/docs/RUNNER.md) for the matrix format,
-preflight checks, resume support, and aggregation rules.
+preflight checks, resume support and aggregation rules.
+
+### Production-like
+
+Generate TLS material and the corpus, then build the harness:
+
+```bash
+cd bench-prod
+scripts/gen-certs.sh
+
+cd ../bench
+./gradlew :corpus-gen:installDist -q
+mkdir -p ../bench-prod/corpus
+corpus-gen/build/install/corpus-gen/bin/corpus-gen \
+  --seed 42 --count 50000 --out ../bench-prod/corpus/corpus-50000.jsonl
+
+cd ../bench-prod
+./gradlew build installDist
+```
+
+Calibrate the webhook pusher, then run the smoke or final matrix:
+
+```bash
+python3 runner/runner.py calibrate-webhook \
+  --corpus corpus/corpus-50000.jsonl \
+  --connections 128 --duration 10 --scenario-updates 50000
+
+python3 runner/runner.py run \
+  --matrix runner/matrix-prod-smoke.json \
+  --allow-powersave
+
+python3 runner/runner.py run \
+  --matrix runner/matrix-prod-final.json \
+  --results results
+```
+
+Resume an interrupted series with `--resume`; filter scenarios with `--only w3`.
+See [`bench-prod/README.md`](bench-prod/README.md) for matrix fields, validity
+rules, CPU isolation and preflight notes.
 
 ## Results and analysis
 
-- [`bench/results/`](bench/results/) — aggregated summaries for every published
-  series, plus the raw `run.json` files for all of them, so the published
-  analysis can be rebuilt from source data. Other raw logs, dumps, and JFR
-  recordings are not stored in `main`; they are kept in
-  `review/full-evidence` or can be regenerated from the matrices.
+- [`bench/results/`](bench/results/) — aggregated summaries and raw `run.json`
+  files for every published long-polling series.
 - [`bench/analysis/`](bench/analysis/) — plots (PDF/EPS/SVG/PNG) and
-  `CLAIMS.md`. The generated CSV/Markdown tables, flattened `runs.csv` /
-  `groups.csv`, and `CLAIMS_EXTRA.md` are stored in `review/full-evidence`.
-- [`bench/docs/`](bench/docs/) — the benchmark report, mock report, runner
-  guide, tuning rules, and deep dives into GC, heap limits and s3, plus the
-  Telebof race.
+  `CLAIMS.md`.
+- [`bench/docs/`](bench/docs/) — the long-polling report, mock report, runner
+  guide, tuning rules and deep dives into GC, heap limits, s3 and the Telebof
+  race.
+- [`bench-prod/results/`](bench-prod/results/) — the final production summary,
+  matrix, host metadata and raw `run.json` files for all 689 runs.
+- [`bench-prod/analysis/`](bench-prod/analysis/) — `CLAIMS.md`, `summary.md`,
+  generated tables and six plots in four formats.
+- [`bench-prod/README.md`](bench-prod/README.md) — the production harness guide.
 
 ### Reproducibility
 
-`main` stores the raw `run.json` files for every published series and the
-analysis pipeline, so the public plots and claims can be rebuilt from source
-data. Derived working material — generated tables, flattened runs, internal
-matrices, additional Telebof experiments, and diagnostic raw logs/JFR — is kept
-in the `review/full-evidence` branch for audit and further analysis.
+`main` stores the analysis pipeline, the run matrices, the raw `run.json` files
+for the final series and the generated tables/plots. The public results can be
+rebuilt from source data. `analyze.py` can also rebuild from a cached `runs.csv`
+in `--out`; `bench-prod` ships one, and `bench` writes it on the first pass.
 
-The upstream Telebof issue is not duplicated here; it is
-[#21](https://github.com/natanimn/telebof/issues/21). The article draft and
-internal status notes are intentionally excluded: the repository is for
-evidence and reproducible measurements, not for prose.
-
-To rebuild the analysis for a results directory:
+Rebuild the long-polling analysis:
 
 ```bash
 python3 -m venv .venv
@@ -263,8 +346,43 @@ cd bench
 python3 analysis/analyze.py --results results/<timestamp> --out analysis
 ```
 
-If the raw `run.json` files are unavailable, `analyze.py` reuses the
-`runs.csv` written by an earlier pass from the `--out` directory.
+Rebuild the production analysis:
+
+```bash
+python3 -m pip install -r bench-prod/analysis/requirements.txt
+cd bench-prod
+python3 analysis/analyze.py --results results/<timestamp> --out analysis
+```
+
+If the raw `run.json` files are unavailable, pass the directory that contains
+the cached `runs.csv` as `--out` (the default `analysis` does this).
+
+Derived working material — generated tables, flattened run data, internal
+matrices, additional Telebof experiments and diagnostic raw logs/JFR — is kept
+in the [`review/full-evidence`](https://github.com/b1sted/telegram-java-bots/tree/review/full-evidence)
+branch for audit and further analysis. That branch is intentionally not merged
+into `main`.
+
+The upstream Telebof issue is not duplicated here; it is
+[#21](https://github.com/natanimn/telebof/issues/21). The article drafts and
+internal status notes are intentionally excluded: the repository is for
+evidence and reproducible measurements, not for prose.
+
+## Reference testbed
+
+| Parameter | Value |
+| :--- | :--- |
+| CPU | Intel Core i5-14600KF, 14 cores / 20 threads |
+| Cores | P-cores `0–11` up to 5.3 GHz, E-cores `12–19` around 4.0 GHz |
+| Memory | 32 GiB |
+| OS | Arch Linux, kernel `7.3.5-arch1-1` |
+| JDK | OpenJDK `21.0.13.1`, G1 |
+| Heap | `-Xms2g -Xmx2g` unless a scenario explicitly varies `-Xmx` |
+| Isolation | Bot on P-cores, mock and runner on E-cores (`taskset`) |
+| Governor | `performance` |
+
+Absolute numbers depend on the hardware, JDK build and background load; the
+value lies in relative comparisons within a single series.
 
 ## Research notes
 
@@ -281,7 +399,7 @@ to check out the exact tags and commits into the git-ignored `libs/` directory.
 
 ## Licenses
 
-- **Code** (`bench/`, `smoke/`, `scripts/`, `.github/`) —
+- **Code** (`bench/`, `bench-prod/`, `smoke/`, `scripts/`, `.github/`) —
   [PolyForm Noncommercial 1.0.0](LICENSE).
   SPDX: `PolyForm-Noncommercial-1.0.0`.
 - **Content** (README, research notes, reports, plots, result tables) —

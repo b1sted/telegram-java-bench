@@ -1,9 +1,14 @@
 # bench-prod: production-like benchmark for w1..w5
 
-`bench-prod` extends the original `bench/` harness with webhook servers, TLS,
-HTTP/2, file transfer and 429 strategies. The runner orchestrates `prod-mock`
-and the `webhook-*` / `prod-*` bots; the analysis module produces academic
-plots and `CLAIMS.md`.
+`bench-prod` extends the original [`bench/`](../bench/) harness with webhook
+servers, TLS, HTTP/2, file transfer and 429 strategies. The runner orchestrates
+`prod-mock` and the `webhook-*` / `prod-*` bots; the analysis module produces
+academic plots and `CLAIMS.md`.
+
+The published final matrix contains **689 runs, 654 valid** across four bots
+(`baseline`, TelegramBots 10.4.0, pengrad 10.4.0, Telebof 2.3.0), four webhook
+engines and the w1..w5 sweeps. The top-level [`README.md`](../README.md) puts
+this series together with the long-polling benchmark.
 
 The scenarios are:
 
@@ -15,21 +20,42 @@ The scenarios are:
 | `w4` | webhook + files | `getFile`/download and `sendDocument` upload |
 | `w5` | outbound | `none` / `reactive` / `proactive` 429 strategies |
 
+## Modules
+
+| Module | Purpose |
+|---|---|
+| `prod-mock` | Netty mock with webhook pusher, TLS/ALPN, file endpoints and a global/per-chat 429 limiter |
+| `prod-calibrate` | dummy webhook target for calibrating `WebhookPusher` |
+| `prod-common` | shared webhook servers (Javalin, Tomcat, Netty), rate limiting, files, metrics |
+| `webhook-baseline` | webhook bot on `java.net.http.HttpClient` + Jackson |
+| `webhook-telegrambots` | webhook bot on TelegramBots 10.4.0 |
+| `webhook-pengrad` | webhook bot on pengrad 10.4.0 |
+| `webhook-telebof` | webhook bot on Telebof 2.3.0 (Javalin only) |
+| `prod-baseline` | outbound bot on `java.net.http.HttpClient` + Jackson |
+| `prod-telegrambots` | outbound bot on TelegramBots 10.4.0 |
+| `prod-pengrad` | outbound bot on pengrad 10.4.0 |
+| `prod-telebof` | outbound bot on Telebof 2.3.0 |
+| `runner` | Python-stdlib runner, matrices and aggregation |
+| `analysis` | tables, claims and publication plots |
+
 ## Requirements
 
 - JDK 21 for the Gradle build. The runner uses `java` from `PATH` unless a
   matrix entry sets `jdk` (or `PROD_JAVA_HOME` is exported).
 - Python 3.11+ for the runner. The analysis additionally needs
-  `matplotlib`, `numpy` and `pandas`.
+  `matplotlib`, `numpy` and `pandas`; pinned versions are in
+  [`analysis/requirements.txt`](analysis/requirements.txt).
 - Linux with `taskset` and the `performance` CPU governor for comparable
   absolute numbers. The runner refuses to start on another governor unless
   `--allow-powersave` is passed.
+- The corpus generator from `../bench/` and the Gradle wrapper in this
+  directory.
 
 ## Build
 
 ```bash
 cd bench-prod
-JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./gradlew build installDist
+JAVA_HOME=/path/to/jdk-21 ./gradlew build installDist
 ```
 
 This builds `prod-mock`, `prod-calibrate`, `prod-common`, the four webhook
@@ -61,7 +87,7 @@ The mock needs a sequential JSONL corpus. Generate it with the existing
 
 ```bash
 cd bench
-JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./gradlew :corpus-gen:installDist -q
+JAVA_HOME=/path/to/jdk-21 ./gradlew :corpus-gen:installDist -q
 mkdir -p ../bench-prod/corpus
 corpus-gen/build/install/corpus-gen/bin/corpus-gen \
   --seed 42 --count 50000 --out ../bench-prod/corpus/corpus-50000.jsonl
@@ -201,14 +227,37 @@ The runner uses the same split as `bench/`: bot on P-cores `0-11`, mock and
 runner on E-cores `12-19`, applied with `taskset` and `sched_setaffinity`.
 A matrix can override the split with `cpu.bot` / `cpu.system`.
 
+## Results and evidence
+
+The published series is `results/20261205-144354` (689 runs, 654 valid, 148
+groups). `main` keeps:
+
+- `results/20261205-144354/{summary.md,matrix.json,host.json}`;
+- raw `results/20261205-144354/*/run.json` for all 689 runs;
+- the generated tables and plots in `analysis/`;
+- the final and smoke matrices in `runner/`.
+
+Per-run `bot.log`, `mock.log`, `gc.log`, `dump.csv`, `metrics.json` and the
+early smoke/diagnostic series are stored in the
+[`review/full-evidence`](https://github.com/b1sted/telegram-java-bots/tree/review/full-evidence)
+branch. The calibration summaries stay in `results/`. See
+[`results/README.md`](results/README.md) for the series map.
+
 ## Analysis
 
 ```bash
 cd bench-prod
+python3 -m pip install -r analysis/requirements.txt
 python3 analysis/analyze.py \
   --results results/<timestamp> \
-  --out /tmp/prod-analysis-smoke
+  --out analysis
 ```
+
+The analysis reads `*/run.json` below the results directory. If those files are
+absent, it reuses the `runs.csv` written by an earlier pass from the `--out`
+directory, so the published tables and plots can be rebuilt from `main` even
+without the raw logs. The command rewrites `runs.csv`, `groups.csv`,
+`tables/` and `plots/`.
 
 The analysis writes:
 
