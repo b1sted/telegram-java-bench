@@ -24,7 +24,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.LongAdder;
 
 /**
- * All mutable state of one benchmark run plus the metrics collected by the mock.
+ * All mutable state of one production-like benchmark run plus the metrics collected by the mock.
  *
  * <p>Per-update arrays are indexed by {@code update_id - corpus.baseId()}. The hot getUpdates path
  * touches them in a short synchronized section; the sendMessage path only touches one slot. No I/O,
@@ -32,17 +32,20 @@ import java.util.concurrent.atomic.LongAdder;
  */
 public final class RunState {
 
-    private static final AttributeKey<Conn> CONN = AttributeKey.valueOf("tgbench.conn");
+    private static final AttributeKey<Conn> CONN = AttributeKey.valueOf("tgbench.prod.conn");
 
     private final Corpus corpus;
     private final MockConfig config;
     private final Object lock = new Object();
     private final long[] firstDeliveredNs;
     private final long[] firstReplyNs;
+    private final long[] firstWebhookSentNs;
     private final int[] deliveries;
     private final int[] replies;
     private final Histogram latency = new Histogram(1, TimeUnit.HOURS.toNanos(24), 3);
+    private final Histogram ackLatency = new Histogram(1, TimeUnit.HOURS.toNanos(24), 3);
     private final ExecutorService ioExecutor;
+    private final WebhookPusher webhookPusher;
 
     private volatile Scenario scenario = Scenario.NONE;
     private volatile int updatesCount;
@@ -83,6 +86,10 @@ public final class RunState {
     private final LongAdder protocolErrors = new LongAdder();
     private final ConcurrentHashMap<String, LongAdder> httpVersions = new ConcurrentHashMap<>();
     private final LongAdder tlsHandshakes = new LongAdder();
+    private final LongAdder webhookSent = new LongAdder();
+    private final LongAdder webhookAckOk = new LongAdder();
+    private final LongAdder webhookNon200 = new LongAdder();
+    private final LongAdder webhookErrors = new LongAdder();
     private final LongAdder connectionsOpened = new LongAdder();
     private final LongAdder botConnectionsOpened = new LongAdder();
     private final AtomicInteger activeConnections = new AtomicInteger();
@@ -107,15 +114,17 @@ public final class RunState {
         int n = corpus.size();
         this.firstDeliveredNs = new long[n];
         this.firstReplyNs = new long[n];
+        this.firstWebhookSentNs = new long[n];
         this.deliveries = new int[n];
         this.replies = new int[n];
         this.ioExecutor =
                 Executors.newSingleThreadExecutor(
                         r -> {
-                            Thread t = new Thread(r, "mock-io");
+                            Thread t = new Thread(r, "prod-mock-io");
                             t.setDaemon(true);
                             return t;
                         });
+        this.webhookPusher = new WebhookPusher(this);
         reset(true);
     }
 
@@ -140,11 +149,6 @@ public final class RunState {
         this.boundPort = port;
     }
 
-    public void shutdown() {
-        cancelPending();
-        ioExecutor.shutdownNow();
-    }
-
     public Scenario scenario() {
         return scenario;
     }
@@ -154,6 +158,7 @@ public final class RunState {
     }
 
     public void reset(boolean clearScenario) {
+        webhookPusher.stop();
         cancelPending();
 
         synchronized (lock) {
@@ -162,6 +167,8 @@ public final class RunState {
     }
 
     public void applyScenario(Scenario next) {
+        webhookPusher.stop();
+
         synchronized (lock) {
             resetLocked(false);
             this.scenario = next;
@@ -176,11 +183,22 @@ public final class RunState {
 
         // Wake long polls so they can immediately see the new scenario.
         flushPending();
+
+        if (next.isWebhook() && !next.webhookUrl().isBlank() && updatesCount > 0) {
+            webhookPusher.start(next, corpus);
+        }
+    }
+
+    public void shutdown() {
+        webhookPusher.close();
+        cancelPending();
+        ioExecutor.shutdownNow();
     }
 
     private void resetLocked(boolean clearScenario) {
         Arrays.fill(firstDeliveredNs, -1L);
         Arrays.fill(firstReplyNs, -1L);
+        Arrays.fill(firstWebhookSentNs, -1L);
         Arrays.fill(deliveries, 0);
         Arrays.fill(replies, 0);
         firstUnacked = 0;
@@ -209,12 +227,14 @@ public final class RunState {
         sendAttempts = 0;
         uncorrelatedSends = 0;
         latency.reset();
+        ackLatency.reset();
         resetMetrics();
 
         if (clearScenario) {
             scenario = Scenario.NONE;
             updatesCount = 0;
         }
+
     }
 
     private void resetMetrics() {
@@ -228,6 +248,10 @@ public final class RunState {
         protocolErrors.reset();
         httpVersions.clear();
         tlsHandshakes.reset();
+        webhookSent.reset();
+        webhookAckOk.reset();
+        webhookNon200.reset();
+        webhookErrors.reset();
         connectionsOpened.reset();
         botConnectionsOpened.reset();
         maxActiveConnections.set(activeConnections.get());
@@ -477,9 +501,14 @@ public final class RunState {
                     if (index >= warmupUpdates) {
                         windowUniqueReplied++;
                         windowLastReplyNs = now;
+                        long origin = firstDeliveredNs[index];
 
-                        if (firstDeliveredNs[index] >= 0) {
-                            latency.recordValue(Math.max(0L, now - firstDeliveredNs[index]));
+                        if (origin < 0) {
+                            origin = firstWebhookSentNs[index];
+                        }
+
+                        if (origin >= 0) {
+                            latency.recordValue(Math.max(0L, now - origin));
                         }
                     }
                 }
@@ -564,6 +593,43 @@ public final class RunState {
         return scenarioHold > 0 ? scenarioHold : config.holdMaxSeconds();
     }
 
+    // ---- webhook pusher --------------------------------------------------
+
+    public void recordWebhookSent(int index) {
+        synchronized (lock) {
+            if (index < 0 || index >= updatesCount) {
+                return;
+            }
+
+            long now = System.nanoTime() - runStartNs;
+
+            if (firstWebhookSentNs[index] < 0) {
+                firstWebhookSentNs[index] = now;
+            }
+
+            webhookSent.increment();
+        }
+    }
+
+    public void recordWebhookAck(long nanos) {
+        synchronized (lock) {
+            ackLatency.recordValue(Math.max(0L, nanos));
+            webhookAckOk.increment();
+        }
+    }
+
+    public void recordWebhookNon200() {
+        webhookNon200.increment();
+    }
+
+    public void recordWebhookError() {
+        webhookErrors.increment();
+    }
+
+    public void recordWebhookInlineReply(int index) {
+        recordReply(index);
+    }
+
     // ---- pending long polls ---------------------------------------------
 
     public void addPending(PendingPoll poll) {
@@ -626,11 +692,19 @@ public final class RunState {
             sb.append(',');
 
             Json.key(sb, "latency_ns");
-            appendLatency(sb, false);
+            appendLatency(sb, latency, false);
             sb.append(',');
 
             Json.key(sb, "latency_ms");
-            appendLatency(sb, true);
+            appendLatency(sb, latency, true);
+            sb.append(',');
+
+            Json.key(sb, "ack_latency_ns");
+            appendLatency(sb, ackLatency, false);
+            sb.append(',');
+
+            Json.key(sb, "ack_latency_ms");
+            appendLatency(sb, ackLatency, true);
             sb.append(',');
 
             // HTTP request and connection counters.
@@ -640,6 +714,20 @@ public final class RunState {
 
             Json.key(sb, "connections");
             appendConnections(sb);
+            sb.append(',');
+
+            // Webhook delivery counters.
+            Json.key(sb, "webhook_sent");
+            sb.append(webhookSent.sum());
+            sb.append(',');
+            Json.key(sb, "webhook_ack_ok");
+            sb.append(webhookAckOk.sum());
+            sb.append(',');
+            Json.key(sb, "webhook_non_200");
+            sb.append(webhookNon200.sum());
+            sb.append(',');
+            Json.key(sb, "webhook_errors");
+            sb.append(webhookErrors.sum());
             sb.append(',');
 
             // Traffic and server identity.
@@ -663,6 +751,12 @@ public final class RunState {
             sb.append(',');
             Json.key(sb, "port");
             sb.append(boundPort > 0 ? boundPort : config.port());
+            sb.append(',');
+            Json.key(sb, "tls");
+            sb.append(config.tls());
+            sb.append(',');
+            Json.key(sb, "alpn");
+            Json.string(sb, config.alpn());
             sb.append(',');
             Json.key(sb, "corpus");
             Json.string(sb, config.corpusPath().toAbsolutePath().toString());
@@ -704,6 +798,18 @@ public final class RunState {
         sb.append(',');
         Json.key(sb, "warmupUpdates");
         sb.append(warmupUpdates);
+        sb.append(',');
+        Json.key(sb, "mode");
+        Json.string(sb, scenario.mode());
+        sb.append(',');
+        Json.key(sb, "webhookUrl");
+        Json.string(sb, scenario.webhookUrl());
+        sb.append(',');
+        Json.key(sb, "webhookConcurrency");
+        sb.append(scenario.webhookConcurrency());
+        sb.append(',');
+        Json.key(sb, "webhookTargetRps");
+        sb.append(scenario.webhookTargetRps());
         sb.append('}');
     }
 
@@ -823,18 +929,18 @@ public final class RunState {
         sb.append('}');
     }
 
-    private void appendLatency(StringBuilder sb, boolean millis) {
-        boolean empty = latency.getTotalCount() == 0;
+    private void appendLatency(StringBuilder sb, Histogram histogram, boolean millis) {
+        boolean empty = histogram.getTotalCount() == 0;
         sb.append('{');
-        appendPercentile(sb, "p50", empty ? 0 : latency.getValueAtPercentile(50), millis);
+        appendPercentile(sb, "p50", empty ? 0 : histogram.getValueAtPercentile(50), millis);
         sb.append(',');
-        appendPercentile(sb, "p90", empty ? 0 : latency.getValueAtPercentile(90), millis);
+        appendPercentile(sb, "p90", empty ? 0 : histogram.getValueAtPercentile(90), millis);
         sb.append(',');
-        appendPercentile(sb, "p95", empty ? 0 : latency.getValueAtPercentile(95), millis);
+        appendPercentile(sb, "p95", empty ? 0 : histogram.getValueAtPercentile(95), millis);
         sb.append(',');
-        appendPercentile(sb, "p99", empty ? 0 : latency.getValueAtPercentile(99), millis);
+        appendPercentile(sb, "p99", empty ? 0 : histogram.getValueAtPercentile(99), millis);
         sb.append(',');
-        appendPercentile(sb, "max", empty ? 0 : latency.getMaxValue(), millis);
+        appendPercentile(sb, "max", empty ? 0 : histogram.getMaxValue(), millis);
         sb.append('}');
     }
 
@@ -1009,7 +1115,8 @@ public final class RunState {
             Files.createDirectories(parent);
         }
 
-        try (BufferedWriter writer = Files.newBufferedWriter(path, StandardCharsets.UTF_8)) {
+        try (BufferedWriter writer =
+                Files.newBufferedWriter(path, StandardCharsets.UTF_8)) {
             writer.write("update_id,t_delivered_ns,t_first_reply_ns,deliveries,replies\n");
 
             for (int i = 0; i < count; i++) {

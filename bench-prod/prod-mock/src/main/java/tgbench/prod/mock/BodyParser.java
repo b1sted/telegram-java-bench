@@ -36,7 +36,12 @@ public final class BodyParser {
             double retryAfterRatio,
             int expectedSends,
             int holdMaxSeconds,
-            int warmupUpdates) {}
+            int warmupUpdates,
+            String mode,
+            String webhookUrl,
+            String secretToken,
+            int webhookConcurrency,
+            int webhookTargetRps) {}
 
     private record Raw(String raw, String decoded, boolean quoted) {}
 
@@ -71,6 +76,11 @@ public final class BodyParser {
         Long expected = findLong(body, "expectedSends");
         Long hold = findLong(body, "holdMaxSeconds");
         Long warmup = findLong(body, "warmupUpdates");
+        String mode = findString(body, "mode");
+        String webhookUrl = findString(body, "webhookUrl");
+        String secretToken = findString(body, "secretToken");
+        Long webhookConcurrency = findLong(body, "webhookConcurrency");
+        Long webhookTargetRps = findLong(body, "webhookTargetRps");
         return new ScenarioParams(
                 name == null ? "s1" : name,
                 updates == null ? 0 : updates.intValue(),
@@ -78,7 +88,12 @@ public final class BodyParser {
                 ratio == null ? 0.0 : ratio,
                 expected == null ? 0 : expected.intValue(),
                 hold == null ? 0 : hold.intValue(),
-                warmup == null ? 0 : warmup.intValue());
+                warmup == null ? 0 : warmup.intValue(),
+                mode == null ? "polling" : mode,
+                webhookUrl == null ? "" : webhookUrl,
+                secretToken == null ? "" : secretToken,
+                webhookConcurrency == null ? 64 : webhookConcurrency.intValue(),
+                webhookTargetRps == null ? 0 : webhookTargetRps.intValue());
     }
 
     /** Reads the {@code handled} counter posted to {@code /_control/done}. */
