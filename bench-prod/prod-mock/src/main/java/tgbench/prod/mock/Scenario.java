@@ -13,11 +13,12 @@ public record Scenario(
         String webhookUrl,
         String secretToken,
         int webhookConcurrency,
-        int webhookTargetRps) {
+        int webhookTargetRps,
+        long fileSizeBytes) {
 
     public static final Scenario NONE =
             new Scenario(
-                    "none", 0, 0, 0.0, 0, 0, 0, "polling", "", "", 64, 0);
+                    "none", 0, 0, 0.0, 0, 0, 0, "polling", "", "", 64, 0, 0);
 
     public Scenario {
         if (name == null || name.isBlank()) {
@@ -74,6 +75,9 @@ public record Scenario(
             webhookTargetRps = 0;
         }
 
+        if (fileSizeBytes < 0) {
+            fileSizeBytes = 0;
+        }
     }
 
     public boolean isWebhook() {

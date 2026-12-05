@@ -157,6 +157,19 @@ public final class RunState {
         return updatesCount;
     }
 
+    public long fileSizeBytes() {
+        long configured = scenario.fileSizeBytes();
+        return configured > 0 ? configured : 1_048_576L;
+    }
+
+    public byte[] corpusLine(int index) {
+        if (scenario.name().equals("w4") && scenario.fileSizeBytes() > 0) {
+            return corpus.lineWithDocument(index, scenario.fileSizeBytes());
+        }
+
+        return corpus.line(index);
+    }
+
     public void reset(boolean clearScenario) {
         webhookPusher.stop();
         cancelPending();
@@ -810,6 +823,9 @@ public final class RunState {
         sb.append(',');
         Json.key(sb, "webhookTargetRps");
         sb.append(scenario.webhookTargetRps());
+        sb.append(',');
+        Json.key(sb, "fileSizeBytes");
+        sb.append(scenario.fileSizeBytes());
         sb.append('}');
     }
 

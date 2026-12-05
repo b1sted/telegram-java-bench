@@ -8,17 +8,28 @@ import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.SimpleChannelInboundHandler;
 import io.netty.handler.codec.http.DefaultFullHttpResponse;
+import io.netty.handler.codec.http.DefaultHttpContent;
+import io.netty.handler.codec.http.DefaultHttpResponse;
+import io.netty.handler.codec.http.DefaultLastHttpContent;
 import io.netty.handler.codec.http.FullHttpRequest;
 import io.netty.handler.codec.http.FullHttpResponse;
 import io.netty.handler.codec.http.HttpHeaderNames;
+import io.netty.handler.codec.http.HttpResponse;
 import io.netty.handler.codec.http.HttpResponseStatus;
 import io.netty.handler.codec.http.HttpUtil;
 import io.netty.handler.codec.http.HttpVersion;
+import io.netty.handler.codec.http.LastHttpContent;
 import io.netty.handler.codec.http.QueryStringDecoder;
+import io.netty.handler.codec.http.multipart.Attribute;
+import io.netty.handler.codec.http.multipart.DefaultHttpDataFactory;
+import io.netty.handler.codec.http.multipart.FileUpload;
+import io.netty.handler.codec.http.multipart.HttpPostRequestDecoder;
+import io.netty.handler.codec.http.multipart.InterfaceHttpData;
 import io.netty.handler.codec.http2.Http2StreamFrameToHttpObjectCodec;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ScheduledFuture;
@@ -54,6 +65,7 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
             "{\"ok\":true,\"result\":[".getBytes(StandardCharsets.UTF_8);
     private static final byte[] UPDATES_SUFFIX = "]}".getBytes(StandardCharsets.UTF_8);
     private static final byte[] COMMA = ",".getBytes(StandardCharsets.UTF_8);
+    private static final byte[] STREAM_BYTES = new byte[64 * 1024];
 
     private static final boolean DEBUG = System.getenv("MOCK_DEBUG") != null;
 
@@ -109,6 +121,11 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
                 return;
             }
 
+            if (path.startsWith("/file/")) {
+                handleFileDownload(ctx, keepAlive, protocol);
+                return;
+            }
+
             if (!path.startsWith("/bot")) {
                 respondBytes(ctx, keepAlive, 404, NOT_FOUND);
                 return;
@@ -149,6 +166,8 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
                         respondBytes(ctx, keepAlive, 200, RESULT_TRUE);
                 case "getupdates" -> handleGetUpdates(ctx, request, keepAlive, true);
                 case "sendmessage" -> handleSendMessage(ctx, request, keepAlive);
+                case "getfile" -> handleGetFile(ctx, keepAlive);
+                case "senddocument" -> handleSendDocument(ctx, request, keepAlive);
                 default -> respondBytes(ctx, keepAlive, 404, NOT_FOUND);
             }
         } catch (Throwable t) {
@@ -277,11 +296,166 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
                 composite.addComponent(true, Unpooled.wrappedBuffer(COMMA));
             }
 
-            composite.addComponent(true, Unpooled.wrappedBuffer(state.corpus().line(i)));
+            composite.addComponent(true, Unpooled.wrappedBuffer(state.corpusLine(i)));
         }
 
         composite.addComponent(true, Unpooled.wrappedBuffer(UPDATES_SUFFIX));
         return composite;
+    }
+
+    private void handleGetFile(ChannelHandlerContext ctx, boolean keepAlive) {
+        long size = state.fileSizeBytes();
+        String id = "prod-file-" + size;
+        StringBuilder sb = new StringBuilder(256);
+        sb.append("{\"ok\":true,\"result\":{");
+        Json.key(sb, "file_id");
+        Json.string(sb, id);
+        sb.append(',');
+        Json.key(sb, "file_unique_id");
+        Json.string(sb, "prod-unique-" + size);
+        sb.append(',');
+        Json.key(sb, "file_size");
+        sb.append(size);
+        sb.append(',');
+        Json.key(sb, "file_path");
+        Json.string(sb, "documents/bench-" + size + ".bin");
+        sb.append("}}");
+        respondBytes(ctx, keepAlive, 200, sb.toString().getBytes(StandardCharsets.UTF_8));
+    }
+
+    private void handleFileDownload(
+            ChannelHandlerContext ctx, boolean keepAlive, String protocol) {
+        state.recordBotRequest(ctx.channel(), "file", "none", protocol, 0);
+        long total = state.fileSizeBytes();
+        HttpResponse response =
+                new DefaultHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.OK);
+        response.headers().set(HttpHeaderNames.CONTENT_TYPE, "application/octet-stream");
+        response.headers().set(HttpHeaderNames.CONTENT_LENGTH, total);
+        HttpUtil.setKeepAlive(response, keepAlive);
+        ctx.write(response);
+
+        long remaining = total;
+
+        if (remaining == 0) {
+            ChannelFuture future = ctx.writeAndFlush(LastHttpContent.EMPTY_LAST_CONTENT);
+            state.inFlightEnd();
+
+            if (!keepAlive) {
+                future.addListener(ChannelFutureListener.CLOSE);
+            }
+
+            return;
+        }
+
+        while (remaining > 0) {
+            int chunkSize = (int) Math.min(remaining, STREAM_BYTES.length);
+            ByteBuf chunk = Unpooled.wrappedBuffer(STREAM_BYTES, 0, chunkSize);
+            state.addBytesOut(chunkSize);
+            remaining -= chunkSize;
+
+            if (remaining == 0) {
+                ChannelFuture future =
+                        ctx.writeAndFlush(new DefaultLastHttpContent(chunk));
+                state.inFlightEnd();
+
+                if (!keepAlive) {
+                    future.addListener(ChannelFutureListener.CLOSE);
+                }
+            } else {
+                ctx.writeAndFlush(new DefaultHttpContent(chunk));
+            }
+        }
+    }
+
+    private void handleSendDocument(
+            ChannelHandlerContext ctx, FullHttpRequest request, boolean keepAlive) {
+        HttpPostRequestDecoder decoder;
+
+        try {
+            decoder =
+                    new HttpPostRequestDecoder(
+                            new DefaultHttpDataFactory(DefaultHttpDataFactory.MINSIZE), request);
+        } catch (Throwable t) {
+            state.recordProtocolError();
+            respondBytes(ctx, keepAlive, 400, BAD_REQUEST);
+            return;
+        }
+
+        long chatId = Long.MIN_VALUE;
+        String caption = null;
+        long fileSize = 0;
+
+        try {
+            List<InterfaceHttpData> parts = decoder.getBodyHttpDatas();
+
+            for (InterfaceHttpData part : parts) {
+                if (part.getHttpDataType() == InterfaceHttpData.HttpDataType.Attribute) {
+                    Attribute attribute = (Attribute) part;
+                    String name = attribute.getName();
+
+                    if (name.equals("chat_id")) {
+                        chatId = Long.parseLong(attribute.getValue().trim());
+                    } else if (name.equals("caption")) {
+                        caption = attribute.getValue();
+                    }
+                } else if (part.getHttpDataType() == InterfaceHttpData.HttpDataType.FileUpload) {
+                    FileUpload upload = (FileUpload) part;
+                    fileSize = upload.length();
+                }
+            }
+        } catch (Throwable t) {
+            state.recordProtocolError();
+            respondBytes(ctx, keepAlive, 400, BAD_REQUEST);
+            return;
+        } finally {
+            decoder.destroy();
+        }
+
+        if (chatId == Long.MIN_VALUE) {
+            state.recordProtocolError();
+            respondBytes(ctx, keepAlive, 400, BAD_REQUEST);
+            return;
+        }
+
+        state.recordSendAttempt();
+
+        int index = state.correlate(caption);
+        state.recordReply(index);
+        int messageId = state.nextMessageId();
+        byte[] body = sendDocumentResult(messageId, chatId, caption, fileSize);
+        respondBytes(ctx, keepAlive, 200, body);
+    }
+
+    private static byte[] sendDocumentResult(
+            int messageId, long chatId, String caption, long fileSize) {
+        StringBuilder sb = new StringBuilder(256);
+        sb.append("{\"ok\":true,\"result\":{\"message_id\":").append(messageId);
+        sb.append(",\"date\":").append(System.currentTimeMillis() / 1_000L);
+        sb.append(",\"chat\":{\"id\":")
+                .append(chatId)
+                .append(",\"type\":\"")
+                .append(chatId < 0 ? "group" : "private")
+                .append("\"}");
+
+        if (caption != null) {
+            sb.append(",\"caption\":");
+            Json.string(sb, caption);
+        }
+
+        sb.append(",\"document\":{");
+        Json.key(sb, "file_id");
+        Json.string(sb, "upload-" + fileSize);
+        sb.append(',');
+        Json.key(sb, "file_unique_id");
+        Json.string(sb, "upload-unique-" + fileSize);
+        sb.append(',');
+        Json.key(sb, "file_name");
+        Json.string(sb, "bench-upload.bin");
+        sb.append(',');
+        Json.key(sb, "file_size");
+        sb.append(fileSize);
+        sb.append("}}}");
+        return sb.toString().getBytes(StandardCharsets.UTF_8);
     }
 
     private void handleSendMessage(
@@ -428,7 +602,8 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
                         params.webhookUrl(),
                         params.secretToken(),
                         params.webhookConcurrency(),
-                        params.webhookTargetRps());
+                        params.webhookTargetRps(),
+                        params.fileSizeBytes());
         state.applyScenario(scenario);
 
         StringBuilder sb = new StringBuilder(256);
