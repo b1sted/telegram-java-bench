@@ -45,6 +45,7 @@ public final class RunState {
     private final Histogram latency = new Histogram(1, TimeUnit.HOURS.toNanos(24), 3);
     private final Histogram ackLatency = new Histogram(1, TimeUnit.HOURS.toNanos(24), 3);
     private final ExecutorService ioExecutor;
+    private final RateLimiter rateLimiter = new RateLimiter();
     private final WebhookPusher webhookPusher;
 
     private volatile Scenario scenario = Scenario.NONE;
@@ -86,6 +87,7 @@ public final class RunState {
     private final LongAdder protocolErrors = new LongAdder();
     private final ConcurrentHashMap<String, LongAdder> httpVersions = new ConcurrentHashMap<>();
     private final LongAdder tlsHandshakes = new LongAdder();
+    private final LongAdder rateLimited429 = new LongAdder();
     private final LongAdder webhookSent = new LongAdder();
     private final LongAdder webhookAckOk = new LongAdder();
     private final LongAdder webhookNon200 = new LongAdder();
@@ -192,6 +194,7 @@ public final class RunState {
             this.warmupUpdates = Math.min(Math.max(0, next.warmupUpdates()), updatesCount);
             this.firstUnacked = 0;
             this.runStartNs = System.nanoTime();
+            rateLimiter.configure(next);
         }
 
         // Wake long polls so they can immediately see the new scenario.
@@ -248,6 +251,7 @@ public final class RunState {
             updatesCount = 0;
         }
 
+        rateLimiter.configure(scenario);
     }
 
     private void resetMetrics() {
@@ -261,6 +265,7 @@ public final class RunState {
         protocolErrors.reset();
         httpVersions.clear();
         tlsHandshakes.reset();
+        rateLimited429.reset();
         webhookSent.reset();
         webhookAckOk.reset();
         webhookNon200.reset();
@@ -643,6 +648,18 @@ public final class RunState {
         recordReply(index);
     }
 
+    // ---- rate limiting ---------------------------------------------------
+
+    public int tryAcquireRateLimit(long chatId) {
+        int retryAfter = rateLimiter.acquire(chatId);
+
+        if (retryAfter > 0) {
+            rateLimited429.increment();
+        }
+
+        return retryAfter;
+    }
+
     // ---- pending long polls ---------------------------------------------
 
     public void addPending(PendingPoll poll) {
@@ -826,6 +843,18 @@ public final class RunState {
         sb.append(',');
         Json.key(sb, "fileSizeBytes");
         sb.append(scenario.fileSizeBytes());
+        sb.append(',');
+        Json.key(sb, "rateLimitGlobalPerSec");
+        sb.append(scenario.rateLimitGlobalPerSec());
+        sb.append(',');
+        Json.key(sb, "rateLimitPerChatPerSec");
+        sb.append(scenario.rateLimitPerChatPerSec());
+        sb.append(',');
+        Json.key(sb, "rateLimitBurst");
+        sb.append(scenario.rateLimitBurst());
+        sb.append(',');
+        Json.key(sb, "retryAfterSec");
+        sb.append(scenario.retryAfterSec());
         sb.append('}');
     }
 
@@ -1015,6 +1044,9 @@ public final class RunState {
         sb.append(',');
         Json.key(sb, "protocol_errors");
         sb.append(protocolErrors.sum());
+        sb.append(',');
+        Json.key(sb, "rate_limited_429");
+        sb.append(rateLimited429.sum());
         sb.append(',');
         Json.key(sb, "tls_handshakes");
         sb.append(tlsHandshakes.sum());

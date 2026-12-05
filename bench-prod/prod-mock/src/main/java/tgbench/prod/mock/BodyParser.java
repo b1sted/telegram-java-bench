@@ -42,7 +42,11 @@ public final class BodyParser {
             String secretToken,
             int webhookConcurrency,
             int webhookTargetRps,
-            long fileSizeBytes) {}
+            long fileSizeBytes,
+            int rateLimitGlobalPerSec,
+            int rateLimitPerChatPerSec,
+            int rateLimitBurst,
+            int retryAfterSec) {}
 
     private record Raw(String raw, String decoded, boolean quoted) {}
 
@@ -83,6 +87,10 @@ public final class BodyParser {
         Long webhookConcurrency = findLong(body, "webhookConcurrency");
         Long webhookTargetRps = findLong(body, "webhookTargetRps");
         Long fileSizeBytes = findLong(body, "fileSizeBytes");
+        Long rateGlobal = findLong(body, "rateLimitGlobalPerSec");
+        Long rateChat = findLong(body, "rateLimitPerChatPerSec");
+        Long rateBurst = findLong(body, "rateLimitBurst");
+        Long retryAfter = findLong(body, "retryAfterSec");
         return new ScenarioParams(
                 name == null ? "s1" : name,
                 updates == null ? 0 : updates.intValue(),
@@ -96,7 +104,11 @@ public final class BodyParser {
                 secretToken == null ? "" : secretToken,
                 webhookConcurrency == null ? 64 : webhookConcurrency.intValue(),
                 webhookTargetRps == null ? 0 : webhookTargetRps.intValue(),
-                fileSizeBytes == null ? 0 : fileSizeBytes);
+                fileSizeBytes == null ? 0 : fileSizeBytes,
+                rateGlobal == null ? 0 : rateGlobal.intValue(),
+                rateChat == null ? 0 : rateChat.intValue(),
+                rateBurst == null ? 0 : rateBurst.intValue(),
+                retryAfter == null ? 1 : retryAfter.intValue());
     }
 
     /** Reads the {@code handled} counter posted to {@code /_control/done}. */
