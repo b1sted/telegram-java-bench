@@ -109,7 +109,7 @@ public final class WebhookPusher {
     }
 
     /** Starts a new push generation for the scenario. */
-    public void start(Scenario scenario, Corpus corpus) {
+    public void start(Scenario scenario) {
         stop();
 
         URI target;
@@ -250,7 +250,7 @@ public final class WebhookPusher {
                                             HttpVersion.HTTP_1_1,
                                             HttpMethod.POST,
                                             path,
-                                            Unpooled.wrappedBuffer(state.corpus().line(index)));
+                                            Unpooled.wrappedBuffer(state.corpusLine(index)));
                             request.headers()
                                     .set(HttpHeaderNames.HOST, hostHeader(target))
                                     .set(HttpHeaderNames.CONTENT_TYPE, "application/json")
