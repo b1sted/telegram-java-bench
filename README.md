@@ -48,8 +48,9 @@ The contestants are [TelegramBots](https://github.com/rubenlagus/TelegramBots)
 `10.4.0` and [Telebof](https://github.com/natanimn/telebof) `2.3.0`. A baseline
 built directly on `java.net.http.HttpClient` + Jackson is measured alongside
 them to show the ceiling of the bare JDK. The `research/` directory also reviews
-[TeleightBots](https://github.com/Teleight/TeleightBots) `1.3.0`, which is not
-part of the main matrix because it requires JDK 25.
+[TeleightBots](https://github.com/Teleight/TeleightBots) `1.3.0`. It is not part
+of the main matrix primarily because it has not been updated since May 2026 and
+looks abandoned; it also requires JDK 25.
 
 <p align="center">
   <img src="bench-prod/analysis/plots/w3_tls_h2_throughput.png" alt="Outbound throughput over HTTP/1.1, HTTPS/1.1 and HTTPS/2" width="760">

@@ -49,7 +49,9 @@
 измеряется baseline на `java.net.http.HttpClient` + Jackson — он нужен не для
 того, чтобы «победить» библиотеки, а чтобы показать потолок голого JDK.
 В `research/` также разобрана [TeleightBots](https://github.com/Teleight/TeleightBots)
-`1.3.0`: она не входит в основную матрицу, потому что требует JDK 25.
+`1.3.0`. Она не входит в основную матрицу прежде всего потому, что не
+обновлялась с мая 2026 года и выглядит заброшенной; кроме того, она требует
+JDK 25.
 
 <p align="center">
   <img src="bench-prod/analysis/plots/w3_tls_h2_throughput.png" alt="Пропускная способность отправки через HTTP/1.1, HTTPS/1.1 и HTTPS/2" width="760">
