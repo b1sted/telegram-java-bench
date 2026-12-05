@@ -1,0 +1,8 @@
+bot,http_protocol,tls,transport,mock_send_delay_ms,send_count,concurrency,runs_valid,runs_total,throughput_window_median,throughput_window_cv,http_h1_median,http_h2_median,tls_handshakes_median,unstable
+baseline,h1,False,HTTP/1.1,0,20000,64,1,1,47430.814,0.0,20000.0,0.0,0.0,False
+baseline,h1,False,HTTP/1.1,30,10000,64,1,1,2072.674,0.0,10000.0,0.0,0.0,False
+baseline,h1,True,HTTPS/1.1,0,20000,64,1,1,31169.083,0.0,20000.0,0.0,79.0,False
+baseline,h1,True,HTTPS/1.1,30,10000,64,1,1,2064.848,0.0,10000.0,0.0,119.0,False
+baseline,h2,True,HTTPS/H2,0,20000,5,1,1,13058.354,0.0,0.0,20000.0,31.0,False
+baseline,h2,True,HTTPS/H2,0,20000,64,1,1,13034.923,0.0,0.0,20000.0,88.0,False
+baseline,h2,True,HTTPS/H2,30,10000,64,1,1,2075.087,0.0,0.0,10000.0,116.0,False

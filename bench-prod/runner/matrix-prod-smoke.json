@@ -34,11 +34,12 @@
       "webhook_engine": "javalin",
       "webhook_ack_mode": "async",
       "threads": 16,
-      "webhook_concurrency": 32,
-      "updates": 800,
-      "warmup": 100,
+      "webhook_concurrency": 64,
+      "updates": 10000,
+      "warmup": 1000,
       "runs": 1,
-      "timeout_sec": 60
+      "timeout_sec": 60,
+      "timeout_factor": 1.0
     },
     {
       "bot": "pengrad",
@@ -47,11 +48,12 @@
       "webhook_engine": "netty",
       "webhook_ack_mode": "async",
       "threads": 16,
-      "webhook_concurrency": 32,
-      "updates": 800,
-      "warmup": 100,
+      "webhook_concurrency": 64,
+      "updates": 10000,
+      "warmup": 1000,
       "runs": 1,
-      "timeout_sec": 60
+      "timeout_sec": 60,
+      "timeout_factor": 1.0
     },
     {
       "bot": "baseline",
@@ -60,11 +62,12 @@
       "webhook_engine": "javalin",
       "webhook_ack_mode": "reply",
       "threads": 16,
-      "webhook_concurrency": 16,
-      "updates": 800,
-      "warmup": 100,
+      "webhook_concurrency": 32,
+      "updates": 10000,
+      "warmup": 1000,
       "runs": 1,
-      "timeout_sec": 60
+      "timeout_sec": 60,
+      "timeout_factor": 1.0
     },
     {
       "bot": "telegrambots",
@@ -73,11 +76,12 @@
       "webhook_engine": "javalin",
       "webhook_ack_mode": "reply",
       "threads": 8,
-      "webhook_concurrency": 16,
-      "updates": 800,
-      "warmup": 100,
+      "webhook_concurrency": 32,
+      "updates": 10000,
+      "warmup": 1000,
       "runs": 1,
-      "timeout_sec": 90
+      "timeout_sec": 90,
+      "timeout_factor": 1.0
     },
     {
       "bot": "baseline",
@@ -85,13 +89,15 @@
       "scenario": "w3",
       "http_protocol": "h1",
       "tls": false,
-      "send_count": 800,
+      "send_count": 20000,
       "send_mode": "async",
-      "concurrency": 32,
+      "concurrency": 64,
       "mock_send_delay_ms": 0,
-      "warmup": 100,
+      "warmup": 2000,
       "runs": 1,
-      "timeout_sec": 60
+      "timeout_sec": 60,
+      "tag": "conc64",
+      "timeout_factor": 1.0
     },
     {
       "bot": "baseline",
@@ -99,13 +105,15 @@
       "scenario": "w3",
       "http_protocol": "h1",
       "tls": true,
-      "send_count": 800,
+      "send_count": 20000,
       "send_mode": "async",
-      "concurrency": 32,
+      "concurrency": 64,
       "mock_send_delay_ms": 0,
-      "warmup": 100,
+      "warmup": 2000,
       "runs": 1,
-      "timeout_sec": 60
+      "timeout_sec": 60,
+      "tag": "conc64",
+      "timeout_factor": 1.0
     },
     {
       "bot": "baseline",
@@ -113,13 +121,31 @@
       "scenario": "w3",
       "http_protocol": "h2",
       "tls": true,
-      "send_count": 800,
+      "send_count": 20000,
       "send_mode": "async",
-      "concurrency": 32,
+      "concurrency": 64,
       "mock_send_delay_ms": 0,
-      "warmup": 100,
+      "warmup": 2000,
       "runs": 1,
-      "timeout_sec": 60
+      "timeout_sec": 60,
+      "tag": "conc64",
+      "timeout_factor": 1.0
+    },
+    {
+      "bot": "baseline",
+      "mode": "prod",
+      "scenario": "w3",
+      "http_protocol": "h2",
+      "tls": true,
+      "send_count": 20000,
+      "send_mode": "async",
+      "concurrency": 5,
+      "mock_send_delay_ms": 0,
+      "warmup": 2000,
+      "runs": 1,
+      "timeout_sec": 60,
+      "tag": "conc5",
+      "timeout_factor": 1.0
     },
     {
       "bot": "baseline",
@@ -127,13 +153,15 @@
       "scenario": "w3",
       "http_protocol": "h1",
       "tls": false,
-      "send_count": 400,
+      "send_count": 10000,
       "send_mode": "async",
-      "concurrency": 32,
+      "concurrency": 64,
       "mock_send_delay_ms": 30,
-      "warmup": 50,
+      "warmup": 1000,
       "runs": 1,
-      "timeout_sec": 90
+      "timeout_sec": 90,
+      "tag": "conc64",
+      "timeout_factor": 1.0
     },
     {
       "bot": "baseline",
@@ -141,13 +169,15 @@
       "scenario": "w3",
       "http_protocol": "h1",
       "tls": true,
-      "send_count": 400,
+      "send_count": 10000,
       "send_mode": "async",
-      "concurrency": 32,
+      "concurrency": 64,
       "mock_send_delay_ms": 30,
-      "warmup": 50,
+      "warmup": 1000,
       "runs": 1,
-      "timeout_sec": 90
+      "timeout_sec": 90,
+      "tag": "conc64",
+      "timeout_factor": 1.0
     },
     {
       "bot": "baseline",
@@ -155,13 +185,15 @@
       "scenario": "w3",
       "http_protocol": "h2",
       "tls": true,
-      "send_count": 400,
+      "send_count": 10000,
       "send_mode": "async",
-      "concurrency": 32,
+      "concurrency": 64,
       "mock_send_delay_ms": 30,
-      "warmup": 50,
+      "warmup": 1000,
       "runs": 1,
-      "timeout_sec": 90
+      "timeout_sec": 90,
+      "tag": "conc64",
+      "timeout_factor": 1.0
     },
     {
       "bot": "baseline",
@@ -169,15 +201,16 @@
       "scenario": "w4",
       "webhook_engine": "javalin",
       "webhook_ack_mode": "async",
-      "threads": 16,
-      "webhook_concurrency": 8,
+      "threads": 32,
+      "webhook_concurrency": 32,
       "file_op": "download",
       "file_size_bytes": 102400,
       "file_mode": "stream",
-      "updates": 40,
+      "updates": 100,
       "warmup": 0,
       "runs": 1,
-      "timeout_sec": 120
+      "timeout_sec": 120,
+      "timeout_factor": 1.0
     },
     {
       "bot": "baseline",
@@ -185,15 +218,16 @@
       "scenario": "w4",
       "webhook_engine": "javalin",
       "webhook_ack_mode": "async",
-      "threads": 16,
-      "webhook_concurrency": 8,
+      "threads": 32,
+      "webhook_concurrency": 32,
       "file_op": "download",
       "file_size_bytes": 5242880,
       "file_mode": "bytes",
-      "updates": 20,
+      "updates": 60,
       "warmup": 0,
       "runs": 1,
-      "timeout_sec": 180
+      "timeout_sec": 180,
+      "timeout_factor": 1.0
     },
     {
       "bot": "baseline",
@@ -202,14 +236,15 @@
       "webhook_engine": "javalin",
       "webhook_ack_mode": "async",
       "threads": 16,
-      "webhook_concurrency": 8,
+      "webhook_concurrency": 16,
       "file_op": "download",
       "file_size_bytes": 20971520,
       "file_mode": "stream",
-      "updates": 10,
+      "updates": 30,
       "warmup": 0,
       "runs": 1,
-      "timeout_sec": 240
+      "timeout_sec": 240,
+      "timeout_factor": 1.0
     },
     {
       "bot": "baseline",
@@ -217,53 +252,67 @@
       "scenario": "w4",
       "webhook_engine": "javalin",
       "webhook_ack_mode": "async",
-      "threads": 16,
-      "webhook_concurrency": 8,
+      "threads": 32,
+      "webhook_concurrency": 32,
       "file_op": "upload",
       "file_size_bytes": 5242880,
       "file_mode": "stream",
-      "updates": 10,
+      "updates": 60,
       "warmup": 0,
       "runs": 1,
-      "timeout_sec": 180
+      "timeout_sec": 180,
+      "timeout_factor": 1.0
     },
     {
       "bot": "baseline",
       "mode": "prod",
       "scenario": "w5",
       "rate_limit_mode": "none",
-      "send_count": 300,
+      "send_count": 1200,
       "rate_limit_global_mock": 100,
       "rate_limit_burst": 100,
       "retry_after_sec": 1,
       "runs": 1,
-      "timeout_sec": 90
+      "timeout_sec": 90,
+      "warmup": 100,
+      "rate_limit_per_chat_mock": 1,
+      "rate_global": 0,
+      "rate_per_chat": 0,
+      "timeout_factor": 1.0
     },
     {
       "bot": "baseline",
       "mode": "prod",
       "scenario": "w5",
       "rate_limit_mode": "reactive",
-      "send_count": 300,
+      "send_count": 1200,
       "rate_limit_global_mock": 100,
       "rate_limit_burst": 100,
       "retry_after_sec": 1,
       "runs": 1,
-      "timeout_sec": 180
+      "timeout_sec": 180,
+      "warmup": 100,
+      "rate_limit_per_chat_mock": 1,
+      "rate_global": 0,
+      "rate_per_chat": 0,
+      "timeout_factor": 1.0
     },
     {
       "bot": "baseline",
       "mode": "prod",
       "scenario": "w5",
       "rate_limit_mode": "proactive",
-      "send_count": 300,
+      "send_count": 1200,
       "rate_global": 80,
-      "rate_per_chat": 0,
+      "rate_per_chat": 1,
       "rate_limit_global_mock": 100,
       "rate_limit_burst": 100,
       "retry_after_sec": 1,
       "runs": 1,
-      "timeout_sec": 180
+      "timeout_sec": 180,
+      "warmup": 100,
+      "rate_limit_per_chat_mock": 1,
+      "timeout_factor": 1.0
     }
   ]
 }

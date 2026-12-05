@@ -575,18 +575,48 @@ def derive(entry, matrix):
 
 
 def expected_seconds(entry):
+    scenario = entry["scenario"]
+
     if entry.get("timeout_sec"):
         return float(entry["timeout_sec"])
-    scenario = entry["scenario"]
+
     if scenario in WEBHOOK_SCENARIOS:
         per_update_ms = max(0.05, entry["mock_send_delay_ms"] + entry["db_delay"])
         parallel = max(1, entry["webhook_concurrency"])
-        return 10.0 + entry["updates"] * per_update_ms / 1000.0 / parallel * 3.0
-    parallel = max(1, entry["concurrency"] or (entry["threads"] if isinstance(entry["threads"], int) else 1))
+        # The keep-alive pusher is much faster than any bot, but JVM startup,
+        # JIT and the 250 ms halt delay still need a floor. Keep the estimate
+        # generous enough that a slow-but-correct bot is not killed early.
+        return 20.0 + entry["updates"] * per_update_ms / 1000.0 / parallel * 3.0
+
+    parallel = max(
+        1,
+        entry["concurrency"]
+        or (entry["threads"] if isinstance(entry["threads"], int) else 1),
+    )
     base = 10.0 + entry["send_count"] * (entry["mock_send_delay_ms"] + 1.0) / 1000.0 / parallel
-    if scenario == "w5" and entry["rate_limit_mode"] != "proactive":
-        rate = entry["rate_global"] or entry["rate_limit_global_mock"] or 100
-        base += entry["send_count"] / max(1, rate) * max(1, entry["retry_after_sec"])
+
+    if scenario == "w5":
+        if entry["rate_limit_mode"] == "proactive":
+            global_rate = entry["rate_global"]
+            chat_rate = entry["rate_per_chat"]
+        else:
+            global_rate = entry["rate_limit_global_mock"]
+            chat_rate = entry["rate_limit_per_chat_mock"]
+
+        global_rate = global_rate or 0
+        chat_rate = chat_rate or 0
+        rates = []
+
+        if global_rate > 0:
+            rates.append(float(global_rate))
+
+        if chat_rate > 0:
+            # RateLimitWorkload spreads messages over 50 chats.
+            rates.append(float(chat_rate) * 50.0)
+
+        effective = min(rates) if rates else 100.0
+        base += entry["send_count"] / max(1.0, effective) * max(1, entry["retry_after_sec"])
+
     return base
 
 
@@ -849,6 +879,7 @@ def run_one(entry, matrix, out_dir, *, pin=True, cpu_map=None,
     timed_out = False
     early_exit = False
     oom_abort = False
+    telebof_race = False
     setup_error = None
     exit_code = None
     stats = {}
@@ -886,6 +917,18 @@ def run_one(entry, matrix, out_dir, *, pin=True, cpu_map=None,
 
         bot_log = out_dir / "bot.log"
         timeout_sec = expected_seconds(entry) * entry["timeout_factor"]
+        # Telebof 2.3.0 has a shared mutable Request.Builder race (#21). Under a
+        # multithreaded webhook it can lose or duplicate updates and then never
+        # reach the expected count. Do not let such an expected-invalid point
+        # sit on the full timeout; bound it so the matrix keeps moving.
+        telebof_race = (entry["bot"] == "telebof"
+                        and entry["scenario"] in ("w1", "w2", "w4"))
+        if telebof_race:
+            # w1/w2 should fail fast on lost updates; w4 may legitimately need
+            # more time for 20 MB files, but still must not sit on a 5-minute
+            # generic timeout.
+            cap = 90.0 if entry["scenario"] in ("w1", "w2") else 120.0
+            timeout_sec = min(timeout_sec, cap)
         deadline = time.time() + timeout_sec
         bot_exited_at = None
         oom_seen_at = None
@@ -1002,6 +1045,8 @@ def run_one(entry, matrix, out_dir, *, pin=True, cpu_map=None,
         reasons.append(f"setup: {setup_error}")
     if timed_out:
         reasons.append("timeout")
+        if telebof_race:
+            reasons.append("telebof_race_expected")
     if early_exit:
         reasons.append("bot_exited_scenario_incomplete")
     if exit_code is not None and exit_code != 0:
@@ -1428,6 +1473,11 @@ def cmd_calibrate_webhook(args):
             f"# WebhookPusher calibration\n\n"
             f"mock CPUs: `{system_cpus}`; load CPUs: `{load_cpus}`\n\n"
             f"```\n{text.strip()}\n```\n")
+        output = Path(args.output)
+        if not output.is_absolute():
+            output = ROOT / output
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(text)
         return 0 if result.returncode == 0 else result.returncode
     finally:
         proc.terminate()
@@ -1489,6 +1539,8 @@ def main(argv=None):
     cal_parser.add_argument("--webhook-target-rps", type=int, default=0)
     cal_parser.add_argument("--tls", action="store_true")
     cal_parser.add_argument("--results", default="results/webhook-calibration")
+    cal_parser.add_argument("--output", default="results/calibration-webhook.txt",
+                            help="also write the calibration output to this file")
     cal_parser.set_defaults(func=cmd_calibrate_webhook)
 
     args = parser.parse_args(argv)

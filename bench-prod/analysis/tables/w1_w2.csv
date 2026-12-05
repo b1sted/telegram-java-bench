@@ -1,0 +1,5 @@
+bot,webhook_engine_label,webhook_ack_mode,scenario,webhook_concurrency,updates,warmup,runs_valid,runs_total,throughput_window_median,throughput_window_cv,ack_p95_ms_median,webhook_ack_ok_median,webhook_errors_median,lost_median,duplicates_median,unstable
+baseline,javalin,async,w1,64,10000,1000,1,1,8847.903,0.0,11.263999,10000.0,0.0,0.0,0.0,False
+pengrad,netty,async,w1,64,10000,1000,1,1,8594.672,0.0,15.753215,10000.0,0.0,0.0,0.0,False
+baseline,javalin,reply,w2,32,10000,1000,1,1,15938.304,0.0,4.222975,10000.0,0.0,0.0,0.0,False
+telegrambots,telegrambots,reply,w2,32,10000,1000,1,1,10125.32,0.0,7.245823,10000.0,0.0,0.0,0.0,False
