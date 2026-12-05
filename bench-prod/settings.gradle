@@ -10,3 +10,5 @@ include 'webhook-pengrad'
 include 'webhook-telebof'
 
 include 'prod-baseline'
+include 'prod-telegrambots'
+include 'prod-pengrad'
