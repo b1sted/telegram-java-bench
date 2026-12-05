@@ -1,0 +1,18 @@
+# Gradle build artifacts
+.gradle/
+build/
+*/build/
+
+# Local benchmark outputs
+results/
+
+# Generated TLS material
+certs/*.key
+certs/*.crt
+certs/*.p12
+certs/*.csr
+certs/*.srl
+certs/*.ext
+
+# Local logs
+*.log

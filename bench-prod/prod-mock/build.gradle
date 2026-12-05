@@ -1,0 +1,24 @@
+plugins {
+    id 'application'
+}
+
+dependencies {
+    implementation 'io.netty:netty-codec-http:4.1.115.Final'
+    implementation 'io.netty:netty-codec-http2:4.1.115.Final'
+    implementation 'io.netty:netty-handler:4.1.115.Final'
+    implementation 'io.netty:netty-transport-native-epoll:4.1.115.Final:linux-x86_64'
+    implementation 'io.netty:netty-transport-native-epoll:4.1.115.Final:linux-aarch_64'
+    implementation 'org.hdrhistogram:HdrHistogram:2.1.12'
+
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+}
+
+application {
+    mainClass = 'tgbench.prod.mock.MockServer'
+    applicationName = 'prod-mock'
+}
+
+tasks.named('run') {
+    standardOutput = System.out
+    errorOutput = System.err
+}
