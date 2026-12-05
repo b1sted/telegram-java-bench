@@ -201,7 +201,7 @@ public final class RunState {
         flushPending();
 
         if (next.isWebhook() && !next.webhookUrl().isBlank() && updatesCount > 0) {
-            webhookPusher.start(next, corpus);
+            webhookPusher.start(next);
         }
     }
 
