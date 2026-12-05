@@ -9,7 +9,7 @@ public final class WebhookServers {
 
         return switch (engine) {
             case "javalin" -> new JavalinWebhookServer(config, handler);
-            case "tomcat" -> new TomcatWebhookServer(config, handler, false);
+            case "tomcat" -> new TomcatWebhookServer(config, handler, config.virtualThreads());
             case "tomcat-vt" -> new TomcatWebhookServer(config, handler, true);
             case "netty" -> new NettyWebhookServer(config, handler);
             default -> throw new IllegalArgumentException("unknown WEBHOOK_ENGINE=" + engine);

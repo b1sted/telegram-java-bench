@@ -159,7 +159,7 @@ public final class Metrics {
         long gcTimeWindowMs = Math.max(0L, gcTimeTotalMs - windowStartGcTimeMs);
         int eventsInWindow = Math.max(0, eventsTotal - config.warmup());
         int sendsInWindow =
-                config.isW1() ? 0 : Math.min(eventsInWindow, Math.max(0, handled - config.warmup()));
+                Math.min(eventsInWindow, Math.max(0, handled - config.warmup()));
         double wallMs = (endNs - windowStartNs) / 1_000_000.0;
         double throughputWindow =
                 eventsInWindow > 0 && wallMs > 0 ? eventsInWindow * 1000.0 / wallMs : 0.0;
