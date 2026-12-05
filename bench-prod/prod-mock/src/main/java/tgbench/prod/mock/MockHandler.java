@@ -423,7 +423,12 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
                         params.retryAfterRatio(),
                         params.expectedSends(),
                         params.holdMaxSeconds(),
-                        params.warmupUpdates());
+                        params.warmupUpdates(),
+                        params.mode(),
+                        params.webhookUrl(),
+                        params.secretToken(),
+                        params.webhookConcurrency(),
+                        params.webhookTargetRps());
         state.applyScenario(scenario);
 
         StringBuilder sb = new StringBuilder(256);
@@ -451,6 +456,12 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
         sb.append(',');
         Json.key(sb, "warmupUpdates");
         sb.append(scenario.warmupUpdates());
+        sb.append(',');
+        Json.key(sb, "mode");
+        Json.string(sb, scenario.mode());
+        sb.append(',');
+        Json.key(sb, "webhookUrl");
+        Json.string(sb, scenario.webhookUrl());
         sb.append("}}");
         respondBytes(ctx, keepAlive, 200, sb.toString().getBytes(StandardCharsets.UTF_8));
     }

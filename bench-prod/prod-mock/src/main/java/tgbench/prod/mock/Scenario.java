@@ -1,6 +1,6 @@
 package tgbench.prod.mock;
 
-/** One benchmark scenario served by the mock. */
+/** One benchmark scenario served by the production-like mock. */
 public record Scenario(
         String name,
         int updates,
@@ -8,9 +8,16 @@ public record Scenario(
         double retryAfterRatio,
         int expectedSends,
         int holdMaxSeconds,
-        int warmupUpdates) {
+        int warmupUpdates,
+        String mode,
+        String webhookUrl,
+        String secretToken,
+        int webhookConcurrency,
+        int webhookTargetRps) {
 
-    public static final Scenario NONE = new Scenario("none", 0, 0, 0.0, 0, 0, 0);
+    public static final Scenario NONE =
+            new Scenario(
+                    "none", 0, 0, 0.0, 0, 0, 0, "polling", "", "", 64, 0);
 
     public Scenario {
         if (name == null || name.isBlank()) {
@@ -40,5 +47,36 @@ public record Scenario(
         if (warmupUpdates < 0) {
             warmupUpdates = 0;
         }
+
+        if (mode == null || mode.isBlank()) {
+            mode = "polling";
+        }
+
+        mode = mode.toLowerCase(java.util.Locale.ROOT);
+
+        if (!mode.equals("polling") && !mode.equals("webhook")) {
+            mode = "polling";
+        }
+
+        if (webhookUrl == null) {
+            webhookUrl = "";
+        }
+
+        if (secretToken == null) {
+            secretToken = "";
+        }
+
+        if (webhookConcurrency <= 0) {
+            webhookConcurrency = 64;
+        }
+
+        if (webhookTargetRps < 0) {
+            webhookTargetRps = 0;
+        }
+
+    }
+
+    public boolean isWebhook() {
+        return mode.equals("webhook");
     }
 }
