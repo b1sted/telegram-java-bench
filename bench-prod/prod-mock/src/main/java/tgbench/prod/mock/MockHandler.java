@@ -594,6 +594,9 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
         if (!name.equals("s1")
                 && !name.equals("s2")
                 && !name.equals("s3")
+                && !name.equals("w1")
+                && !name.equals("w2")
+                && !name.equals("w3")
                 && !name.equals("w4")
                 && !name.equals("w5")) {
             respondBytes(ctx, keepAlive, 400, BAD_REQUEST);
