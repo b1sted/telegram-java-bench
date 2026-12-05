@@ -106,7 +106,9 @@ public final class BotLifecycle {
             return;
         }
 
-        if (reason.equals("fatal")) {
+        if (reason.equals("fatal") || config.sendCount() > 0) {
+            // Outbound-only workloads have no webhook response to flush, and their main
+            // thread may be the last non-daemon thread.
             doFinish(handledCount, errorCount, reason);
             return;
         }

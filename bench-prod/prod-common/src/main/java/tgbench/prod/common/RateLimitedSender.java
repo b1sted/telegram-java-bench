@@ -141,6 +141,7 @@ public final class RateLimitedSender implements SendFunction, AutoCloseable {
             return;
         } catch (RateLimitHitException e) {
             recordRateLimit();
+            recordRetry();
             scheduleRetry(chatId, text, 1, deferred, e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
