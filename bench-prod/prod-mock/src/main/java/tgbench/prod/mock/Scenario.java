@@ -14,11 +14,15 @@ public record Scenario(
         String secretToken,
         int webhookConcurrency,
         int webhookTargetRps,
-        long fileSizeBytes) {
+        long fileSizeBytes,
+        int rateLimitGlobalPerSec,
+        int rateLimitPerChatPerSec,
+        int rateLimitBurst,
+        int retryAfterSec) {
 
     public static final Scenario NONE =
             new Scenario(
-                    "none", 0, 0, 0.0, 0, 0, 0, "polling", "", "", 64, 0, 0);
+                    "none", 0, 0, 0.0, 0, 0, 0, "polling", "", "", 64, 0, 0, 0, 0, 0, 1);
 
     public Scenario {
         if (name == null || name.isBlank()) {
@@ -78,9 +82,29 @@ public record Scenario(
         if (fileSizeBytes < 0) {
             fileSizeBytes = 0;
         }
+
+        if (rateLimitGlobalPerSec < 0) {
+            rateLimitGlobalPerSec = 0;
+        }
+
+        if (rateLimitPerChatPerSec < 0) {
+            rateLimitPerChatPerSec = 0;
+        }
+
+        if (rateLimitBurst < 0) {
+            rateLimitBurst = 0;
+        }
+
+        if (retryAfterSec <= 0) {
+            retryAfterSec = 1;
+        }
     }
 
     public boolean isWebhook() {
         return mode.equals("webhook");
+    }
+
+    public boolean hasRateLimit() {
+        return rateLimitGlobalPerSec > 0 || rateLimitPerChatPerSec > 0;
     }
 }

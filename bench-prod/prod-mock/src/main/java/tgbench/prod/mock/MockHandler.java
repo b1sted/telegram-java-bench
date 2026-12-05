@@ -56,11 +56,6 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
             "{\"ok\":false,\"error_code\":400,"
                     .concat("\"description\":\"Bad Request\"}")
                     .getBytes(StandardCharsets.UTF_8);
-    private static final byte[] RETRY_AFTER =
-            ("{\"ok\":false,\"error_code\":429,"
-                            + "\"description\":\"Too Many Requests: retry after 3\","
-                            + "\"parameters\":{\"retry_after\":3}}")
-                    .getBytes(StandardCharsets.UTF_8);
     private static final byte[] UPDATES_PREFIX =
             "{\"ok\":true,\"result\":[".getBytes(StandardCharsets.UTF_8);
     private static final byte[] UPDATES_SUFFIX = "]}".getBytes(StandardCharsets.UTF_8);
@@ -303,6 +298,64 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
         return composite;
     }
 
+    private void handleSendMessage(
+            ChannelHandlerContext ctx, FullHttpRequest request, boolean keepAlive) {
+        BodyParser.Params params;
+
+        try {
+            params =
+                    BodyParser.parse(
+                            request.content(), request.headers().get(HttpHeaderNames.CONTENT_TYPE));
+        } catch (Throwable t) {
+            state.recordProtocolError();
+            respondBytes(ctx, keepAlive, 400, BAD_REQUEST);
+            return;
+        }
+
+        if (!params.hasChatId() || !params.hasText()) {
+            state.recordProtocolError();
+            respondBytes(ctx, keepAlive, 400, BAD_REQUEST);
+            return;
+        }
+
+        state.recordSendAttempt();
+        int retryAfter = state.tryAcquireRateLimit(params.chatId());
+
+        if (retryAfter > 0) {
+            respondRateLimited(ctx, keepAlive, retryAfter);
+            return;
+        }
+
+        // Optionally inject a 429 so the bot's retry path is exercised.
+        double retryRatio = state.retryAfterRatio();
+
+        if (retryRatio > 0 && ThreadLocalRandom.current().nextDouble() < retryRatio) {
+            respondRateLimited(ctx, keepAlive, state.scenario().retryAfterSec());
+            return;
+        }
+
+        int index = state.correlate(params.text());
+
+        if (DEBUG) {
+            System.out.println("DBG send corr=" + index + " text=" + abbreviate(params.text()));
+        }
+
+        state.recordReply(index);
+        int messageId = state.nextMessageId();
+        byte[] body = sendMessageResult(messageId, params);
+        int delayMs = state.sendMessageDelayMs();
+
+        if (delayMs > 0) {
+            ctx.executor()
+                    .schedule(
+                            () -> respondBytes(ctx, keepAlive, 200, body),
+                            delayMs,
+                            TimeUnit.MILLISECONDS);
+        } else {
+            respondBytes(ctx, keepAlive, 200, body);
+        }
+    }
+
     private void handleGetFile(ChannelHandlerContext ctx, boolean keepAlive) {
         long size = state.fileSizeBytes();
         String id = "prod-file-" + size;
@@ -418,12 +471,42 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
         }
 
         state.recordSendAttempt();
+        int retryAfter = state.tryAcquireRateLimit(chatId);
+
+        if (retryAfter > 0) {
+            respondRateLimited(ctx, keepAlive, retryAfter);
+            return;
+        }
 
         int index = state.correlate(caption);
         state.recordReply(index);
         int messageId = state.nextMessageId();
         byte[] body = sendDocumentResult(messageId, chatId, caption, fileSize);
         respondBytes(ctx, keepAlive, 200, body);
+    }
+
+    private static byte[] sendMessageResult(int messageId, BodyParser.Params params) {
+        StringBuilder sb = new StringBuilder(256);
+        sb.append("{\"ok\":true,\"result\":{\"message_id\":").append(messageId);
+        sb.append(
+                ",\"from\":{\"id\":1,\"is_bot\":true,\"first_name\":\"Bench\","
+                        + "\"username\":\"bench_bot\"}");
+        sb.append(",\"date\":").append(System.currentTimeMillis() / 1_000L);
+        sb.append(",\"chat\":{\"id\":")
+                .append(params.chatId())
+                .append(",\"type\":\"")
+                .append(params.chatId() < 0 ? "group" : "private")
+                .append("\"}");
+        sb.append(",\"text\":");
+
+        if (params.textJsonLiteral() != null) {
+            sb.append(params.textJsonLiteral());
+        } else {
+            Json.string(sb, params.text());
+        }
+
+        sb.append("}}");
+        return sb.toString().getBytes(StandardCharsets.UTF_8);
     }
 
     private static byte[] sendDocumentResult(
@@ -455,81 +538,6 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
         Json.key(sb, "file_size");
         sb.append(fileSize);
         sb.append("}}}");
-        return sb.toString().getBytes(StandardCharsets.UTF_8);
-    }
-
-    private void handleSendMessage(
-            ChannelHandlerContext ctx, FullHttpRequest request, boolean keepAlive) {
-        BodyParser.Params params;
-
-        try {
-            params =
-                    BodyParser.parse(
-                            request.content(), request.headers().get(HttpHeaderNames.CONTENT_TYPE));
-        } catch (Throwable t) {
-            state.recordProtocolError();
-            respondBytes(ctx, keepAlive, 400, BAD_REQUEST);
-            return;
-        }
-
-        if (!params.hasChatId() || !params.hasText()) {
-            state.recordProtocolError();
-            respondBytes(ctx, keepAlive, 400, BAD_REQUEST);
-            return;
-        }
-
-        // Optionally inject a 429 so the bot's retry path is exercised.
-        state.recordSendAttempt();
-        double retryRatio = state.retryAfterRatio();
-
-        if (retryRatio > 0 && ThreadLocalRandom.current().nextDouble() < retryRatio) {
-            respondBytes(ctx, keepAlive, 429, RETRY_AFTER);
-            return;
-        }
-
-        int index = state.correlate(params.text());
-
-        if (DEBUG) {
-            System.out.println("DBG send corr=" + index + " text=" + abbreviate(params.text()));
-        }
-
-        state.recordReply(index);
-        int messageId = state.nextMessageId();
-        byte[] body = sendMessageResult(messageId, params);
-        int delayMs = state.sendMessageDelayMs();
-
-        if (delayMs > 0) {
-            ctx.executor()
-                    .schedule(
-                            () -> respondBytes(ctx, keepAlive, 200, body),
-                            delayMs,
-                            TimeUnit.MILLISECONDS);
-        } else {
-            respondBytes(ctx, keepAlive, 200, body);
-        }
-    }
-
-    private static byte[] sendMessageResult(int messageId, BodyParser.Params params) {
-        StringBuilder sb = new StringBuilder(256);
-        sb.append("{\"ok\":true,\"result\":{\"message_id\":").append(messageId);
-        sb.append(
-                ",\"from\":{\"id\":1,\"is_bot\":true,\"first_name\":\"Bench\","
-                        + "\"username\":\"bench_bot\"}");
-        sb.append(",\"date\":").append(System.currentTimeMillis() / 1_000L);
-        sb.append(",\"chat\":{\"id\":")
-                .append(params.chatId())
-                .append(",\"type\":\"")
-                .append(params.chatId() < 0 ? "group" : "private")
-                .append("\"}");
-        sb.append(",\"text\":");
-
-        if (params.textJsonLiteral() != null) {
-            sb.append(params.textJsonLiteral());
-        } else {
-            Json.string(sb, params.text());
-        }
-
-        sb.append("}}");
         return sb.toString().getBytes(StandardCharsets.UTF_8);
     }
 
@@ -583,7 +591,11 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
 
         String name = params.name().toLowerCase(Locale.ROOT);
 
-        if (!name.equals("s1") && !name.equals("s2") && !name.equals("s3")) {
+        if (!name.equals("s1")
+                && !name.equals("s2")
+                && !name.equals("s3")
+                && !name.equals("w4")
+                && !name.equals("w5")) {
             respondBytes(ctx, keepAlive, 400, BAD_REQUEST);
             return;
         }
@@ -603,10 +615,14 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
                         params.secretToken(),
                         params.webhookConcurrency(),
                         params.webhookTargetRps(),
-                        params.fileSizeBytes());
+                        params.fileSizeBytes(),
+                        params.rateLimitGlobalPerSec(),
+                        params.rateLimitPerChatPerSec(),
+                        params.rateLimitBurst(),
+                        params.retryAfterSec());
         state.applyScenario(scenario);
 
-        StringBuilder sb = new StringBuilder(256);
+        StringBuilder sb = new StringBuilder(512);
         sb.append("{\"ok\":true,\"scenario\":{");
         Json.key(sb, "name");
         Json.string(sb, scenario.name());
@@ -637,6 +653,21 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
         sb.append(',');
         Json.key(sb, "webhookUrl");
         Json.string(sb, scenario.webhookUrl());
+        sb.append(',');
+        Json.key(sb, "fileSizeBytes");
+        sb.append(scenario.fileSizeBytes());
+        sb.append(',');
+        Json.key(sb, "rateLimitGlobalPerSec");
+        sb.append(scenario.rateLimitGlobalPerSec());
+        sb.append(',');
+        Json.key(sb, "rateLimitPerChatPerSec");
+        sb.append(scenario.rateLimitPerChatPerSec());
+        sb.append(',');
+        Json.key(sb, "rateLimitBurst");
+        sb.append(scenario.rateLimitBurst());
+        sb.append(',');
+        Json.key(sb, "retryAfterSec");
+        sb.append(scenario.retryAfterSec());
         sb.append("}}");
         respondBytes(ctx, keepAlive, 200, sb.toString().getBytes(StandardCharsets.UTF_8));
     }
@@ -645,7 +676,7 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
             ChannelHandlerContext ctx, QueryStringDecoder decoder, boolean keepAlive) {
         double timeoutSec = 30.0;
         String value =
-                decoder.parameters().getOrDefault("timeoutSec", java.util.List.of()).stream()
+                decoder.parameters().getOrDefault("timeoutSec", List.of()).stream()
                         .findFirst()
                         .orElse(null);
 
@@ -685,7 +716,7 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
     private void handleDump(
             ChannelHandlerContext ctx, QueryStringDecoder decoder, boolean keepAlive) {
         String value =
-                decoder.parameters().getOrDefault("path", java.util.List.of()).stream()
+                decoder.parameters().getOrDefault("path", List.of()).stream()
                         .findFirst()
                         .orElse(null);
 
@@ -740,6 +771,35 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
     }
 
     // ---- HTTP plumbing ---------------------------------------------------
+
+    private void respondRateLimited(
+            ChannelHandlerContext ctx, boolean keepAlive, int retryAfterSec) {
+        String body =
+                "{\"ok\":false,\"error_code\":429,"
+                        + "\"description\":\"Too Many Requests: retry after "
+                        + retryAfterSec
+                        + "\","
+                        + "\"parameters\":{\"retry_after\":"
+                        + retryAfterSec
+                        + "}}";
+        byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+        FullHttpResponse response =
+                new DefaultFullHttpResponse(
+                        HttpVersion.HTTP_1_1,
+                        HttpResponseStatus.TOO_MANY_REQUESTS,
+                        Unpooled.wrappedBuffer(bytes));
+        response.headers().set(HttpHeaderNames.CONTENT_TYPE, "application/json; charset=utf-8");
+        response.headers().set(HttpHeaderNames.RETRY_AFTER, retryAfterSec);
+        HttpUtil.setContentLength(response, bytes.length);
+        HttpUtil.setKeepAlive(response, keepAlive);
+        state.addBytesOut(bytes.length);
+        state.inFlightEnd();
+        ChannelFuture future = ctx.writeAndFlush(response);
+
+        if (!keepAlive) {
+            future.addListener(ChannelFutureListener.CLOSE);
+        }
+    }
 
     private void respondBytes(
             ChannelHandlerContext ctx, boolean keepAlive, int status, byte[] body) {
