@@ -2,3 +2,9 @@ rootProject.name = 'telegram-java-bots-prod'
 
 include 'prod-mock'
 include 'prod-calibrate'
+include 'prod-common'
+
+include 'webhook-baseline'
+include 'webhook-telegrambots'
+include 'webhook-pengrad'
+include 'webhook-telebof'
