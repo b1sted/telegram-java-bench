@@ -84,7 +84,14 @@ python3 runner/runner.py calibrate-webhook \
 
 The mock runs on the E-cores (`12-19`) and the load generator on the P-cores
 (`0-11`). Add `--tls` to calibrate the TLS/HTTP1.1 control path. Output is
-written to `results/webhook-calibration/calibration.md`.
+written to `results/webhook-calibration/calibration.md` and, by default, to
+`results/calibration-webhook.txt`.
+
+`WebhookPusher` keeps a pool of `webhook_concurrency` HTTP/1.1 keep-alive
+connections and never opens a connection per POST. On the reference host the
+pusher reaches about 61k req/s at 16-128 connections against the dummy target,
+so `w1`/`w2` measure the bot rather than the load generator. The final matrix
+uses 64 connections for `w1`, 32 for `w2`, 10k updates and a 1k warm-up.
 
 ## Run
 
@@ -122,7 +129,8 @@ Common fields:
 
 ```json
 {"bot": "baseline", "mode": "prod", "scenario": "w1",
- "threads": 16, "updates": 5000, "warmup": 500, "runs": 5}
+ "threads": 16, "updates": 10000, "warmup": 1000,
+ "webhook_concurrency": 64, "runs": 5}
 ```
 
 - `bot`: `baseline`, `telegrambots`, `pengrad`, `telebof`. The runner selects
@@ -165,6 +173,27 @@ The runner writes `results/<timestamp>/<run-name>/run.json` plus `metrics.json`,
 
 Invalid runs are saved with `valid: false` and `invalid_reasons`, and are
 excluded from performance statistics by the analysis.
+
+### Preflight notes
+
+- `w3` uses 20k sends and a 2k warm-up for `delay=0`, and 10k sends with a 1k
+  warm-up for `delay=30 ms`, at concurrency 5 and 64. The earlier 2.6k msg/s
+  HTTPS/H2 point was mostly cold start: with the larger window the same client
+  reaches about 13k msg/s. H2 remains slower than HTTP/1.1 because both
+  `java.net.http.HttpClient` and OkHttp multiplex all streams over one TLS
+  connection, which is serviced by one Netty event loop; it is a real
+  single-connection limit, not a missing flow-control window. The mock now
+  advertises a 1 MiB stream window, 1024 concurrent streams and a 64 KiB
+  header list, and counts H2 connections correctly.
+- `w4` downloads run with 32 handler threads for 100 KB/5 MB and 16 threads
+  for 20 MB, so `bytes` and `stream` overlap instead of running one file at a
+  time. At 20 MB this makes `bytes` peak near the 512 MiB heap and produce
+  visible GC pressure, while `stream` stays small.
+- Telebof 2.3.0 is expected to lose or duplicate updates under a
+  multithreaded webhook (upstream race #21). The runner caps `telebof` webhook
+  timeouts at 90 s (`w1`/`w2`) or 120 s (`w4`) and adds
+  `telebof_race_expected` to `invalid_reasons`, so these points do not sit on
+  the generic 5-minute timeout.
 
 ### CPU isolation
 

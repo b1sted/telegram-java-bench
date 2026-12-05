@@ -18,6 +18,7 @@ import io.netty.handler.codec.http.HttpObjectAggregator;
 import io.netty.handler.codec.http.HttpServerCodec;
 import io.netty.handler.codec.http2.Http2FrameCodecBuilder;
 import io.netty.handler.codec.http2.Http2MultiplexHandler;
+import io.netty.handler.codec.http2.Http2Settings;
 import io.netty.handler.codec.http2.Http2StreamFrameToHttpObjectCodec;
 import io.netty.handler.ssl.ApplicationProtocolConfig;
 import io.netty.handler.ssl.ApplicationProtocolNames;
@@ -165,7 +166,17 @@ public final class MockServer {
     private static void configureHttp2(ChannelHandlerContext ctx, RunState state) {
         ChannelPipeline pipeline = ctx.pipeline();
         pipeline.addLast(new ConnectionCounter(state));
-        pipeline.addLast(Http2FrameCodecBuilder.forServer().build());
+        // The benchmark uses many small, concurrent streams. Netty's default
+        // 64 KiB initial window is unnecessarily tight for this workload and
+        // makes the HTTP/2 server look slower than it is. Advertise a larger
+        // per-stream window and a high stream limit so the client (OkHttp or
+        // java.net.http) can multiplex the same concurrency as HTTP/1.1.
+        Http2Settings settings =
+                new Http2Settings()
+                        .initialWindowSize(1 << 20)
+                        .maxConcurrentStreams(1_024)
+                        .maxHeaderListSize(64 * 1024);
+        pipeline.addLast(Http2FrameCodecBuilder.forServer().initialSettings(settings).build());
         pipeline.addLast(
                 new Http2MultiplexHandler(
                         new ChannelInitializer<Channel>() {
@@ -183,20 +194,43 @@ public final class MockServer {
     /** Counts the TLS/TCP connection once, not every multiplexed HTTP/2 stream. */
     private static final class ConnectionCounter extends ChannelInboundHandlerAdapter {
         private final RunState state;
+        private boolean opened;
 
         private ConnectionCounter(RunState state) {
             this.state = state;
         }
 
         @Override
+        public void handlerAdded(ChannelHandlerContext ctx) throws Exception {
+            // ALPN installs this handler after the raw channel became active, so
+            // channelActive() may have fired before the counter joined the pipeline.
+            if (ctx.channel().isActive()) {
+                open(ctx);
+            }
+
+            super.handlerAdded(ctx);
+        }
+
+        @Override
         public void channelActive(ChannelHandlerContext ctx) throws Exception {
-            state.onConnectionOpen(ctx.channel());
+            open(ctx);
             super.channelActive(ctx);
+        }
+
+        private void open(ChannelHandlerContext ctx) {
+            if (!opened) {
+                opened = true;
+                state.onConnectionOpen(ctx.channel());
+            }
         }
 
         @Override
         public void channelInactive(ChannelHandlerContext ctx) throws Exception {
-            state.onConnectionClose(ctx.channel());
+            if (opened) {
+                opened = false;
+                state.onConnectionClose(ctx.channel());
+            }
+
             super.channelInactive(ctx);
         }
     }

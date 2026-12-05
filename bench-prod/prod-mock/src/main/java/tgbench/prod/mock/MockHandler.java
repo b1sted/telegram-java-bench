@@ -66,6 +66,7 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
 
     private final RunState state;
     private final boolean countConnections;
+    private boolean opened;
 
     public MockHandler(RunState state) {
         this(state, true);
@@ -77,17 +78,36 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
     }
 
     @Override
+    public void handlerAdded(ChannelHandlerContext ctx) throws Exception {
+        // HTTP/1.1 over TLS installs this handler after ALPN, i.e. after the
+        // channel became active. Count that connection too, but only once.
+        if (countConnections && ctx.channel().isActive()) {
+            open(ctx);
+        }
+
+        super.handlerAdded(ctx);
+    }
+
+    @Override
     public void channelActive(ChannelHandlerContext ctx) throws Exception {
         if (countConnections) {
-            state.onConnectionOpen(ctx.channel());
+            open(ctx);
         }
 
         super.channelActive(ctx);
     }
 
+    private void open(ChannelHandlerContext ctx) {
+        if (!opened) {
+            opened = true;
+            state.onConnectionOpen(ctx.channel());
+        }
+    }
+
     @Override
     public void channelInactive(ChannelHandlerContext ctx) throws Exception {
-        if (countConnections) {
+        if (countConnections && opened) {
+            opened = false;
             state.onConnectionClose(ctx.channel());
         }
 

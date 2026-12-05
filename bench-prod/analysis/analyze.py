@@ -137,6 +137,10 @@ def transport_label(row) -> str:
     return "HTTP/1.1"
 
 
+def w3_series(row) -> str:
+    return f"delay {int(row['mock_send_delay_ms'])} ms, conc {int(row['concurrency'])}"
+
+
 def load_runs(root: Path) -> list[dict]:
     records = []
     for path in sorted(root.glob("*/run.json")):
@@ -287,6 +291,9 @@ def summarize_group(g: pd.DataFrame) -> pd.Series:
             out[f"{col}_cv"] = 0.0
     out["unstable"] = (out["throughput_window_cv"] > 10.0
                        or out["wall_ms_cv"] > 10.0)
+    reasons = g.get("invalid_reasons", pd.Series(dtype=str))
+    out["invalid_reasons"] = "; ".join(
+        sorted({reason for reason in reasons.astype(str) if reason}))
     return pd.Series(out)
 
 
@@ -571,7 +578,7 @@ def main() -> None:
                 "file_op", "file_size_bytes", "file_mode", "rate_limit_mode",
                 "updates", "send_count", "warmup", "runs_total", "runs_valid",
                 "valid_fraction", "oom_runs", "early_exit_runs",
-                "timed_out_runs", "unstable"]
+                "timed_out_runs", "unstable", "invalid_reasons"]
     reliability = grouped[rel_cols].sort_values(
         ["scenario", "bot", "webhook_engine_label", "file_op",
          "file_size_bytes", "file_mode", "rate_limit_mode"])
@@ -625,18 +632,25 @@ def main() -> None:
     if not w3.empty:
         w3["transport"] = w3.apply(transport_label, axis=1)
         w3["group_label"] = w3["bot"].astype(str) + "\n" + w3["transport"]
-        w3["series"] = w3["mock_send_delay_ms"]
+        w3["series"] = w3.apply(w3_series, axis=1)
+        w3_series_order = [
+            "delay 0 ms, conc 64",
+            "delay 0 ms, conc 5",
+            "delay 30 ms, conc 64",
+            "delay 30 ms, conc 5",
+        ]
         plot_grouped_bars(
             w3,
             [{"metric": "throughput_window",
               "ylabel": "Throughput, messages / s",
               "title": "w3 throughput (median, IQR)"}],
-            "w3 TLS/H2 throughput: HTTP/1.1 vs HTTPS/1.1 vs HTTPS/H2",
+            "w3 TLS/H2 throughput: HTTP/1.1 vs HTTPS/1.1 vs HTTPS/H2, "
+            "concurrency 5 vs 64",
             plots / "w3_tls_h2_throughput",
             group_col="group_label", series_col="series",
-            series_order=[0, 30],
-            series_labels={0: "delay 0 ms", 30: "delay 30 ms"},
-            figsize=(max(8.0, 1.1 * w3["group_label"].nunique()), 5.0),
+            series_order=w3_series_order,
+            series_labels={name: name for name in w3_series_order},
+            figsize=(max(8.0, 1.1 * w3["group_label"].nunique()), 5.2),
         )
         w3_cols = ["bot", "http_protocol", "tls", "transport",
                    "mock_send_delay_ms", "send_count", "concurrency",
@@ -644,7 +658,8 @@ def main() -> None:
                    "throughput_window_cv", "http_h1_median", "http_h2_median",
                    "tls_handshakes_median", "unstable"]
         save_table(w3[w3_cols].sort_values(
-            ["bot", "transport", "mock_send_delay_ms"]), tables / "w3")
+            ["bot", "transport", "mock_send_delay_ms", "concurrency"]),
+            tables / "w3")
 
     # ---------------- w4 ------------------------------------------------
     w4 = grouped[(grouped["scenario"] == "w4")
@@ -700,9 +715,10 @@ def main() -> None:
                  & (grouped["runs_valid"] > 0)].copy()
     if not w5.empty:
         plot_w5(w5, plots / "w5_429_strategies")
-        w5_cols = ["bot", "rate_limit_mode", "rate_global",
-                   "rate_limit_global_mock", "rate_limit_burst",
-                   "retry_after_sec", "send_count", "runs_valid", "runs_total",
+        w5_cols = ["bot", "rate_limit_mode", "rate_global", "rate_per_chat",
+                   "rate_limit_global_mock", "rate_limit_per_chat_mock",
+                   "rate_limit_burst", "retry_after_sec", "send_count",
+                   "runs_valid", "runs_total",
                    "wall_ms_median", "send_duration_ms_median",
                    "send_messages_median", "send_attempts_median",
                    "rate_limited_429_median", "retries_total_median",
@@ -744,17 +760,21 @@ def main() -> None:
                     & (w12["webhook_ack_mode"] == row["webhook_ack_mode"])])
     for _, row in rows_or_empty(w3):
         add_claim(
-            f"w3 {row['bot']} {row['transport']} delay={row['mock_send_delay_ms']} ms throughput",
+            f"w3 {row['bot']} {row['transport']} "
+            f"delay={row['mock_send_delay_ms']} ms conc={int(row['concurrency'])} throughput",
             f"{row['throughput_window_median']:.1f} messages/s",
             w3[(w3["bot"] == row["bot"])
                & (w3["transport"] == row["transport"])
-               & (w3["mock_send_delay_ms"] == row["mock_send_delay_ms"])])
+               & (w3["mock_send_delay_ms"] == row["mock_send_delay_ms"])
+               & (w3["concurrency"] == row["concurrency"])])
         add_claim(
-            f"w3 {row['bot']} {row['transport']} delay={row['mock_send_delay_ms']} ms HTTP versions",
+            f"w3 {row['bot']} {row['transport']} "
+            f"delay={row['mock_send_delay_ms']} ms conc={int(row['concurrency'])} HTTP versions",
             f"h1={int(row['http_h1_median'])} h2={int(row['http_h2_median'])}",
             w3[(w3["bot"] == row["bot"])
                & (w3["transport"] == row["transport"])
-               & (w3["mock_send_delay_ms"] == row["mock_send_delay_ms"])])
+               & (w3["mock_send_delay_ms"] == row["mock_send_delay_ms"])
+               & (w3["concurrency"] == row["concurrency"])])
     for _, row in rows_or_empty(w4):
         add_claim(
             f"w4 {row['bot']} {row['file_op']} {size_label(row['file_size_bytes'])} "
@@ -832,11 +852,12 @@ def main() -> None:
         elif scenario == "w3":
             part = part.copy()
             part["transport"] = part.apply(transport_label, axis=1)
-            cols = ["bot", "transport", "mock_send_delay_ms", "send_count",
-                    "runs_valid", "runs_total", "throughput_window_median",
+            cols = ["bot", "transport", "mock_send_delay_ms", "concurrency",
+                    "send_count", "runs_valid", "runs_total",
+                    "throughput_window_median",
                     "http_h1_median", "http_h2_median"]
             summary.append(to_markdown(part[cols].sort_values(
-                ["bot", "transport", "mock_send_delay_ms"])))
+                ["bot", "transport", "mock_send_delay_ms", "concurrency"])))
         elif scenario == "w4":
             cols = ["bot", "file_op", "file_size_bytes", "file_mode",
                     "xmx_mib", "updates", "runs_valid", "runs_total",
