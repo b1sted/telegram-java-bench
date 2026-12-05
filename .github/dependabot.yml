@@ -11,6 +11,16 @@ updates:
           - "*"
 
   - package-ecosystem: "gradle"
+    directory: "/bench-prod"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 5
+    groups:
+      bench-prod:
+        patterns:
+          - "*"
+
+  - package-ecosystem: "gradle"
     directory: "/smoke"
     schedule:
       interval: "monthly"

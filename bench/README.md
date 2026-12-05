@@ -9,6 +9,9 @@ The runner and analysis are not included as separate modules; acceptance
 results and analysis are in `docs/BOTS_REPORT.md` and `docs/TELEBOF_RACE.md`.
 See [`docs/README.md`](docs/README.md) for the full documentation index.
 
+The companion production-like harness (webhook, TLS/HTTP2, files and HTTP 429)
+lives in [`../bench-prod/`](../bench-prod/README.md).
+
 ## Modules
 
 | Module | Purpose |

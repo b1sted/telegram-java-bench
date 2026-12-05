@@ -2,6 +2,9 @@
 
 Stage-3 post-processing for a runner results directory.
 
+The production-like analysis (`w1..w5`) lives in
+[`../../bench-prod/analysis/`](../../bench-prod/analysis/README.md).
+
 ```bash
 python3 -m pip install -r analysis/requirements.txt
 python3 analysis/analyze.py --results results/<ts> --out analysis

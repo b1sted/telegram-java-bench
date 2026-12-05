@@ -5,7 +5,22 @@ build/
 
 # Local benchmark inputs and outputs
 corpus/
-results/
+
+# Published series keep only the run metadata and summaries in `main`.
+# Per-run logs, dumps, metrics and diagnostic series live in `review/full-evidence`.
+results/*
+!results/README.md
+!results/20261205-144354/
+results/20261205-144354/*
+!results/20261205-144354/*/
+results/20261205-144354/*/*
+!results/20261205-144354/*/run.json
+!results/20261205-144354/host.json
+!results/20261205-144354/matrix.json
+!results/20261205-144354/summary.md
+!results/calibration-webhook.txt
+!results/webhook-calibration/
+!results/webhook-calibration/**
 
 # Generated TLS material
 certs/*.key

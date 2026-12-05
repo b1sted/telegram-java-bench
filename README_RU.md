@@ -1,9 +1,9 @@
-<h3 align="center">Telegram Java bots: long polling под нагрузкой</h3>
+<h3 align="center">Telegram-боты на Java: long polling и продакшен под нагрузкой</h3>
 
 <p align="center">
     <strong>
-    Пропускная способность, CPU, GC и корректность трёх Java-библиотек
-    Telegram Bot API против локального Netty-mock.
+    Пропускная способность, CPU, GC, корректность, webhook, TLS/HTTP/2,
+    файлы и HTTP 429 для трёх Java-библиотек Telegram Bot API.
     </strong>
 </p>
 
@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-    <a href="#о-бенчмарке">О бенчмарке</a> •
+    <a href="#о-бенчмарках">О бенчмарках</a> •
     <a href="#ключевые-результаты">Результаты</a> •
     <a href="#что-измеряется">Сценарии</a> •
     <a href="#структура-репозитория">Структура</a> •
@@ -33,37 +33,63 @@
 
 <hr>
 
-В репозитории лежат харнесс, отчёты и агрегированные результаты
-long-polling бенчмарка Java-библиотек Telegram Bot API:
+В репозитории лежат два воспроизводимых харнесса и опубликованные evidence
+для Java-библиотек Telegram Bot API:
 
-- [TelegramBots](https://github.com/rubenlagus/TelegramBots) `10.4.0`;
-- [pengrad/java-telegram-bot-api](https://github.com/pengrad/java-telegram-bot-api) `10.4.0`;
-- [Telebof](https://github.com/natanimn/telebof) `2.3.0`.
+- **Long polling** (`bench/`) — разбор, диспетчеризация, конкурентность
+  обработчика и исходящий `sendMessage` против локального Netty-мока.
+  Финальная матрица: 553 прогона, 492 валидных.
+- **Production-like** (`bench-prod/`) — webhook-серверы, TLS, HTTP/2,
+  передача файлов, давление на heap и лимиты Telegram `HTTP 429`.
+  Финальная матрица: 689 прогонов, 654 валидных.
 
-Рядом измеряется baseline на `java.net.http.HttpClient` + Jackson — он нужен
-не для того, чтобы «победить» библиотеки, а чтобы показать потолок голого JDK.
+Участники — [TelegramBots](https://github.com/rubenlagus/TelegramBots) `10.4.0`,
+[pengrad/java-telegram-bot-api](https://github.com/pengrad/java-telegram-bot-api)
+`10.4.0` и [Telebof](https://github.com/natanimn/telebof) `2.3.0`. Рядом
+измеряется baseline на `java.net.http.HttpClient` + Jackson — он нужен не для
+того, чтобы «победить» библиотеки, а чтобы показать потолок голого JDK.
 В `research/` также разобрана [TeleightBots](https://github.com/Teleight/TeleightBots)
 `1.3.0`: она не входит в основную матрицу, потому что требует JDK 25.
 
+<p align="center">
+  <img src="bench-prod/analysis/plots/w3_tls_h2_throughput.png" alt="Пропускная способность отправки через HTTP/1.1, HTTPS/1.1 и HTTPS/2" width="760">
+  <br>
+  <em>Пропускная способность исходящего <code>sendMessage</code>: HTTP/1.1,
+  HTTPS/1.1 и HTTPS/2 при 5 и 64 одновременных запросах. Медиана, усы — IQR.</em>
+</p>
+
 > Английская версия README — [`README.md`](README.md).
 
-## О бенчмарке
+## О бенчмарках
 
-Вопрос намеренно узкий: какая библиотека быстрее, если бот работает через
-long polling, сеть локальная, а TLS и реальные лимиты Telegram не мешают?
-Netty-mock отдаёт детерминированный корпус из 50 000 апдейтов Bot API;
-каждая библиотека запускается в своей JVM против свежего процесса mock.
+Вопросы намеренно узкие.
 
-Измеряется не только скорость, но и корректность. Каждый `sendMessage`
-сопоставляется с `update_id`, поэтому прогон с `errors=0`, но с потерянными
-или продублированными апдейтами помечается невалидным. Это решение изменило
-вывод: Telebof 2.3.0 быстр на выживших прогонах, но не является стабильной
-конфигурацией под конкурентной нагрузкой.
+**Long polling** отвечает на вопрос, какая библиотека быстрее, когда сеть
+локальная, а TLS и реальные лимиты Telegram не мешают. Netty-мок отдаёт
+детерминированный корпус из 50 000 апдейтов Bot API; каждая библиотека
+запускается в своей JVM против свежего процесса mock.
 
-Всё воспроизводится из репозитория: генератор корпуса, mock-сервер, боты,
-матрицы прогонов, Python-runner и скрипты анализа.
+**Production-like** показывает, что меняется, когда бот принимает webhook
+через Javalin, Tomcat или Netty, отправляет по TLS и HTTP/2, скачивает и
+загружает файлы до 20 МБ, работает на сжатой куче и должен пережить шторм
+`HTTP 429`.
+
+Оба харнесса измеряют не только скорость, но и корректность. Каждый
+`sendMessage` сопоставляется с `update_id`, поэтому прогон с `errors=0`, но с
+потерянными или продублированными апдейтами помечается невалидным. Это
+решение изменило вывод: Telebof 2.3.0 быстр на выживших прогонах, но не
+является стабильной конфигурацией под конкурентной нагрузкой.
+
+Всё воспроизводится из репозитория: генератор корпуса, mock-серверы,
+адаптеры ботов, матрицы прогонов, Python-runner'ы и скрипты анализа. В `main`
+лежит всё необходимое, чтобы пересобрать опубликованные таблицы и графики,
+включая сырые `run.json` финальных серий. Сырые логи, dump'ы и JFR-записи
+диагностических серий вынесены в ветку
+[`review/full-evidence`](https://github.com/b1sted/telegram-java-bots/tree/review/full-evidence).
 
 ## Ключевые результаты
+
+### Long polling
 
 - **Без `sendMessage` все три библиотеки разбирают и диспетчеризуют 45–49 тыс.
   апдейтов/с.** Warm-up добавляет 4–6%. TelegramBots тратит больше CPU на
@@ -84,16 +110,35 @@ Netty-mock отдаёт детерминированный корпус из 50 
 - **JDK 25 убирает зависание virtual threads, но не гонку.** Прогоны Telebof
   s1b и s2 на JDK 25 всё равно невалидны из-за потерянных и продублированных
   апдейтов.
-- **Baseline — это ориентир, а не участник соревнования.** Он показывает, что
-  могут JDK HTTP client и Jackson без библиотеки-обёртки.
 
-Полные числа, медианы по группам, доверительные интервалы и оговорки — в
-[`bench/docs/BOTS_REPORT.md`](bench/docs/BOTS_REPORT.md). Разбор отказа
-Telebof — в [`bench/docs/TELEBOF_RACE.md`](bench/docs/TELEBOF_RACE.md);
-upstream-issue —
-[#21](https://github.com/natanimn/telebof/issues/21).
+### Production-like
+
+- **В webhook-режиме способ подтверждения важнее выбранной библиотеки.**
+  Ответ прямо в теле `200 OK` даёт 15,7–19,9 тыс. событий/с при p95
+  2,5–4,3 мс. Передача задачи в фоновый пул роняет скорость до
+  7,8–8,5 тыс./с; только встроенный сервер TelegramBots возвращается к
+  16,4 тыс./с.
+- **HTTP/2 не ускоряет массовую отправку на быстром локальном канале, а режет
+  её вдвое.** Без шифрования клиенты доходят до 64–66 тыс. сообщений/с,
+  HTTPS/1.1 опускает потолок до 34–35 тыс./с, а HTTPS/2 — ещё вдвое, до
+  16,5–17,4 тыс./с, потому что все запросы мультиплексируются в одном
+  TCP-соединении.
+- **Потоковая передача файлов экономит до 18× памяти и добавляет 40–47%
+  скорости.** На куче 512 МиБ TelegramBots не завершает ни одного прогона с
+  загрузкой 20 МБ (`0/5`), а streamed-скачивание держит меньше 1 МиБ буферов.
+- **Строгий проактивный лимитер под 429 доставляет 100% сообщений с нулём
+  отказов, но примерно вдвое медленнее простого повтора по `retry_after`**
+  (23,1 с против 11,9 с). Без защиты рассылка теряет 89% сообщений.
+- **Webhook не лечит гонку Telebof.** Любая многопоточная работа с API,
+  включая параллельное скачивание файлов, продолжает терять и дублировать
+  запросы.
+
+Baseline — это ориентир, а не участник соревнования: он показывает, что могут
+JDK HTTP client и Jackson без библиотеки-обёртки.
 
 ## Что измеряется
+
+### Long polling (`bench/`)
 
 | Сценарий | Что делает бот | Апдейты | Задержка handler'а | Что изолирует |
 | :--- | :--- | ---: | ---: | :--- |
@@ -102,22 +147,31 @@ upstream-issue —
 | `s2` | `Thread.sleep(50)` в handler'е | 1 000 naive / 500–5 000 tuned | 50 мс | Потолок модели конкурентности |
 | `s3` | Рассылка без входящих апдейтов | 5 000 (1 000 для sync 30 мс); 50 000 с warm-up для d0 | 0 / 30 мс | Sync vs async, dispatcher, cold vs steady |
 
-Каждый прогон проходит validity gate:
+Validity gate: `s1a` требует `handled == updates` и `errors == 0`;
+`s1b`/`s2` — `lost == 0`, `duplicates == 0`, `errors == 0` и
+`unique_replied == updates`; `s3` — `send_messages == send_count` и
+`errors == 0`.
 
-- `s1a`: `handled == updates`, `errors == 0`;
-- `s1b` / `s2`: `lost == 0`, `duplicates == 0`, `errors == 0`,
-  `unique_replied == updates`;
-- `s3`: `send_messages == send_count`, `errors == 0`.
+### Production-like (`bench-prod/`)
 
-Невалидные прогоны исключаются из статистики throughput. Для Telebof это
-означает **survivor-only**: опубликованные числа описывают прогоны, которые
-не потеряли данные, а не стабильную конфигурацию.
+| Сценарий | Путь | Что измеряется |
+| :--- | :--- | :--- |
+| `w1` | webhook | Пропускная способность webhook и здоровье ACK с фоновым пулом |
+| `w2` | webhook | Задержка ACK, потери и дубли при ответе прямо в `200 OK` |
+| `w3` | outbound | HTTP/1.1 vs HTTPS/1.1 vs HTTPS/2, конкурентность 5 и 64 |
+| `w4` | webhook + files | Скачивание `getFile` и загрузка `sendDocument`, `bytes` vs `stream` |
+| `w5` | outbound | Стратегии `none` / `reactive` / `proactive` против `HTTP 429` |
+
+Каждый прогон отбраковывается, если он теряет данные, возвращает non-200 на
+webhook, использует неожиданную версию HTTP или передаёт неверное число байт
+файла. Для Telebof опубликованные числа — **survivor-only**: они описывают
+прогоны, которые не потеряли данные, а не стабильную конфигурацию.
 
 ## Структура репозитория
 
 ```text
 .
-├── bench/                     # Gradle-харнесс бенчмарка
+├── bench/                     # Gradle-харнесс long polling
 │   ├── corpus-gen/            # детерминированный генератор корпуса Update
 │   ├── corpus-validate-*/     # проверки десериализации для каждой библиотеки
 │   ├── mock-server/           # Netty Bot API + control API + метрики
@@ -132,13 +186,23 @@ upstream-issue —
 │   ├── scripts/               # корпус, валидация, калибровка, приёмка
 │   ├── docs/                  # отчёты и методика
 │   ├── analysis/              # графики, таблицы и claim-таблицы
-│   └── results/               # агрегированные summary (сырые артефакты не в git)
+│   └── results/               # summary + сырые run.json опубликованных серий
+├── bench-prod/                # Gradle-харнесс production-like
+│   ├── prod-mock/             # Netty-мок: webhook pusher, TLS/H2, файлы, 429
+│   ├── prod-calibrate/        # цель калибровки webhook-генератора
+│   ├── prod-common/           # webhook-серверы, rate limiting, файлы и метрики
+│   ├── webhook-*/             # webhook-боты для w1/w2/w4
+│   ├── prod-*/                # outbound-боты для w3/w5
+│   ├── runner/                # Python-runner и smoke/final-матрицы
+│   ├── scripts/gen-certs.sh   # локальный CA и TLS-материалы
+│   ├── analysis/              # графики, таблицы, claims, summary
+│   └── results/               # финальный summary + сырые run.json опубликованной серии
 ├── smoke/                     # протокольные smoke-тесты против JDK-stub
 ├── research/                  # разбор исходников четырёх библиотек
 ├── scripts/
 │   └── fetch-libs.sh          # фиксированные checkout'ы библиотек для research/
 ├── .github/
-│   ├── workflows/ci.yml       # сборка и unit-тесты
+│   ├── workflows/ci.yml       # сборка и unit-тесты всех трёх сборок
 │   └── dependabot.yml         # обновления Gradle и Actions
 ├── README.md
 ├── README_RU.md
@@ -146,53 +210,57 @@ upstream-issue —
 └── LICENSE-CONTENT            # CC BY-NC 4.0 (тексты, графики, результаты)
 ```
 
-`bench/` и `smoke/` — намеренно отдельные Gradle-сборки: у бенчмарка свои
-зависимости и lifecycle, а smoke — небольшой протокольный пробник, который
-собирается против тех же версий библиотек.
+`bench/`, `bench-prod/` и `smoke/` — намеренно отдельные Gradle-сборки: у
+каждой свои зависимости и lifecycle. `bench-prod/` переиспользует генератор
+корпуса из `bench/`.
 
 ## Требования
 
-- **JDK 21** (см. `.java-version`). Бенчмарк собирается с `options.release = 21`.
-  Сам Gradle 8.13 тоже должен работать на JDK 21; если `java` по умолчанию
-  новее, перед `./gradlew` выставьте `JAVA_HOME` на JDK 21.
-- **Linux** с native epoll. Mock умеет fallback на NIO, но эталонные числа
+- **JDK 21** (см. `.java-version`). Обе Gradle-сборки целятся в
+  `options.release = 21`. Сам Gradle 8.13 тоже должен работать на JDK 21;
+  если `java` по умолчанию новее, перед `./gradlew` выставьте `JAVA_HOME` на
+  JDK 21.
+- **Linux** с native epoll. Mock'и умеют fallback на NIO, но эталонные числа
   сняты на Linux.
-- **Gradle 8.13** через wrapper. Он есть и в `bench/`, и в `smoke/`.
-- **Python 3.11+** для runner'а и анализа. Runner использует только stdlib;
-  для графиков нужны `matplotlib`, `numpy` и `pandas` (см.
-  `bench/analysis/requirements.txt`).
-- Машина с фиксированным CPU governor для осмысленных замеров. Preflight
-  runner'а проверяет `performance` governor и посторонние `java`-процессы.
+- **Gradle 8.13** через wrapper'ы в `bench/`, `bench-prod/` и `smoke/`.
+- **Python 3.11+** для runner'ов и анализа. Runner'ы используют только
+  stdlib; для графиков нужны `matplotlib`, `numpy` и `pandas` (см.
+  `bench/analysis/requirements.txt` или
+  `bench-prod/analysis/requirements.txt`).
+- Машина с фиксированным CPU governor для осмысленных замеров. Оба runner'а
+  проверяют `performance` governor и посторонние `java`-процессы.
+- Для `bench-prod/` TLS-материалы не хранятся в git; создайте их через
+  `bench-prod/scripts/gen-certs.sh`.
 
 ## Сборка и тесты
 
 ```bash
-cd bench
-./gradlew build
+(cd bench && ./gradlew build)
+(cd bench-prod && ./gradlew build)
+(cd smoke && ./gradlew build)
 ```
 
-Команда собирает все модули и запускает unit-тесты `corpus-gen` и
-`mock-server`. Smoke-набор — отдельная сборка:
+`bench` собирает все модули и запускает unit-тесты `corpus-gen` и
+`mock-server`. `bench-prod` собирает mock, webhook-серверы, адаптеры ботов и
+запускает unit-тесты `prod-mock`. `smoke` — отдельный протокольный пробник
+против JDK-stub.
 
-```bash
-cd smoke
-./gradlew build
-```
+CI собирает все три проекта. Он намеренно **не воспроизводит** числа из
+статей: у shared runner'ов другие CPU, соседи и поведение частот. Абсолютные
+значения требуют своей машины, фиксированного governor и минимального фона.
 
 ## Воспроизведение прогона
 
-Сгенерировать корпус:
+### Long polling
+
+Сгенерировать корпус и собрать харнесс:
 
 ```bash
 cd bench
 ./gradlew :corpus-gen:installDist
 corpus-gen/build/install/corpus-gen/bin/corpus-gen \
   --seed 42 --count 50000 --out corpus/corpus-50000.jsonl
-```
 
-Собрать ботов и mock:
-
-```bash
 ./gradlew :mock-server:installDist \
           :bot-baseline:installDist \
           :bot-telegrambots:installDist \
@@ -201,24 +269,7 @@ corpus-gen/build/install/corpus-gen/bin/corpus-gen \
           :repro-telebof-race:installDist
 ```
 
-Запустить один сценарий вручную:
-
-```bash
-mock-server/build/install/mock-server/bin/mock-server \
-  --port=18100 --corpus=corpus/corpus-50000.jsonl \
-  --event-loops=4 --hold-max-seconds=1 &
-
-curl -X POST http://127.0.0.1:18100/_control/scenario \
-  -H 'Content-Type: application/json' \
-  -d '{"name":"s1","updates":5000,"expectedSends":5000,"holdMaxSeconds":1}'
-
-MOCK_URL=http://127.0.0.1:18100 TOKEN=123456:TESTTOKEN \
-SCENARIO=s1b EXPECTED=5000 DB_DELAY_MS=0 \
-METRICS_OUT=/tmp/metrics.json \
-bot-telegrambots/build/install/bot-telegrambots/bin/bot-telegrambots
-```
-
-Для полной матрицы используйте Python-runner:
+Запустить полную матрицу:
 
 ```bash
 python3 runner/runner.py run --matrix runner/matrix-final.json
@@ -228,29 +279,69 @@ python3 runner/runner.py summarize --results results/<timestamp>
 Формат матриц, preflight, resume и правила агрегации — в
 [`bench/docs/RUNNER.md`](bench/docs/RUNNER.md).
 
+### Production-like
+
+Создать TLS-материалы и корпус, затем собрать харнесс:
+
+```bash
+cd bench-prod
+scripts/gen-certs.sh
+
+cd ../bench
+./gradlew :corpus-gen:installDist -q
+mkdir -p ../bench-prod/corpus
+corpus-gen/build/install/corpus-gen/bin/corpus-gen \
+  --seed 42 --count 50000 --out ../bench-prod/corpus/corpus-50000.jsonl
+
+cd ../bench-prod
+./gradlew build installDist
+```
+
+Откалибровать webhook-генератор, затем запустить smoke- или финальную матрицу:
+
+```bash
+python3 runner/runner.py calibrate-webhook \
+  --corpus corpus/corpus-50000.jsonl \
+  --connections 128 --duration 10 --scenario-updates 50000
+
+python3 runner/runner.py run \
+  --matrix runner/matrix-prod-smoke.json \
+  --allow-powersave
+
+python3 runner/runner.py run \
+  --matrix runner/matrix-prod-final.json \
+  --results results
+```
+
+Прерванную серию можно продолжить с `--resume`; отфильтровать сценарии —
+`--only w3`. Поля матриц, правила валидности, изоляция CPU и preflight — в
+[`bench-prod/README.md`](bench-prod/README.md).
+
 ## Результаты и анализ
 
-- [`bench/results/`](bench/results/) — агрегированные summary всех
-  опубликованных серий, а также сырые `run.json` для каждой из них, чтобы
-  опубликованный анализ можно было воспроизвести из исходных данных. Остальные
-  сырые логи, dump'ы и JFR-записи в `main` не хранятся: они лежат в
-  `review/full-evidence` или восстанавливаются из матриц.
+- [`bench/results/`](bench/results/) — агрегированные summary и сырые
+  `run.json` всех опубликованных long-polling-серий.
 - [`bench/analysis/`](bench/analysis/) — графики (PDF/EPS/SVG/PNG) и
-  `CLAIMS.md`. Сгенерированные CSV/Markdown-таблицы, плоские `runs.csv` /
-  `groups.csv` и `CLAIMS_EXTRA.md` лежат в `review/full-evidence`.
-- [`bench/docs/`](bench/docs/) — отчёт по бенчмарку, отчёт по mock, руководство
-  по runner'у, правила тюнинга и разборы GC, лимитов heap, s3 и гонки Telebof.
+  `CLAIMS.md`.
+- [`bench/docs/`](bench/docs/) — отчёт по long polling, отчёт по mock,
+  руководство по runner'у, правила тюнинга и разборы GC, лимитов heap, s3 и
+  гонки Telebof.
+- [`bench-prod/results/`](bench-prod/results/) — финальный production-summary,
+  матрица, метаданные хоста и сырые `run.json` всех 689 прогонов.
+- [`bench-prod/analysis/`](bench-prod/analysis/) — `CLAIMS.md`, `summary.md`,
+  сгенерированные таблицы и шесть графиков в четырёх форматах.
+- [`bench-prod/README.md`](bench-prod/README.md) — руководство по production-
+  харнессу.
 
 ### Воспроизводимость
 
-В `main` лежат сырые `run.json` всех опубликованных серий и пайплайн анализа,
-поэтому публичные графики и claims можно пересобрать из исходных данных.
-Производные рабочие материалы — сгенерированные таблицы, плоские данные
-прогонов, внутренние матрицы, дополнительные эксперименты Telebof и сырые
-диагностические логи/JFR — находятся в ветке `review/full-evidence` для аудита
-и дальнейшего анализа.
+В `main` лежат пайплайн анализа, матрицы прогонов, сырые `run.json` финальных
+серий и сгенерированные таблицы/графики. Публичные результаты можно
+пересобрать из исходных данных. `analyze.py` умеет также работать из
+кэшированного `runs.csv` в `--out`: в `bench-prod` он уже лежит, а `bench`
+записывает его при первом прогоне.
 
-Пересобрать анализ для каталога результатов:
+Пересобрать long-polling-анализ:
 
 ```bash
 python3 -m venv .venv
@@ -260,8 +351,43 @@ cd bench
 python3 analysis/analyze.py --results results/<timestamp> --out analysis
 ```
 
-Если сырых `run.json` нет, `analyze.py` использует `runs.csv`, сохранённый
-предыдущим запуском в каталоге `--out`.
+Пересобрать production-анализ:
+
+```bash
+python3 -m pip install -r bench-prod/analysis/requirements.txt
+cd bench-prod
+python3 analysis/analyze.py --results results/<timestamp> --out analysis
+```
+
+Если сырых `run.json` нет, передайте в `--out` каталог с сохранённым
+`runs.csv` (по умолчанию это `analysis`).
+
+Производные рабочие материалы — сгенерированные таблицы, плоские данные
+прогонов, внутренние матрицы, дополнительные эксперименты Telebof и сырые
+диагностические логи/JFR — находятся в ветке
+[`review/full-evidence`](https://github.com/b1sted/telegram-java-bots/tree/review/full-evidence)
+для аудита и дальнейшего анализа. Эта ветка намеренно не вливается в `main`.
+
+Upstream-issue Telebof не дублируется здесь; это
+[#21](https://github.com/natanimn/telebof/issues/21). Черновики статей и
+внутренние status-заметки намеренно исключены: репозиторий — про evidence и
+воспроизводимые измерения, а не про прозу.
+
+## Эталонный стенд
+
+| Параметр | Значение |
+| :--- | :--- |
+| CPU | Intel Core i5-14600KF, 14 ядер / 20 потоков |
+| Ядра | P-ядра `0–11` до 5,3 ГГц, E-ядра `12–19` около 4,0 ГГц |
+| Память | 32 ГиБ |
+| ОС | Arch Linux, ядро `7.3.5-arch1-1` |
+| JDK | OpenJDK `21.0.13.1`, G1 |
+| Куча | `-Xms2g -Xmx2g`, если сценарий явно не меняет `-Xmx` |
+| Изоляция | Бот на P-ядрах, mock и runner на E-ядрах (`taskset`) |
+| Governor | `performance` |
+
+Абсолютные значения зависят от железа, сборки JDK и фоновой нагрузки;
+ценность представляют относительные сравнения внутри одной серии.
 
 ## Research-заметки
 
@@ -279,7 +405,7 @@ python3 analysis/analyze.py --results results/<timestamp> --out analysis
 
 ## Лицензии
 
-- **Код** (`bench/`, `smoke/`, `scripts/`, `.github/`) —
+- **Код** (`bench/`, `bench-prod/`, `smoke/`, `scripts/`, `.github/`) —
   [PolyForm Noncommercial 1.0.0](LICENSE).
   SPDX: `PolyForm-Noncommercial-1.0.0`.
 - **Контент** (README, research-заметки, отчёты, графики, таблицы
