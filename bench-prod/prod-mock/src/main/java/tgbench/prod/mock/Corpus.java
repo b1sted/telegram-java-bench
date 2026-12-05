@@ -130,6 +130,122 @@ public final class Corpus {
         return lines[index];
     }
 
+    /**
+     * Returns the update line with a synthetic {@code document} object injected into the top-level
+     * message. The corpus itself is never modified; w4 gets a freshly built byte array.
+     */
+    public byte[] lineWithDocument(int index, long fileSizeBytes) {
+        byte[] line = lines[index];
+
+        if (fileSizeBytes <= 0) {
+            return line;
+        }
+
+        int messageKey = indexOf(line, "\"message\"");
+
+        if (messageKey < 0) {
+            return line;
+        }
+
+        int afterKey = messageKey + "\"message\"".length();
+
+        if (afterKey >= line.length || line[afterKey] != ':') {
+            return line;
+        }
+
+        int open = skipSpace(line, afterKey + 1);
+
+        if (open >= line.length || line[open] != '{') {
+            return line;
+        }
+
+        int close = matchingBrace(line, open);
+
+        if (close < 0) {
+            return line;
+        }
+
+        String document =
+                ",\"document\":{\"file_id\":\"prod-doc-"
+                        + updateId(index)
+                        + "\",\"file_unique_id\":\"prod-doc-"
+                        + updateId(index)
+                        + "\",\"file_name\":\"bench-"
+                        + fileSizeBytes
+                        + ".bin\",\"file_size\":"
+                        + fileSizeBytes
+                        + "}";
+        byte[] extra = document.getBytes(StandardCharsets.UTF_8);
+        byte[] out = new byte[line.length + extra.length];
+        System.arraycopy(line, 0, out, 0, close);
+        System.arraycopy(extra, 0, out, close, extra.length);
+        System.arraycopy(line, close, out, close + extra.length, line.length - close);
+        return out;
+    }
+
+    private static int indexOf(byte[] haystack, String needle) {
+        byte[] target = needle.getBytes(StandardCharsets.UTF_8);
+        int max = haystack.length - target.length;
+        outer:
+        for (int i = 0; i <= max; i++) {
+            for (int j = 0; j < target.length; j++) {
+                if (haystack[i + j] != target[j]) {
+                    continue outer;
+                }
+            }
+
+            return i;
+        }
+
+        return -1;
+    }
+
+    private static int skipSpace(byte[] bytes, int from) {
+        int i = from;
+
+        while (i < bytes.length && (bytes[i] == ' ' || bytes[i] == '\n' || bytes[i] == '\r' || bytes[i] == '\t')) {
+            i++;
+        }
+
+        return i;
+    }
+
+    private static int matchingBrace(byte[] bytes, int open) {
+        int depth = 0;
+        boolean inString = false;
+        boolean escaped = false;
+
+        for (int i = open; i < bytes.length; i++) {
+            byte b = bytes[i];
+
+            if (inString) {
+                if (escaped) {
+                    escaped = false;
+                } else if (b == '\\') {
+                    escaped = true;
+                } else if (b == '"') {
+                    inString = false;
+                }
+
+                continue;
+            }
+
+            if (b == '"') {
+                inString = true;
+            } else if (b == '{') {
+                depth++;
+            } else if (b == '}') {
+                depth--;
+
+                if (depth == 0) {
+                    return i;
+                }
+            }
+        }
+
+        return -1;
+    }
+
     public int updateId(int index) {
         return updateIds[index];
     }

@@ -41,7 +41,8 @@ public final class BodyParser {
             String webhookUrl,
             String secretToken,
             int webhookConcurrency,
-            int webhookTargetRps) {}
+            int webhookTargetRps,
+            long fileSizeBytes) {}
 
     private record Raw(String raw, String decoded, boolean quoted) {}
 
@@ -81,6 +82,7 @@ public final class BodyParser {
         String secretToken = findString(body, "secretToken");
         Long webhookConcurrency = findLong(body, "webhookConcurrency");
         Long webhookTargetRps = findLong(body, "webhookTargetRps");
+        Long fileSizeBytes = findLong(body, "fileSizeBytes");
         return new ScenarioParams(
                 name == null ? "s1" : name,
                 updates == null ? 0 : updates.intValue(),
@@ -93,7 +95,8 @@ public final class BodyParser {
                 webhookUrl == null ? "" : webhookUrl,
                 secretToken == null ? "" : secretToken,
                 webhookConcurrency == null ? 64 : webhookConcurrency.intValue(),
-                webhookTargetRps == null ? 0 : webhookTargetRps.intValue());
+                webhookTargetRps == null ? 0 : webhookTargetRps.intValue(),
+                fileSizeBytes == null ? 0 : fileSizeBytes);
     }
 
     /** Reads the {@code handled} counter posted to {@code /_control/done}. */
