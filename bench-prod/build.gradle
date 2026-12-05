@@ -30,4 +30,16 @@ subprojects {
             exceptionFormat 'full'
         }
     }
+
+    // Keep every bot on the same JVM envelope so the comparison is about libraries,
+    // not about different heap sizes or log levels.
+    plugins.withId('application') {
+        application {
+            applicationDefaultJvmArgs = [
+                    '-Xms256m',
+                    '-Xmx1g',
+                    '-Dorg.slf4j.simpleLogger.defaultLogLevel=warn'
+            ]
+        }
+    }
 }
