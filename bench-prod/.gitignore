@@ -3,7 +3,8 @@
 build/
 */build/
 
-# Local benchmark outputs
+# Local benchmark inputs and outputs
+corpus/
 results/
 
 # Generated TLS material
