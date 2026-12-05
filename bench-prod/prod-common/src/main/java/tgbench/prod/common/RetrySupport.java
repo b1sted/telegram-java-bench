@@ -18,10 +18,6 @@ public final class RetrySupport {
 
     public static SendFunction wrap(
             BotConfig config, BotLifecycle lifecycle, SendFunction raw) {
-        if (!config.reactiveRateLimit()) {
-            return raw;
-        }
-
         return (chatId, text) -> {
             int attempts = 0;
 
@@ -33,13 +29,20 @@ public final class RetrySupport {
                     Thread.currentThread().interrupt();
                     throw e;
                 } catch (Exception e) {
+                    boolean rateLimited = isRateLimit(e);
+
+                    if (rateLimited) {
+                        lifecycle.recordRateLimited();
+                    }
+
                     int retryAfter = retryAfterSeconds(e);
 
-                    if (retryAfter <= 0 || attempts >= MAX_RETRIES) {
+                    if (!config.reactiveRateLimit()
+                            || retryAfter <= 0
+                            || attempts >= MAX_RETRIES) {
                         throw e;
                     }
 
-                    lifecycle.recordRateLimited();
                     lifecycle.recordRetry();
                     Thread.sleep(retryAfter * 1_000L);
                     attempts++;

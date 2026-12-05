@@ -47,7 +47,12 @@ public final class TomcatWebhookServer implements WebhookServer {
                     virtualThreads
                             ? Executors.newVirtualThreadPerTaskExecutor()
                             : Executors.newFixedThreadPool(
-                                    config.threads(),
+                                    config.threads() > 0
+                                            ? config.threads()
+                                            : Math.max(
+                                                    1,
+                                                    Runtime.getRuntime()
+                                                            .availableProcessors()),
                                     Thread.ofPlatform().name("tomcat-webhook-", 0).factory());
             connector.getProtocolHandler().setExecutor(executor);
 
