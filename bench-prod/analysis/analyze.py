@@ -823,6 +823,9 @@ def main() -> None:
              f"Source: `{root}`", "",
              "Every number below is taken from the listed run directories; "
              "`runs_glob` is relative to the results root.", "",
+             "Groups whose throughput or wall-time CV exceeds 10% are marked "
+             "`unstable` in `summary.md`; their medians are still reported "
+             "but should be treated as noisy.", "",
              to_markdown(claims_df), ""]
     (out / "CLAIMS.md").write_text("\n".join(lines))
 
@@ -844,9 +847,9 @@ def main() -> None:
         if scenario in ("w1", "w2"):
             cols = ["scenario", "bot", "webhook_engine_label",
                     "webhook_ack_mode", "updates", "runs_valid", "runs_total",
-                    "throughput_window_median", "ack_p95_ms_median",
-                    "webhook_ack_ok_median", "lost_median",
-                    "duplicates_median"]
+                    "throughput_window_median", "throughput_window_cv",
+                    "ack_p95_ms_median", "webhook_ack_ok_median",
+                    "lost_median", "duplicates_median", "unstable"]
             summary.append(to_markdown(part[cols].sort_values(
                 ["scenario", "bot", "webhook_engine_label"])))
         elif scenario == "w3":
@@ -854,24 +857,39 @@ def main() -> None:
             part["transport"] = part.apply(transport_label, axis=1)
             cols = ["bot", "transport", "mock_send_delay_ms", "concurrency",
                     "send_count", "runs_valid", "runs_total",
-                    "throughput_window_median",
-                    "http_h1_median", "http_h2_median"]
+                    "throughput_window_median", "throughput_window_cv",
+                    "http_h1_median", "http_h2_median", "unstable"]
             summary.append(to_markdown(part[cols].sort_values(
                 ["bot", "transport", "mock_send_delay_ms", "concurrency"])))
         elif scenario == "w4":
             cols = ["bot", "file_op", "file_size_bytes", "file_mode",
                     "xmx_mib", "updates", "runs_valid", "runs_total",
-                    "throughput_window_median", "gc_log_pause_ms_median",
-                    "heap_mib_median"]
+                    "throughput_window_median", "throughput_window_cv",
+                    "gc_log_pause_ms_median", "heap_mib_median", "unstable"]
             summary.append(to_markdown(part[cols].sort_values(
                 ["file_op", "file_size_bytes", "file_mode", "bot", "xmx_mib"])))
         elif scenario == "w5":
             cols = ["bot", "rate_limit_mode", "send_count", "runs_valid",
                     "runs_total", "send_duration_ms_median",
-                    "send_messages_median", "rate_limited_429_median",
-                    "loss_median"]
+                    "send_duration_ms_cv", "send_messages_median",
+                    "rate_limited_429_median", "loss_median", "unstable"]
             summary.append(to_markdown(part[cols].sort_values(
                 ["rate_limit_mode", "bot"])))
+    unstable = grouped[grouped["unstable"]].copy()
+    if not unstable.empty:
+        unstable["tag"] = unstable["tag"].fillna("")
+        summary.extend([
+            "## Stability (CV > 10%)",
+            "",
+            "The following groups exceed 10% CV in throughput or wall time. "
+            "Their medians above are still reported, but the spread is large "
+            "and any comparison involving them should be qualified.",
+            "",
+            to_markdown(unstable[[
+                "scenario", "bot", "tag", "webhook_engine_label",
+                "runs_valid", "runs_total", "throughput_window_cv",
+                "wall_ms_cv"]].sort_values(["scenario", "bot"])),
+        ])
     summary.extend([
         "## Plots",
         "",
