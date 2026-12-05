@@ -238,9 +238,9 @@ webhook, использует неожиданную версию HTTP или п
 ## Сборка и тесты
 
 ```bash
-(cd bench && ./gradlew build)
-(cd bench-prod && ./gradlew build)
-(cd smoke && ./gradlew build)
+./bench/gradlew -p bench build
+./bench-prod/gradlew -p bench-prod build
+./smoke/gradlew -p smoke build
 ```
 
 `bench` собирает все модули и запускает unit-тесты `corpus-gen` и
@@ -382,12 +382,19 @@ Upstream-issue Telebof не дублируется здесь; это
 | :--- | :--- |
 | CPU | Intel Core i5-14600KF, 14 ядер / 20 потоков |
 | Ядра | P-ядра `0–11` до 5,3 ГГц, E-ядра `12–19` около 4,0 ГГц |
-| Память | 32 ГиБ |
+| Память | 32 ГиБ установлено (ОС видит 31 ГиБ) |
+| Модули памяти | 2 × 16 ГиБ Kingston FURY Beast DDR4-3600 CL18, двухканальные, разогнаны до 3800 MT/s (CL18) |
 | ОС | Arch Linux, ядро `7.3.5-arch1-1` |
-| JDK | OpenJDK `21.0.13.1`, G1 |
+| JDK | OpenJDK `21.0.13.1` LTS, G1, свежий JVM на каждый прогон |
 | Куча | `-Xms2g -Xmx2g`, если сценарий явно не меняет `-Xmx` |
-| Изоляция | Бот на P-ядрах, mock и runner на E-ядрах (`taskset`) |
+| Mock | Netty `4.1.115.Final` с native epoll, 4 event loop, `-Xmx2g` |
+| Сеть | `localhost`, HTTP/1.1, без TLS |
+| Изоляция | Бот на P-ядрах `0–11`, mock и runner на E-ядрах `12–19` (`taskset`) |
 | Governor | `performance` |
+
+Подробная методика, калибровка и правила валидности — в
+[`bench/docs/RUNNER.md`](bench/docs/RUNNER.md) и
+[`bench/docs/MOCK_REPORT.md`](bench/docs/MOCK_REPORT.md).
 
 Абсолютные значения зависят от железа, сборки JDK и фоновой нагрузки;
 ценность представляют относительные сравнения внутри одной серии.

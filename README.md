@@ -233,9 +233,9 @@ generator from `bench/`.
 ## Build and tests
 
 ```bash
-(cd bench && ./gradlew build)
-(cd bench-prod && ./gradlew build)
-(cd smoke && ./gradlew build)
+./bench/gradlew -p bench build
+./bench-prod/gradlew -p bench-prod build
+./smoke/gradlew -p smoke build
 ```
 
 `bench` builds every module and runs the unit tests in `corpus-gen` and
@@ -376,12 +376,19 @@ evidence and reproducible measurements, not for prose.
 | :--- | :--- |
 | CPU | Intel Core i5-14600KF, 14 cores / 20 threads |
 | Cores | P-cores `0–11` up to 5.3 GHz, E-cores `12–19` around 4.0 GHz |
-| Memory | 32 GiB |
+| Memory | 32 GiB installed (31 GiB visible to the OS) |
+| Memory modules | 2 × 16 GiB Kingston FURY Beast DDR4-3600 CL18, dual-channel, overclocked to 3800 MT/s (CL18) |
 | OS | Arch Linux, kernel `7.3.5-arch1-1` |
-| JDK | OpenJDK `21.0.13.1`, G1 |
+| JDK | OpenJDK `21.0.13.1` LTS, G1, fresh JVM per run |
 | Heap | `-Xms2g -Xmx2g` unless a scenario explicitly varies `-Xmx` |
-| Isolation | Bot on P-cores, mock and runner on E-cores (`taskset`) |
+| Mock | Netty `4.1.115.Final` with native epoll, 4 event loops, `-Xmx2g` |
+| Network | `localhost`, HTTP/1.1, no TLS |
+| Isolation | Bot on P-cores `0–11`, mock and runner on E-cores `12–19` (`taskset`) |
 | Governor | `performance` |
+
+Detailed methodology, calibration and validity rules are in
+[`bench/docs/RUNNER.md`](bench/docs/RUNNER.md) and
+[`bench/docs/MOCK_REPORT.md`](bench/docs/MOCK_REPORT.md).
 
 Absolute numbers depend on the hardware, JDK build and background load; the
 value lies in relative comparisons within a single series.
