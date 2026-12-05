@@ -16,8 +16,8 @@ A series directory normally contains:
 `main` stores `summary.md`, `matrix.json`, `host.json` and the raw `run.json`
 files for the published final series. Per-run `bot.log`, `mock.log`, `gc.log`,
 `dump.csv` and `metrics.json` are not stored here: they are large and are not
-needed to rebuild the tables or plots. The diagnostic raw logs and the early
-smoke series are stored in the `review/full-evidence` branch.
+needed to rebuild the tables or plots. They are stored in the
+`review/full-evidence` branch together with the early smoke/diagnostic series.
 
 The published series:
 
