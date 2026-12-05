@@ -10,6 +10,9 @@ results/
 certs/*.key
 certs/*.crt
 certs/*.p12
+certs/*.csr
+certs/*.srl
+certs/*.ext
 
 # Local logs
 *.log
