@@ -85,7 +85,8 @@ Everything is reproducible from this repository: the corpus generator, the mock
 servers, the bot adapters, the run matrices, the Python runners and the analysis
 scripts. The `main` branch contains everything needed to rebuild the published
 tables and plots, including the raw `run.json` files for the final series. Raw
-logs, dumps and JFR recordings for diagnostic series live in
+logs, dumps and JFR recordings — diagnostic series plus full per-run artifacts
+for the published production matrix — live in
 [`review/full-evidence`](https://github.com/b1sted/telegram-java-bots/tree/review/full-evidence).
 
 ## Key results
