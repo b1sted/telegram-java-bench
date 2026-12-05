@@ -295,67 +295,77 @@ def bar_metric(df: pd.DataFrame, metric: str, title: str, ylabel: str,
     plt.close(fig)
 
 
-def plot_s1a_grouped(df: pd.DataFrame, metric: str, title: str, ylabel: str,
-                     out_base: Path) -> None:
-    """Grouped bar chart for s1a: cold vs warm 5000 per bot (fig1_offheap_write style)."""
+def plot_grouped_metric(df: pd.DataFrame, metric: str, title: str, ylabel: str,
+                        out_base: Path, series_col: str, series_order: list,
+                        series_labels: dict, group_order: list[str] | None = None,
+                        figsize: tuple[float, float] = (7.0, 4.4),
+                        legend_loc: str = "upper right",
+                        hline: float | None = None,
+                        hline_label: str | None = None,
+                        ylim_top: float | None = None) -> None:
+    """Grouped bar chart: one bar per series value inside each bot group."""
     if df.empty:
         return
-    bots = ["baseline", "telegrambots", "pengrad", "telebof"]
-    bots = [b for b in bots if b in set(df["bot"])]
-    phases = sorted(df["warmup"].unique())
-    if len(phases) != 2:
-        bar_metric(df, metric, title, ylabel, out_base)
+    if group_order is None:
+        group_order = ["baseline", "telegrambots", "pengrad", "telebof"]
+    groups = [b for b in group_order if b in set(df["bot"])]
+    groups += sorted(set(df["bot"]) - set(groups))
+    series = [s for s in series_order if s in set(df[series_col])]
+    if len(series) < 2:
+        fallback = df.copy()
+        if "label" not in fallback:
+            fallback["label"] = fallback["bot"].map(
+                lambda b: BOT_STYLES.get(str(b), {}).get("label", str(b)))
+        bar_metric(fallback, metric, title, ylabel, out_base)
         return
 
-    x = np.arange(len(bots))
-    width = 0.35
-    fig, ax = plt.subplots(figsize=(7.0, 4.4))
+    colors = [COLOR_COLD, COLOR_WARM]
+    hatches = ["", "///"]
+    x = np.arange(len(groups))
+    width = 0.7 / len(series)
+    fig, ax = plt.subplots(figsize=figsize)
 
     max_top = 0.0
-    bot_labels = []
-    for b in bots:
+    group_labels = []
+    for b in groups:
         part = df[df["bot"] == b]
         if b == "telebof":
-            tt = part["telebof_num_threads"].iloc[0]
-            bot_labels.append(f"Telebof\n(tt{tt})")
+            tts = sorted({str(v) for v in part["telebof_num_threads"] if str(v)})
+            tt = "/".join(tts)
+            group_labels.append(f"Telebof\n(tt{tt})" if tt else "Telebof")
         else:
-            bot_labels.append(BOT_STYLES.get(b, {}).get("label", b))
-
-    phase_cfg = [
-        (phases[0], "Cold start", COLOR_COLD, "", -width / 2),
-        (phases[1], f"Warm-up {phases[1]}", COLOR_WARM, "///", width / 2),
-    ]
+            group_labels.append(BOT_STYLES.get(b, {}).get("label", b))
 
     bar_groups = []
-    for w, label, color, hatch, shift in phase_cfg:
-        vals, lows, highs = [], [], []
-        for b in bots:
-            sub = df[(df["bot"] == b) & (df["warmup"] == w)]
+    for i, s in enumerate(series):
+        positions, vals, lows, highs = [], [], [], []
+        for j, b in enumerate(groups):
+            sub = df[(df["bot"] == b) & (df[series_col] == s)]
             if sub.empty:
-                vals.append(0.0)
-                lows.append(0.0)
-                highs.append(0.0)
-            else:
-                row = sub.iloc[0]
-                v = float(row[f"{metric}_median"])
-                vals.append(v)
-                lows.append(max(v - float(row[f"{metric}_q25"]), 0.0))
-                highs.append(max(float(row[f"{metric}_q75"]) - v, 0.0))
+                continue
+            row = sub.iloc[0]
+            v = float(row[f"{metric}_median"])
+            positions.append(x[j] + (i - (len(series) - 1) / 2.0) * width)
+            vals.append(v)
+            lows.append(max(v - float(row[f"{metric}_q25"]), 0.0))
+            highs.append(max(float(row[f"{metric}_q75"]) - v, 0.0))
+        if not positions:
+            continue
         vals_arr = np.array(vals)
         highs_arr = np.array(highs)
         max_top = max(max_top, float(np.max(vals_arr + highs_arr)))
 
         bars = ax.bar(
-            x + shift,
+            positions,
             vals_arr,
             width,
             yerr=[np.array(lows), highs_arr],
             capsize=4,
-            label=label,
-            color=color,
+            label=series_labels.get(s, str(s)),
+            color=colors[i % len(colors)],
             edgecolor="#000000",
             linewidth=0.8,
-            hatch=hatch,
+            hatch=hatches[i % len(hatches)],
             error_kw={"elinewidth": 1.0, "ecolor": "#000000"},
             zorder=3,
         )
@@ -375,13 +385,19 @@ def plot_s1a_grouped(df: pd.DataFrame, metric: str, title: str, ylabel: str,
                     fontweight="bold",
                 )
 
+    if hline is not None:
+        ax.axhline(hline, color="#000000", linestyle="--", linewidth=1.1,
+                   label=hline_label, zorder=2)
+        max_top = max(max_top, hline)
+
     ax.set_xticks(x)
-    ax.set_xticklabels(bot_labels, fontweight="bold")
-    ax.set_ylim(0, max_top * 1.24 if max_top > 0 else 1.0)
+    ax.set_xticklabels(group_labels, fontweight="bold")
+    ax.set_ylim(0, ylim_top if ylim_top is not None
+                else (max_top * 1.24 if max_top > 0 else 1.0))
     ax.set_ylabel(ylabel)
     ax.set_title(title)
     ax.grid(True, axis="y", zorder=0)
-    ax.legend(loc="upper right", ncol=2)
+    ax.legend(loc=legend_loc, ncol=len(series) + (1 if hline_label else 0))
 
     save_academic_figure(fig, out_base)
     plt.close(fig)
@@ -597,12 +613,20 @@ def main() -> None:
                   & (grouped["tag"] == "")].copy()
     s1a = label_s1(s1a, "s1a")
     s1a = s1a[s1a["runs_valid"] > 0].sort_values(["bot", "warmup"])
-    plot_s1a_grouped(s1a, "throughput_window",
-                     "s1a: throughput_window, cold vs warm (median, IQR)",
-                     "Throughput, events / s", plots / "s1a_throughput")
-    plot_s1a_grouped(s1a, "cpu_us_per_event",
-                     "s1a: cpu_us_per_event, cold vs warm (median, IQR)",
-                     "CPU time, µs / event", plots / "s1a_cpu")
+    plot_grouped_metric(
+        s1a, "throughput_window",
+        "s1a: throughput_window, cold vs warm (median, IQR)",
+        "Throughput, events / s", plots / "s1a_throughput",
+        series_col="warmup", series_order=[0, 5000],
+        series_labels={0: "Cold start", 5000: "Warm-up 5000"},
+    )
+    plot_grouped_metric(
+        s1a, "cpu_us_per_event",
+        "s1a: cpu_us_per_event, cold vs warm (median, IQR)",
+        "CPU time, µs / event", plots / "s1a_cpu",
+        series_col="warmup", series_order=[0, 5000],
+        series_labels={0: "Cold start", 5000: "Warm-up 5000"},
+    )
 
     s1b = grouped[(grouped["scenario"] == "s1b")
                   & (grouped["mode"] == "naive")
@@ -610,12 +634,20 @@ def main() -> None:
     s1b = label_s1(s1b, "s1b")
     s1b = s1b[s1b["runs_valid"] > 0].sort_values(
         ["bot", "updates", "telebof_num_threads"])
-    bar_metric(s1b, "throughput_window",
-               "s1b: throughput_window by N (median, IQR)",
-               "Throughput, events / s", plots / "s1b_throughput")
-    bar_metric(s1b, "cpu_us_per_event",
-               "s1b: cpu_us_per_event by N (median, IQR)",
-               "CPU time, µs / event", plots / "s1b_cpu")
+    plot_grouped_metric(
+        s1b, "throughput_window",
+        "s1b: throughput_window by N (median, IQR)",
+        "Throughput, events / s", plots / "s1b_throughput",
+        series_col="updates", series_order=[5000, 50000],
+        series_labels={5000: "N = 5 000", 50000: "N = 50 000"},
+    )
+    plot_grouped_metric(
+        s1b, "cpu_us_per_event",
+        "s1b: cpu_us_per_event by N (median, IQR)",
+        "CPU time, µs / event", plots / "s1b_cpu",
+        series_col="updates", series_order=[5000, 50000],
+        series_labels={5000: "N = 5 000", 50000: "N = 50 000"},
+    )
 
     memory_cols = ["bot", "mode", "scenario", "updates", "warmup", "tag",
                    "telebof_num_threads", "runs_valid", "runs_total",
@@ -691,44 +723,24 @@ def main() -> None:
 
     s2_pool = s2[(s2["db_pool"] == 20) & (s2["runs_valid"] > 0)].copy()
     if not s2_pool.empty:
-        s2_pool["label"] = s2_pool["bot"].map(
-            lambda b: BOT_STYLES.get(str(b), {}).get("label", str(b))
-        ) + "\n" + s2_pool["threads"]
-        s2_pool = s2_pool.sort_values(["bot", "threads"])
-        bar_metric(s2_pool, "throughput_window",
-                   "s2 tuned, DB_POOL=20 (median, IQR)",
-                   "Throughput, events / s", plots / "s2_db_pool20", rotate=20)
-
-        fig, ax = plt.subplots(figsize=(7.0, 4.4))
-        x = np.arange(len(s2_pool))
-        colors = [BOT_STYLES.get(str(b), {}).get("color", COLOR_DEFAULT) for b in s2_pool["bot"]]
-        hatches = [BOT_STYLES.get(str(b), {}).get("hatch", "") for b in s2_pool["bot"]]
-        bars = ax.bar(
-            x,
-            s2_pool["throughput_window_median"],
-            width=0.52,
-            color=colors,
-            edgecolor="#000000",
-            linewidth=0.8,
-            zorder=3,
+        pool_labels = {"50": "THREADS = 50", "virtual": "virtual threads"}
+        plot_grouped_metric(
+            s2_pool, "throughput_window",
+            "s2 tuned, DB_POOL=20 (median, IQR)",
+            "Throughput, events / s", plots / "s2_db_pool20",
+            series_col="threads", series_order=["50", "virtual"],
+            series_labels=pool_labels,
         )
-        for bar, hatch in zip(bars, hatches):
-            if hatch:
-                bar.set_hatch(hatch)
-        ax.axhline(20 / 0.05, color="#000000", linestyle="--", linewidth=1.1,
-                   label="ideal DB_POOL / 0.05 = 400/s", zorder=2)
-        for bar, val in zip(bars, s2_pool["throughput_window_median"]):
-            ax.text(bar.get_x() + bar.get_width() / 2, val + 8, f"{val:.1f}",
-                    ha="center", va="bottom", fontsize=8.2, fontweight="bold")
-        ax.set_xticks(x)
-        ax.set_xticklabels(s2_pool["label"], rotation=20, ha="right", fontweight="bold")
-        ax.set_ylim(0, 500)
-        ax.set_ylabel("Throughput, events / s")
-        ax.set_title("s2 tuned, DB_POOL=20")
-        ax.grid(True, axis="y", zorder=0)
-        ax.legend(loc="upper right")
-        save_academic_figure(fig, plots / "s2_db_pool20_ideal")
-        plt.close(fig)
+        plot_grouped_metric(
+            s2_pool, "throughput_window",
+            "s2 tuned, DB_POOL=20",
+            "Throughput, events / s", plots / "s2_db_pool20_ideal",
+            series_col="threads", series_order=["50", "virtual"],
+            series_labels=pool_labels,
+            hline=20 / 0.05,
+            hline_label="ideal DB_POOL / 0.05 = 400/s",
+            ylim_top=500,
+        )
 
     s2_cols = ["bot", "mode", "threads", "concurrency", "db_pool", "updates",
                "warmup", "runs_valid", "runs_total", "throughput_window_median",

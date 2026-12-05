@@ -14,9 +14,10 @@ Outputs:
 
 - `plots/` — PDF, EPS, SVG, and 600 DPI PNG:
   - `s1a_*`, `s1b_*` — `throughput_window` and `cpu_us_per_event`
-    (median + IQR), cold/warm for s1a and N=5000/50000 for s1b;
+    (median + IQR), paired bars: cold/warm for s1a and N=5000/50000 for s1b;
   - `s2_throughput_vs_threads`, `s2_db_pool20*` — tuned sweep and
-    DB_POOL=20 variant with the ideal `THREADS/0.05` line;
+    DB_POOL=20 variant with paired THREADS=50/virtual bars and the ideal
+    `THREADS/0.05` line;
   - `s3_time_by_delay`, `s3_connections_by_delay`,
     `s3_time_vs_concurrency_d0/d30` — broadcast time, TCP connections and
     ideal `N/CONCURRENCY × delay`;
