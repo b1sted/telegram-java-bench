@@ -1,0 +1,19 @@
+plugins {
+    id 'application'
+}
+
+dependencies {
+    implementation project(':prod-common')
+    implementation 'com.fasterxml.jackson.core:jackson-databind:2.18.2'
+    runtimeOnly 'org.slf4j:slf4j-simple:2.0.16'
+}
+
+application {
+    mainClass = 'tgbench.prod.baseline.Main'
+    applicationName = 'prod-baseline'
+}
+
+tasks.named('run') {
+    standardOutput = System.out
+    errorOutput = System.err
+}
