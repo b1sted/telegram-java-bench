@@ -6,21 +6,35 @@ build/
 # Local benchmark inputs and outputs
 corpus/
 
-# Published series keep only the run metadata and summaries in `main`.
-# Per-run logs, dumps, metrics and diagnostic series live in `review/full-evidence`.
+# Published series keep only metadata and summaries in `main`.
+# Raw per-run files are archived into raw-artifacts.tar.zst on
+# `review/full-evidence`; the archive and its manifest are tracked there.
 results/*
 !results/README.md
-!results/20261205-144354/
-results/20261205-144354/*
-!results/20261205-144354/*/
-results/20261205-144354/*/*
-!results/20261205-144354/*/run.json
-!results/20261205-144354/host.json
-!results/20261205-144354/matrix.json
-!results/20261205-144354/summary.md
 !results/calibration-webhook.txt
 !results/webhook-calibration/
 !results/webhook-calibration/**
+
+# Keep series directories traversable so the archive and manifest can be
+# re-included below.
+!results/*/
+results/*/*
+!results/*/raw-artifacts.tar.zst
+!results/*/raw-artifacts.manifest.json
+
+# Nested series such as results/20261207-methodology/<timestamp>/.
+!results/*/*/
+results/*/*/*
+!results/*/*/raw-artifacts.tar.zst
+!results/*/*/raw-artifacts.manifest.json
+
+# Final published series: keep matrix metadata and per-run run.json in `main`.
+!results/20261205-144354/host.json
+!results/20261205-144354/matrix.json
+!results/20261205-144354/summary.md
+!results/20261205-144354/*/
+results/20261205-144354/*/*
+!results/20261205-144354/*/run.json
 
 # Generated TLS material
 certs/*.key

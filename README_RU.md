@@ -87,9 +87,14 @@ JDK 25.
 лежит всё необходимое, чтобы пересобрать опубликованные таблицы и графики,
 включая сырые `run.json` финальных серий. Сырые логи и dump'ы —
 диагностические серии и полные артефакты прогонов опубликованной
-production-матрицы — вынесены в ветку
-[`review/full-evidence`](https://github.com/b1sted/telegram-java-bots/tree/review/full-evidence).
-Пути внутри `run.json` относительны каталога харнесса (`bench/` или
+production-матрицы — вынесены в
+[`full-evidence` snapshot](https://github.com/b1sted/telegram-java-bots/tree/snapshot-2026-12-12-full-evidence).
+Его [`EVIDENCE.md`](https://github.com/b1sted/telegram-java-bots/blob/snapshot-2026-12-12-full-evidence/EVIDENCE.md)
+сопоставляет каждую диагностическую серию с матрицей, числом валидных
+прогонов и командой воспроизведения. В snapshot'е `run.json`, матрицы,
+host-метаданные и summary остаются распакованными, а логи, dump'ы и метрики
+каждой серии упакованы в `raw-artifacts.tar.zst` с SHA-256-манифестом. Пути
+внутри `run.json` относительны каталога харнесса (`bench/` или
 `bench-prod/`), поэтому evidence переносим между машинами.
 
 ## Ключевые результаты
@@ -339,6 +344,10 @@ python3 runner/runner.py run \
 - [`bench-prod/README.md`](bench-prod/README.md) — руководство по production-
   харнессу.
 
+В `full-evidence` snapshot тяжёлые логи и dump'ы прогонов лежат по сериям в
+`raw-artifacts.tar.zst`; при необходимости их распаковывает
+`python3 scripts/results.py restore --series <path>`.
+
 ### Воспроизводимость
 
 В `main` лежат пайплайн анализа, матрицы прогонов, сырые `run.json` финальных
@@ -374,10 +383,12 @@ Markdown-таблицы и `CLAIMS.md`; в CSV остаются канониче
 `analyze.py` для production-like серий.
 
 Производные рабочие материалы — сгенерированные таблицы, плоские данные
-прогонов, внутренние матрицы, дополнительные эксперименты Telebof и сырые
-диагностические логи — находятся в ветке
-[`review/full-evidence`](https://github.com/b1sted/telegram-java-bots/tree/review/full-evidence)
-для аудита и дальнейшего анализа. Эта ветка намеренно не вливается в `main`.
+прогонов, внутренние матрицы, дополнительные эксперименты Telebof и
+заархивированные диагностические логи — находятся в
+[`full-evidence` snapshot](https://github.com/b1sted/telegram-java-bots/tree/snapshot-2026-12-12-full-evidence)
+(ветка `review/full-evidence`) для аудита и дальнейшего анализа. Тег
+фиксирует опубликованное состояние, даже если ветка уедет вперёд; ветка
+намеренно не вливается в `main`.
 
 Upstream-issue Telebof не дублируется здесь; это
 [#21](https://github.com/natanimn/telebof/issues/21). Черновики статей и

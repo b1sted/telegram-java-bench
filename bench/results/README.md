@@ -13,9 +13,10 @@ reports in `../docs/`. A series directory contains:
 
 The raw `run.json` files for every published series are stored in git so the
 analysis can be rebuilt from source data. Other per-run artifacts (`bot.log`,
-`mock.log`, `gc.log`, `dump.csv`, `metrics.json`) are **not stored in `main`**:
-they are large and are not needed to read the reports or rebuild the plots. The
-diagnostic raw logs are kept in the `review/full-evidence` branch. JFR
+`mock.log`, `gc.log`, `dump.csv`, `metrics.json`) are **not stored unpacked in
+`main`**: they are large and are not needed to read the reports or rebuild the
+plots. In the `review/full-evidence` snapshot they are packed into a per-series
+`raw-artifacts.tar.zst` with a `raw-artifacts.manifest.json` hash manifest. JFR
 recordings themselves are not stored in the repository; the `*-jfr*` series
 names identify the run configurations.
 
@@ -24,8 +25,14 @@ Paths inside `run.json` are relative to `bench/` (for example,
 without rewriting its metadata.
 
 To regenerate a series, use the matrix and the instructions in
-`../docs/RUNNER.md`. Raw artifacts that are not stored in git are available from
-the author on request.
+`../docs/RUNNER.md`. Raw artifacts that are not stored unpacked in git are
+available from the `review/full-evidence` archives or from the author on
+request.
+
+```bash
+# restore the raw logs and dumps of a series from its archive
+python3 scripts/results.py restore --series bench/results/20261211-163043
+```
 
 The main series referenced by the reports:
 

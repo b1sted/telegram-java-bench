@@ -5,8 +5,6 @@ build/
 
 # Generated corpus and raw run artifacts
 /corpus/
-/results/**/raw-artifacts.tar.zst
-/results/raw-artifacts.tar.zst
 
 # Local logs
 *.log

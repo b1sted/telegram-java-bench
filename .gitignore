@@ -5,8 +5,6 @@ build/
 
 # Generated benchmark inputs and raw run artifacts
 bench/corpus/
-bench/results/**/raw-artifacts.tar.zst
-bench/results/raw-artifacts.tar.zst
 smoke/results/
 
 # Third-party source checkouts created by scripts/fetch-libs.sh
@@ -26,6 +24,9 @@ replay_pid*.log
 # Local archives and logs
 *.tar.gz
 *.tar.zst
+# Archived raw evidence is tracked on review/full-evidence.
+!bench/results/**/raw-artifacts.tar.zst
+!bench-prod/results/**/raw-artifacts.tar.zst
 *.log
 
 # IDEs and operating system files

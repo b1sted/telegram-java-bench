@@ -4,6 +4,13 @@
 *.pdf binary
 *.webp binary
 *.jar binary
+*.zst binary
+*.jfr binary
+*.hprof binary
+
+# Raw benchmark artifacts: never render multi-megabyte dumps in diffs.
+**/dump.csv -diff
+**/*.log -diff
 
 *.java text diff=java
 *.xml text diff=xml
