@@ -15,7 +15,7 @@ The raw `run.json` files for every published series are stored in git so the
 analysis can be rebuilt from source data. Other per-run artifacts (`bot.log`,
 `mock.log`, `gc.log`, `dump.csv`, `metrics.json`) are **not stored unpacked in
 `main`**: they are large and are not needed to read the reports or rebuild the
-plots. In the `review/full-evidence` snapshot they are packed into a per-series
+plots. In the `review/full-evidence` branch they are packed into a per-series
 `raw-artifacts.tar.zst` with a `raw-artifacts.manifest.json` hash manifest. JFR
 recordings themselves are not stored in the repository; the `*-jfr*` series
 names identify the run configurations.
