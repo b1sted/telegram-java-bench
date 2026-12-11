@@ -41,7 +41,8 @@ public record BotConfig(
         int sendCount,
         String sendMode,
         long dbDelayMs,
-        int dbPool) {
+        int dbPool,
+        boolean okhttpEventListener) {
 
     public static BotConfig load(String botName) {
         Map<String, String> env = System.getenv();
@@ -224,7 +225,8 @@ public record BotConfig(
                 intValue(env, "SEND_COUNT", 0),
                 sendMode,
                 longValue(env, "DB_DELAY_MS", 0),
-                intValue(env, "DB_POOL", 0));
+                intValue(env, "DB_POOL", 0),
+                booleanValue(env, "OKHTTP_EVENT_LISTENER", false));
     }
 
     public boolean virtualThreads() {
@@ -317,6 +319,16 @@ public record BotConfig(
         }
 
         return Long.parseLong(value.trim());
+    }
+
+    private static boolean booleanValue(Map<String, String> env, String key, boolean fallback) {
+        String value = env.get(key);
+
+        if (value == null || value.isBlank()) {
+            return fallback;
+        }
+
+        return Boolean.parseBoolean(value.trim());
     }
 
     private static String stripTrailingSlash(String url) {
