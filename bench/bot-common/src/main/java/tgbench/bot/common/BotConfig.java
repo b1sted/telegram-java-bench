@@ -26,7 +26,13 @@ public record BotConfig(
         int telebofNumThreads,
         int warmup,
         int concurrency,
-        int dbPool) {
+        int dbPool,
+        int queueCapacity,
+        String queuePolicy,
+        boolean orderByChat,
+        int dbStallAt,
+        long dbStallMs,
+        int dbStallCount) {
 
     public static BotConfig load(String botName) {
         Map<String, String> env = System.getenv();
@@ -93,6 +99,42 @@ public record BotConfig(
             throw new IllegalArgumentException("DB_POOL must be >= 0");
         }
 
+        // Handler queue shaping. queueCapacity = 0 keeps the historical unbounded queue.
+        int queueCapacity = intValue(env, "QUEUE_CAPACITY", 0);
+
+        if (queueCapacity < 0) {
+            throw new IllegalArgumentException("QUEUE_CAPACITY must be >= 0");
+        }
+
+        String queuePolicy = value(env, "QUEUE_POLICY", "unbounded").toLowerCase(Locale.ROOT);
+
+        if (!queuePolicy.equals("unbounded")
+                && !queuePolicy.equals("caller_runs")
+                && !queuePolicy.equals("semaphore")) {
+            throw new IllegalArgumentException("unknown QUEUE_POLICY=" + queuePolicy);
+        }
+
+        boolean orderByChat = boolValue(env, "ORDER_BY_CHAT", false);
+
+        // A short DB stall after dbStallAt calls; dbStallCount = 0 means one handler batch.
+        int dbStallAt = intValue(env, "DB_STALL_AT", 0);
+
+        if (dbStallAt < 0) {
+            throw new IllegalArgumentException("DB_STALL_AT must be >= 0");
+        }
+
+        long dbStallMs = longValue(env, "DB_STALL_MS", 0);
+
+        if (dbStallMs < 0) {
+            throw new IllegalArgumentException("DB_STALL_MS must be >= 0");
+        }
+
+        int dbStallCount = intValue(env, "DB_STALL_COUNT", 0);
+
+        if (dbStallCount < 0) {
+            throw new IllegalArgumentException("DB_STALL_COUNT must be >= 0");
+        }
+
         return new BotConfig(
                 botName,
                 stripTrailingSlash(value(env, "MOCK_URL", "http://127.0.0.1:8080")),
@@ -110,7 +152,13 @@ public record BotConfig(
                 intValue(env, "TELEBOF_NUM_THREADS", 2),
                 warmup,
                 concurrency,
-                dbPool);
+                dbPool,
+                queueCapacity,
+                queuePolicy,
+                orderByChat,
+                dbStallAt,
+                dbStallMs,
+                dbStallCount);
     }
 
     public boolean virtualThreads() {
@@ -170,6 +218,20 @@ public record BotConfig(
         }
 
         return Long.parseLong(value.trim());
+    }
+
+    private static boolean boolValue(Map<String, String> env, String key, boolean fallback) {
+        String value = env.get(key);
+
+        if (value == null || value.isBlank()) {
+            return fallback;
+        }
+
+        return switch (value.trim().toLowerCase(Locale.ROOT)) {
+            case "1", "true", "yes", "on" -> true;
+            case "0", "false", "no", "off" -> false;
+            default -> throw new IllegalArgumentException("invalid boolean " + key + "=" + value);
+        };
     }
 
     private static String stripTrailingSlash(String url) {
