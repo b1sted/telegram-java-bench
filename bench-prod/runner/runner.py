@@ -500,6 +500,9 @@ def derive(entry, matrix):
         raise ValueError(f"unknown rate_limit_mode {rate_limit_mode}")
     rate_global = int(e.get("rate_global", 0) or 0)
     rate_per_chat = int(e.get("rate_per_chat", 0) or 0)
+    rate_chats = int(e.get("rate_chats", 50) or 50)
+    if rate_chats <= 0:
+        raise ValueError("rate_chats must be > 0")
     rate_limit_global_mock = int(e.get("rate_limit_global_mock", 0) or 0)
     rate_limit_per_chat_mock = int(e.get("rate_limit_per_chat_mock", 0) or 0)
     rate_limit_burst = int(e.get("rate_limit_burst", 0) or 0)
@@ -588,6 +591,7 @@ def derive(entry, matrix):
         "rate_limit_mode": rate_limit_mode,
         "rate_global": rate_global,
         "rate_per_chat": rate_per_chat,
+        "rate_chats": rate_chats,
         "rate_limit_global_mock": rate_limit_global_mock,
         "rate_limit_per_chat_mock": rate_limit_per_chat_mock,
         "rate_limit_burst": rate_limit_burst,
@@ -639,8 +643,8 @@ def expected_seconds(entry):
             rates.append(float(global_rate))
 
         if chat_rate > 0:
-            # RateLimitWorkload spreads messages over 50 chats.
-            rates.append(float(chat_rate) * 50.0)
+            # RateLimitWorkload spreads messages over ``rate_chats`` chats.
+            rates.append(float(chat_rate) * float(entry.get("rate_chats", 50)))
 
         effective = min(rates) if rates else 100.0
         base += entry["send_count"] / max(1.0, effective) * max(1, entry["retry_after_sec"])
@@ -831,6 +835,7 @@ def build_bot_env(entry, matrix, out_dir, mock_url, webhook_port):
         "RATE_LIMIT_MODE": entry["rate_limit_mode"],
         "RATE_GLOBAL": str(entry["rate_global"]),
         "RATE_PER_CHAT": str(entry["rate_per_chat"]),
+        "RATE_CHATS": str(entry["rate_chats"]),
     })
     if webhook_port is not None:
         env["WEBHOOK_PORT"] = str(webhook_port)
