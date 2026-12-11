@@ -33,6 +33,55 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+
+
+def display_path(value):
+    """Return a path relative to the harness root when possible."""
+    path = Path(value)
+    if path.is_absolute():
+        try:
+            return str(path.relative_to(ROOT))
+        except ValueError:
+            return str(path)
+    if path.parts[:1] == (ROOT.name,):
+        return str(Path(*path.parts[1:]))
+    return str(path)
+
+
+def scrub_text(text):
+    """Remove machine-specific repository prefixes from generated artifacts."""
+    root = str(ROOT)
+    repo = str(ROOT.parent)
+    home = str(Path.home())
+    text = text.replace(root + os.sep, "")
+    text = text.replace(repo + os.sep, "")
+    text = text.replace(root, "")
+    text = text.replace(repo, "")
+    text = text.replace(home + os.sep, "~/")
+    text = text.replace(home, "~")
+    return text
+
+
+def scrub_obj(value):
+    if isinstance(value, str):
+        return scrub_text(value)
+    if isinstance(value, dict):
+        return {key: scrub_obj(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [scrub_obj(item) for item in value]
+    return value
+
+
+def scrub_file(path):
+    try:
+        text = Path(path).read_text(errors="ignore")
+    except OSError:
+        return
+    cleaned = scrub_text(text)
+    if cleaned != text:
+        Path(path).write_text(cleaned)
+
+
 WEBHOOK_INSTALL = {
     "baseline": ROOT / "webhook-baseline/build/install/webhook-baseline/bin/webhook-baseline",
     "telegrambots": ROOT / "webhook-telegrambots/build/install/webhook-telegrambots/bin/webhook-telegrambots",
@@ -864,7 +913,7 @@ def build_bot_env(entry, matrix, out_dir, mock_url, webhook_port):
         "SEND_COUNT": str(entry["send_count"]),
         "SEND_MODE": entry["send_mode"],
         "MODE": entry["mode"],
-        "METRICS_OUT": str(metrics_path),
+        "METRICS_OUT": display_path(metrics_path),
         "THREADS": str(entry["threads"]),
         "WEBHOOK_THREADS": str(entry.get("webhook_threads", "")),
         "EXECUTOR": entry["executor"],
@@ -873,7 +922,7 @@ def build_bot_env(entry, matrix, out_dir, mock_url, webhook_port):
         "DB_POOL": str(entry["db_pool"]),
         "DB_DELAY_MS": str(entry["db_delay"]),
         "WARMUP": str(entry["warmup"]),
-        "GC_LOG": str(gc_log),
+        "GC_LOG": display_path(gc_log),
         "WEBHOOK_ENGINE": entry["webhook_engine"],
         "WEBHOOK_ACK_MODE": entry["webhook_ack_mode"],
         "WEBHOOK_PATH": entry["webhook_path"],
@@ -896,11 +945,11 @@ def build_bot_env(entry, matrix, out_dir, mock_url, webhook_port):
     if webhook_port is not None:
         env["WEBHOOK_PORT"] = str(webhook_port)
     java_opts = list(entry.get("java_opts") or matrix["java_opts"])
-    java_opts.append(f"-Xlog:gc*:file={gc_log}")
+    java_opts.append(f"-Xlog:gc*:file={display_path(gc_log)}")
     if entry["tls"]:
         certs = cert_paths(matrix)
         java_opts.extend([
-            f"-Djavax.net.ssl.trustStore={certs['truststore']}",
+            f"-Djavax.net.ssl.trustStore={display_path(certs['truststore'])}",
             f"-Djavax.net.ssl.trustStorePassword={certs['truststore_password']}",
             "-Djavax.net.ssl.trustStoreType=PKCS12",
         ])
@@ -960,15 +1009,15 @@ def run_one(entry, matrix, out_dir, *, pin=True, cpu_map=None,
                 raise RuntimeError(f"missing TLS {key}: {certs[key]}")
 
     mock_log = out_dir / "mock.log"
-    mock_cmd = [str(MOCK_BIN), f"--port={mock_port}", f"--corpus={corpus}",
+    mock_cmd = [str(MOCK_BIN), f"--port={mock_port}", f"--corpus={display_path(corpus)}",
                 f"--event-loops={matrix['mock']['event_loops']}",
                 f"--hold-max-seconds={matrix['mock']['hold_max_seconds']}",
                 f"--host={mock_host}"]
     if entry["tls"]:
         mock_cmd.extend([
             "--tls",
-            f"--cert={certs['cert']}",
-            f"--key={certs['key']}",
+            f"--cert={display_path(certs['cert'])}",
+            f"--key={display_path(certs['key'])}",
             f"--alpn={entry['http_protocol']}",
         ])
     if mock_netns:
@@ -1141,6 +1190,12 @@ def run_one(entry, matrix, out_dir, *, pin=True, cpu_map=None,
                 mock_proc.kill()
                 mock_proc.wait(timeout=10)
 
+    scenario_response = scrub_obj(scenario_response)
+    stats = scrub_obj(stats)
+    metrics = scrub_obj(metrics)
+    for artifact in ("bot.log", "mock.log", "metrics.json", "gc.log"):
+        scrub_file(out_dir / artifact)
+
     duration = time.time() - started
     counts = stats.get("counts", {}) if isinstance(stats, dict) else {}
     requests = stats.get("requests", {}) if isinstance(stats, dict) else {}
@@ -1311,13 +1366,14 @@ def run_one(entry, matrix, out_dir, *, pin=True, cpu_map=None,
         "sensors": sensors(),
         "cpu": {"bot": bot_cpus, "system": system_cpus, "taskset": use_taskset},
         "files": {
-            "mock_log": str(mock_log),
-            "bot_log": str(out_dir / "bot.log"),
-            "gc_log": str(gc_log),
-            "dump": str(out_dir / "dump.csv"),
-            "metrics": str(out_dir / "metrics.json"),
+            "mock_log": display_path(mock_log),
+            "bot_log": display_path(out_dir / "bot.log"),
+            "gc_log": display_path(gc_log),
+            "dump": display_path(out_dir / "dump.csv"),
+            "metrics": display_path(out_dir / "metrics.json"),
         },
     }
+    record = scrub_obj(record)
     (out_dir / "run.json").write_text(json.dumps(record, indent=2, sort_keys=True))
     return record
 
@@ -1405,23 +1461,26 @@ def cmd_run(args):
         if candidates:
             results_root = sorted(candidates)[-1]
     results_root.mkdir(parents=True, exist_ok=True)
-    (results_root / "matrix.json").write_text(json.dumps(matrix, indent=2))
+    matrix_display = display_path(args.matrix)
+    results_display = display_path(results_root)
+    (results_root / "matrix.json").write_text(
+        json.dumps(scrub_obj(matrix), indent=2))
     host_path = results_root / "host.json"
     if host_path.exists():
         host_path = results_root / f"host-resume-{stamp}.json"
-    host_path.write_text(json.dumps(
-        {"host": host, "versions": versions, "cpu_map": cpu_map, "jdk": jdk},
+    host_path.write_text(json.dumps(scrub_obj(
+        {"host": host, "versions": versions, "cpu_map": cpu_map, "jdk": jdk}),
         indent=2))
     progress_path = results_root / "PROGRESS.md"
     if not progress_path.exists():
         progress_write(progress_path, "# Progress")
         progress_write(progress_path, "")
-        progress_write(progress_path, f"- matrix: `{args.matrix}`")
+        progress_write(progress_path, f"- matrix: `{matrix_display}`")
         progress_write(progress_path, f"- started: {stamp}")
         progress_write(progress_path, f"- jdk: `{jdk or 'default'}`")
         progress_write(progress_path, f"- resume: `python3 runner/runner.py run "
-                                      f"--matrix {args.matrix} --resume "
-                                      f"--run-dir {results_root}`")
+                                      f"--matrix {matrix_display} --resume "
+                                      f"--run-dir {results_display}`")
         progress_write(progress_path, "")
     elif args.resume:
         progress_write(progress_path, "")
@@ -1523,7 +1582,7 @@ def cmd_run(args):
     progress_write(progress_path,
                    f"Finished {dt.datetime.now().isoformat(timespec='seconds')}: "
                    f"{total} runs, {failures} invalid this session, {skipped} skipped.")
-    print(f"Results: {results_root}")
+    print(f"Results: {display_path(results_root)}")
     print(f"Invalid runs: {failures}/{done - skipped} ({skipped} skipped)")
     return 0 if failures == 0 else 2
 
@@ -1546,14 +1605,14 @@ def cmd_calibrate_webhook(args):
         results = ROOT / results
     results.mkdir(parents=True, exist_ok=True)
     use_taskset = shutil.which("taskset") is not None
-    mock_cmd = [str(MOCK_BIN), f"--port={port}", f"--corpus={corpus}",
+    mock_cmd = [str(MOCK_BIN), f"--port={port}", f"--corpus={display_path(corpus)}",
                 "--event-loops=4", "--hold-max-seconds=1", "--host=127.0.0.1"]
     if args.tls:
         for key in ("cert", "key", "truststore"):
             if not certs[key] or not certs[key].exists():
                 raise SystemExit(f"missing TLS {key}: {certs[key]}")
-        mock_cmd.extend(["--tls", f"--cert={certs['cert']}", f"--key={certs['key']}",
-                         "--alpn=h1"])
+        mock_cmd.extend(["--tls", f"--cert={display_path(certs['cert'])}",
+                         f"--key={display_path(certs['key'])}", "--alpn=h1"])
     if use_taskset:
         mock_cmd = ["taskset", "-c", system_cpus] + mock_cmd
     env = dict(os.environ)
@@ -1593,6 +1652,7 @@ def cmd_calibrate_webhook(args):
         except subprocess.TimeoutExpired:
             proc.kill()
             proc.wait(timeout=10)
+        scrub_file(results / "mock-calibrate.log")
 
 
 def load_matrix_from_defaults():
