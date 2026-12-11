@@ -2,8 +2,9 @@
 """Academic analysis for the production-like w1..w5 benchmark.
 
 Reads runner ``run.json`` files (or a cached ``runs.csv``), uses only valid runs
-for performance statistics, and writes CSV/Markdown tables plus PDF/EPS/SVG/PNG
-(600 DPI) figures in English, Russian, or both (``--lang en|ru|both``).
+for performance statistics, and writes CSV/Markdown tables, CLAIMS.md,
+summary.md and PDF/EPS/SVG/PNG (600 DPI) figures in English or Russian
+(``--lang en|ru``; ``both`` splits only the plots).
 """
 
 from __future__ import annotations
@@ -85,9 +86,11 @@ TEXTS = {
         "w3_c64": "64 concurrent requests",
         "w3_c5": "5 concurrent requests",
         "w4_tput_ylabel": "Throughput, files / s",
-        "w4_tput_subtitle": "Median across valid clients (IQR)",
-        "w4_tput_title": "File transfer (100 KB / 5 MB / 20 MB): InputStream vs byte[]\n(median across clients, whiskers — IQR)",
-        "w4_gc_title": "File transfer GC pauses and peak heap: InputStream vs byte[]\n(median across clients, whiskers — IQR)",
+        "w4_tput_subtitle": "Median across valid runs, whiskers — IQR within one library",
+        "w4_tput_title": "File transfer (100 KB / 5 MB / 20 MB) by library: InputStream vs byte[]\n(per-library median, whiskers — IQR across that library's runs)",
+        "w4_gc_title": "File transfer GC pauses and peak heap by library: InputStream vs byte[]\n(per-library median, whiskers — IQR across that library's runs)",
+        "w4_20mb_tput_title": "5 MB / 20 MB file transfer by library and heap limit: throughput\n(per-library median, whiskers — IQR across that library's runs)",
+        "w4_20mb_mem_title": "5 MB / 20 MB file transfer by library and heap limit: peak heap\n(per-library median, whiskers — IQR across that library's runs)",
         "w4_gc_pause_ylabel": "Total GC pause time, ms",
         "w4_gc_pause_subtitle": "GC pause time (median, IQR)",
         "w4_heap_ylabel": "Peak heap, MiB",
@@ -95,7 +98,7 @@ TEXTS = {
         "w4_stream": "InputStream (64 KiB buffer)",
         "w4_bytes": "Full byte[] array",
         "w4_stream_api": "getFileStream() API",
-        "w4_note_512m": "* 20 MB upload at -Xmx512m: baseline only (TelegramBots failed 0/5 runs)",
+        "w4_note_512m": "* TelegramBots 20 MB upload at -Xmx512m: 0/5 valid runs (all failed); absent series are marked n/a",
         "w5_title": "Rate-limit strategies under HTTP 429 (1 200 messages across 50 chats)",
         "w5_sub_time": "Time to deliver all messages",
         "w5_sub_429": "HTTP 429 rejections from server",
@@ -128,9 +131,11 @@ TEXTS = {
         "w3_c64": "Лимит 64 запроса",
         "w3_c5": "Лимит 5 запросов",
         "w4_tput_ylabel": "Скорость, файлов / с",
-        "w4_tput_subtitle": "Медиана по валидным клиентам (IQR)",
-        "w4_tput_title": "Передача файлов (100 КБ / 5 МБ / 20 МБ): поток против массива\n(медиана по клиентам, усы — IQR)",
-        "w4_gc_title": "Паузы GC и пик кучи при передаче файлов: поток против массива\n(медиана по клиентам, усы — IQR)",
+        "w4_tput_subtitle": "Медиана по валидным запускам, усы — IQR внутри одной библиотеки",
+        "w4_tput_title": "Передача файлов (100 КБ / 5 МБ / 20 МБ) по библиотекам: поток против массива\n(медиана по каждой библиотеке, усы — IQR её запусков)",
+        "w4_gc_title": "Паузы GC и пик кучи по библиотекам: поток против массива\n(медиана по каждой библиотеке, усы — IQR её запусков)",
+        "w4_20mb_tput_title": "Передача 5 МБ / 20 МБ по библиотекам и лимиту кучи: скорость\n(медиана по каждой библиотеке, усы — IQR её запусков)",
+        "w4_20mb_mem_title": "Передача 5 МБ / 20 МБ по библиотекам и лимиту кучи: пик кучи\n(медиана по каждой библиотеке, усы — IQR её запусков)",
         "w4_gc_pause_ylabel": "Суммарные паузы GC, мс",
         "w4_gc_pause_subtitle": "Время пауз сборщика мусора (медиана, IQR)",
         "w4_heap_ylabel": "Пик кучи, МиБ",
@@ -138,7 +143,7 @@ TEXTS = {
         "w4_stream": "Поток InputStream (буфер 64 КиБ)",
         "w4_bytes": "Весь файл в byte[]",
         "w4_stream_api": "Поток через getFileStream()",
-        "w4_note_512m": "* Отправка 20 МБ при -Xmx512m: показан только baseline (TelegramBots упал 0/5)",
+        "w4_note_512m": "* TelegramBots, отправка 20 МБ при -Xmx512m: 0/5 валидных запусков (все упали); отсутствующие серии помечены n/a",
         "w5_title": "Стратегии защиты от HTTP 429 (1 200 сообщений на 50 чатов)",
         "w5_sub_time": "Время доставки всех сообщений",
         "w5_sub_429": "Отказы HTTP 429 от сервера",
@@ -147,6 +152,194 @@ TEXTS = {
         "w5_none": "Без защиты",
         "w5_reactive": "Сон по retry_after",
         "w5_proactive": "Строгий Token Bucket",
+    },
+}
+
+# Localized Markdown headers. CSV files keep the canonical English column
+# names so the raw data stays stable across languages.
+COLUMN_LABELS = {
+    "en": {},
+    "ru": {
+        "dir": "каталог",
+        "bot": "библиотека",
+        "mode": "режим",
+        "scenario": "сценарий",
+        "tag": "тег",
+        "tls": "TLS",
+        "http_protocol": "HTTP-протокол",
+        "transport": "транспорт",
+        "webhook_engine": "webhook-движок",
+        "webhook_engine_label": "webhook-движок",
+        "webhook_ack_mode": "режим ACK",
+        "webhook_concurrency": "параллелизм webhook",
+        "webhook_target_rps": "целевой RPS webhook",
+        "webhook_threads": "потоки webhook",
+        "threads": "потоки",
+        "concurrency": "параллелизм",
+        "max_requests_per_host": "макс. запросов на хост",
+        "db_pool": "пул БД",
+        "delay_ms": "задержка, мс",
+        "mock_send_delay_ms": "задержка мока, мс",
+        "updates": "апдейты",
+        "warmup": "прогрев",
+        "send_mode": "режим отправки",
+        "send_count": "сообщений",
+        "file_op": "операция с файлом",
+        "file_size_bytes": "размер файла, Б",
+        "file_mode": "режим файла",
+        "xmx_mib": "Xmx, МиБ",
+        "rate_limit_mode": "режим rate limit",
+        "rate_global": "лимит, общий",
+        "rate_per_chat": "лимит на чат",
+        "rate_limit_global_mock": "лимит мока, общий",
+        "rate_limit_per_chat_mock": "лимит мока на чат",
+        "rate_limit_burst": "burst",
+        "rate_limit_burst_global": "burst, общий",
+        "rate_limit_burst_per_chat": "burst на чат",
+        "retry_after_sec": "retry_after, с",
+        "telebof_num_threads": "потоки Telebof",
+        "runs_total": "прогонов",
+        "runs_valid": "валидных",
+        "valid_fraction": "доля валидных",
+        "oom_runs": "OOM-прогонов",
+        "early_exit_runs": "ранних выходов",
+        "timed_out_runs": "таймаутов",
+        "unstable": "нестабильно",
+        "invalid_reasons": "причины невалидности",
+        "throughput_window_median": "пропускная способность, медиана",
+        "throughput_window_cv": "CV пропускной способности",
+        "cpu_us_per_event_median": "CPU, мкс/апдейт",
+        "wall_ms_median": "время, медиана, мс",
+        "wall_ms_cv": "CV времени",
+        "send_duration_ms_median": "длительность отправки, медиана, мс",
+        "send_duration_ms_cv": "CV длительности отправки",
+        "send_messages_median": "доставлено, медиана",
+        "send_attempts_median": "попыток отправки, медиана",
+        "rate_limited_429_median": "ответов 429, медиана",
+        "retries_total_median": "повторов, медиана",
+        "loss_median": "потерь, медиана",
+        "errors_median": "ошибок, медиана",
+        "ack_p95_ms_median": "ACK p95, медиана, мс",
+        "webhook_ack_ok_median": "успешных ACK, медиана",
+        "webhook_errors_median": "ошибок webhook, медиана",
+        "lost_median": "потеряно, медиана",
+        "duplicates_median": "дубликатов, медиана",
+        "http_h1_median": "HTTP/1.1, медиана",
+        "http_h2_median": "HTTP/2, медиана",
+        "tls_handshakes_median": "TLS-рукопожатий, медиана",
+        "gc_ms_per_1k_events_median": "GC, мс/1k апдейтов",
+        "gc_log_pause_ms_median": "паузы GC, медиана, мс",
+        "gc_log_pauses_median": "пауз GC, медиана",
+        "heap_mib_median": "куча, медиана, МиБ",
+        "rss_mib_median": "RSS, медиана, МиБ",
+        "alloc_bytes_per_event_median": "аллокации, Б/апдейт",
+        "bytes_downloaded_median": "скачано, медиана, Б",
+        "bytes_uploaded_median": "отправлено, медиана, Б",
+        "max_in_flight_median": "макс. в полёте, медиана",
+        "bot_opened_median": "открыто ботов, медиана",
+        "ideal_tput": "идеальная пропускная способность",
+        "ratio": "отношение",
+        "ramp_limited": "ограничено разгоном",
+        "claim": "утверждение",
+        "value": "значение",
+        "valid": "валидных",
+        "runs_glob": "runs_glob",
+    },
+}
+
+DOC_TEXTS = {
+    "en": {
+        "empty_table": "_(empty)_",
+        "claims_title": "# CLAIMS",
+        "claims_source": "Source",
+        "claims_intro": "Every number below is taken from the listed run "
+                        "directories; `runs_glob` is relative to the results "
+                        "root.",
+        "claims_unstable_note": "Groups whose throughput or wall-time CV "
+                                "exceeds 10% are marked `unstable` in "
+                                "`summary.md`; their medians are still reported "
+                                "but should be treated as noisy.",
+        "summary_title": "# Summary",
+        "summary_runs": "runs",
+        "summary_valid": "valid",
+        "summary_groups": "groups",
+        "summary_stability": "## Stability (CV > 10%)",
+        "summary_stability_intro": "The following groups exceed 10% CV in "
+                                   "throughput or wall time. Their medians above "
+                                   "are still reported, but the spread is large "
+                                   "and any comparison involving them should be "
+                                   "qualified.",
+        "summary_plots": "## Plots",
+        "summary_tables_note": "Tables are in `tables/`; every claim is in "
+                               "`CLAIMS.md`.",
+    },
+    "ru": {
+        "empty_table": "_(пусто)_",
+        "claims_title": "# CLAIMS",
+        "claims_source": "Источник",
+        "claims_intro": "Все числа ниже взяты из перечисленных каталогов "
+                        "прогонов; `runs_glob` указан относительно корня "
+                        "results.",
+        "claims_unstable_note": "Группы, у которых CV пропускной способности "
+                                "или времени превышает 10%, помечены как "
+                                "`unstable` в `summary.md`; их медианы всё равно "
+                                "приведены, но к ним следует относиться как к "
+                                "шумным.",
+        "summary_title": "# Сводка",
+        "summary_runs": "прогонов",
+        "summary_valid": "валидных",
+        "summary_groups": "групп",
+        "summary_stability": "## Стабильность (CV > 10%)",
+        "summary_stability_intro": "У перечисленных групп CV пропускной "
+                                   "способности или времени превышает 10%. Их "
+                                   "медианы выше всё равно приведены, но разброс "
+                                   "велик, и любые сравнения с их участием нужно "
+                                   "оговаривать.",
+        "summary_plots": "## Графики",
+        "summary_tables_note": "Таблицы — в `tables/`; все утверждения — в "
+                               "`CLAIMS.md`.",
+    },
+}
+
+CLAIM_TEXTS = {
+    "en": {
+        "w12_throughput": "{scenario} {bot}/{engine} ack={mode} throughput",
+        "w2_ack": "w2 {bot}/{engine} ack p95",
+        "w3_throughput": "w3 {bot} {transport} delay={delay} ms conc={concurrency} throughput",
+        "w3_http": "w3 {bot} {transport} delay={delay} ms conc={concurrency} HTTP versions",
+        "w4_throughput": "w4 {bot} {op} {size} {mode} Xmx{xmx}m throughput",
+        "w4_gc": "w4 {bot} {op} {size} {mode} Xmx{xmx}m GC",
+        "w5_delivery": "w5 {bot} {mode} delivery time",
+        "w5_429": "w5 {bot} {mode} 429 responses",
+        "overall": "overall valid fraction",
+    },
+    "ru": {
+        "w12_throughput": "{scenario} {bot}/{engine}, ack={mode}: пропускная способность",
+        "w2_ack": "w2 {bot}/{engine}: задержка ack p95",
+        "w3_throughput": "w3 {bot} {transport}, задержка {delay} мс, conc={concurrency}: пропускная способность",
+        "w3_http": "w3 {bot} {transport}, задержка {delay} мс, conc={concurrency}: версии HTTP",
+        "w4_throughput": "w4 {bot}, {op} {size} {mode}, Xmx{xmx}m: пропускная способность",
+        "w4_gc": "w4 {bot}, {op} {size} {mode}, Xmx{xmx}m: GC",
+        "w5_delivery": "w5 {bot}, {mode}: время доставки",
+        "w5_429": "w5 {bot}, {mode}: ответы 429",
+        "overall": "общая доля валидных прогонов",
+    },
+}
+
+UNITS = {
+    "en": {
+        "events_s": "events/s",
+        "ms": "ms",
+        "msgs_s": "messages/s",
+        "gc": "GC pause {pause:.1f} ms total, heap {heap:.0f} MiB",
+        "delivered": "{ms:.0f} ms, delivered {delivered:.0f}/{total:.0f}",
+    },
+    "ru": {
+        "events_s": "событий/с",
+        "ms": "мс",
+        "msgs_s": "сообщений/с",
+        "gc": "паузы GC {pause:.1f} мс суммарно, куча {heap:.0f} МиБ",
+        "delivered": "{ms:.0f} мс, доставлено {delivered:.0f}/{total:.0f}",
     },
 }
 
@@ -396,17 +589,24 @@ def summarize_group(g: pd.DataFrame) -> pd.Series:
     return pd.Series(out)
 
 
-def to_markdown(df: pd.DataFrame) -> str:
+def to_markdown(df: pd.DataFrame, lang: str = "en") -> str:
     if df.empty:
-        return "_(empty)_\n"
+        return DOC_TEXTS[lang]["empty_table"] + "\n"
+    labels = COLUMN_LABELS.get(lang, {})
     cols = list(df.columns)
-    lines = ["| " + " | ".join(cols) + " |",
+    headers = [labels.get(col, col) for col in cols]
+    lines = ["| " + " | ".join(headers) + " |",
              "|" + "|".join(["---"] * len(cols)) + "|"]
     for _, row in df.iterrows():
         cells = []
         for col in cols:
             val = row[col]
-            if isinstance(val, (float, np.floating)):
+            if isinstance(val, (bool, np.bool_)):
+                if lang == "ru":
+                    cells.append("да" if val else "нет")
+                else:
+                    cells.append("True" if val else "False")
+            elif isinstance(val, (float, np.floating)):
                 if math.isnan(float(val)):
                     cells.append("")
                 elif col.endswith("_fraction"):
@@ -421,10 +621,10 @@ def to_markdown(df: pd.DataFrame) -> str:
     return "\n".join(lines) + "\n"
 
 
-def save_table(df: pd.DataFrame, base: Path) -> None:
+def save_table(df: pd.DataFrame, base: Path, lang: str = "en") -> None:
     base.parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(base.with_suffix(".csv"), index=False)
-    base.with_suffix(".md").write_text(to_markdown(df))
+    base.with_suffix(".md").write_text(to_markdown(df, lang))
 
 
 def rows_or_empty(df: pd.DataFrame):
@@ -563,6 +763,157 @@ def plot_grouped_bars(df: pd.DataFrame, metrics: list[dict], title: str,
         axes[0, 0].set_title(title, pad=26, fontsize=11.5, fontweight="bold")
     if footer_note:
         fig.text(0.01, -0.02, footer_note, ha="left", va="top",
+                 fontsize=8.2, style="italic", color="#333333")
+    fig.tight_layout()
+    save_academic_figure(fig, out_base)
+    plt.close(fig)
+
+
+def _bot_style(bot: str) -> dict:
+    """Fixed colour/hatch per library, independent of which series are present."""
+    order = ["baseline", "pengrad", "telegrambots", "telebof"]
+    index = order.index(bot) if bot in order else len(order)
+    return SERIES_STYLES[index % len(SERIES_STYLES)]
+
+
+def _cell_metrics(sub: pd.DataFrame, metric: str) -> tuple[float, float, float]:
+    """Median/IQR for one (library, configuration) cell.
+
+    Each cell is normally a single grouped row, so the whiskers are the IQR of
+    that library's own runs.  Duplicate rows (if any) are collapsed defensively
+    without ever mixing different libraries.
+    """
+    median = float(pd.to_numeric(sub[f"{metric}_median"], errors="coerce").median())
+    q25 = float(pd.to_numeric(sub[f"{metric}_q25"], errors="coerce").min())
+    q75 = float(pd.to_numeric(sub[f"{metric}_q75"], errors="coerce").max())
+    return median, q25, q75
+
+
+def draw_per_bot_panel(ax, sub: pd.DataFrame, metric: str, group_col: str,
+                       group_order: list, series_order: list,
+                       text_fontsize: float = 7.0, rotate: int = 0,
+                       fail_label: str = "0/5 (fail)",
+                       missing_label: str = "n/a"):
+    """Bars per library; explicit markers for failed and absent series."""
+    groups = [g for g in group_order if g in set(sub[group_col])]
+    groups += [g for g in sorted(set(sub[group_col]), key=str) if g not in groups]
+    series = [s for s in series_order if s in set(sub["bot"])]
+    series += [s for s in sorted(set(sub["bot"])) if s not in series]
+    x = np.arange(len(groups))
+    width = 0.82 / max(1, len(series))
+    cells = {}
+    max_top = 0.0
+    for i, bot in enumerate(series):
+        for j, group in enumerate(groups):
+            pos = x[j] + (i - (len(series) - 1) / 2.0) * width
+            cell = sub[(sub[group_col] == group) & (sub["bot"] == bot)]
+            if cell.empty:
+                cells[(i, j)] = ("missing", pos, None, None, None)
+                continue
+            total = int(pd.to_numeric(cell["runs_total"], errors="coerce").sum())
+            valid = int(pd.to_numeric(cell["runs_valid"], errors="coerce").sum())
+            if valid <= 0:
+                cells[(i, j)] = ("fail", pos, total, None, None)
+                continue
+            median, q25, q75 = _cell_metrics(cell, metric)
+            low = max(median - q25, 0.0)
+            high = max(q75 - median, 0.0)
+            max_top = max(max_top, median + high)
+            cells[(i, j)] = ("value", pos, median, low, high)
+    if max_top <= 0:
+        max_top = 1.0
+
+    for i, bot in enumerate(series):
+        style = _bot_style(bot)
+        positions, values, lows, highs = [], [], [], []
+        for j in range(len(groups)):
+            kind, pos, a, b, c = cells[(i, j)]
+            if kind == "value":
+                positions.append(pos)
+                values.append(a)
+                lows.append(b)
+                highs.append(c)
+        if positions:
+            ax.bar(
+                positions, values, width,
+                yerr=[np.array(lows), np.array(highs)], capsize=4,
+                label=BOT_DISPLAY.get(bot, bot),
+                color=style["color"], edgecolor="#000000", linewidth=0.8,
+                hatch=style["hatch"], zorder=3,
+                error_kw={"elinewidth": 1.0, "ecolor": "#000000"},
+            )
+
+    offset = max_top * 0.025
+    marker_h = max_top * 0.045
+    for i, bot in enumerate(series):
+        for j in range(len(groups)):
+            kind, pos, a, b, c = cells[(i, j)]
+            if kind == "value":
+                ax.text(pos, a + c + offset, format_val(a), ha="center",
+                        va="bottom", fontsize=text_fontsize,
+                        fontweight="bold", zorder=6)
+            elif kind == "fail":
+                total = int(a or 0)
+                ax.bar([pos], [marker_h], width, color="#ffffff",
+                       edgecolor="#000000", linewidth=0.8, hatch="xx",
+                       zorder=3)
+                label = fail_label if total <= 0 else f"0/{total} (fail)"
+                ax.text(pos, marker_h + offset * 0.4, label, ha="center",
+                        va="bottom", rotation=90,
+                        fontsize=max(6.0, text_fontsize - 0.8),
+                        fontweight="bold", zorder=6)
+            else:
+                ax.text(pos, marker_h * 0.5, missing_label, ha="center",
+                        va="bottom", rotation=90,
+                        fontsize=max(6.0, text_fontsize - 0.8),
+                        fontweight="bold", color="#555555", zorder=6)
+
+    ax.set_xticks(x)
+    labels = [str(g) for g in groups]
+    ax.set_xticklabels(labels, rotation=rotate,
+                       ha="right" if rotate else "center", fontweight="bold")
+    ax.set_ylim(0, max_top * 1.30)
+    ax.grid(True, axis="y", zorder=0)
+    return series, groups
+
+
+def plot_per_bot_grid(panels: list, nrows: int, ncols: int, title: str,
+                      out_base: Path, group_col: str, group_order: list,
+                      series_order: list, figsize: tuple[float, float],
+                      rotate: int = 0, footer_note: str | None = None,
+                      text_fontsize: float = 7.0) -> None:
+    """Grid of per-library panels sharing one legend.
+
+    ``panels`` items: ``(row, col, dataframe, metric, panel_title, ylabel)``.
+    """
+    if not panels:
+        return
+    fig, axes = plt.subplots(nrows, ncols, figsize=figsize, squeeze=False)
+    used = set()
+    shared = None
+    for row, col, sub, metric, panel_title, ylabel in panels:
+        if sub.empty:
+            continue
+        ax = axes[row][col]
+        series, _ = draw_per_bot_panel(
+            ax, sub, metric, group_col,
+            group_order, series_order, text_fontsize=text_fontsize,
+            rotate=rotate)
+        ax.set_ylabel(ylabel)
+        ax.set_title(panel_title, pad=8)
+        used.add((row, col))
+        if shared is None:
+            shared = ax.get_legend_handles_labels()
+    for row in range(nrows):
+        for col in range(ncols):
+            if (row, col) not in used:
+                axes[row][col].axis("off")
+    if shared and shared[1]:
+        fig.legend(*shared, loc="upper center", bbox_to_anchor=(0.5, 1.015),
+                   ncol=min(max(1, len(shared[1])), 4), frameon=False)
+    fig.suptitle(title, y=1.055, fontsize=11.5, fontweight="bold")
+    if footer_note:
+        fig.text(0.01, -0.01, footer_note, ha="left", va="top",
                  fontsize=8.2, style="italic", color="#333333")
     fig.tight_layout()
     save_academic_figure(fig, out_base)
@@ -793,13 +1144,14 @@ def generate_plots_for_lang(grouped: pd.DataFrame, plots_dir: Path,
         plot_w3_split(w3, plots_dir / "w3_tls_h2_throughput", lang)
 
     # ---------------- w4 ------------------------------------------------
-    w4 = grouped[(grouped["scenario"] == "w4")
-                 & (grouped["runs_valid"] > 0)
-                 & (grouped["bot"] != "telebof")].copy()
-    if not w4.empty:
-        w4["size_label"] = w4["file_size_bytes"].map(
+    # Keep invalid groups: they become explicit "0/N (fail)" markers instead
+    # of disappearing from the plot or being folded into a cross-library median.
+    w4_all = grouped[(grouped["scenario"] == "w4")
+                     & (grouped["bot"] != "telebof")].copy()
+    if not w4_all.empty:
+        w4_all["size_label"] = w4_all["file_size_bytes"].map(
             lambda v: size_label(v, lang))
-        w4["op_label"] = w4["file_op"].map(
+        w4_all["op_label"] = w4_all["file_op"].map(
             lambda op: t["op_download"] if op == "download" else t["op_upload"])
 
         def xmx_disp(v: float) -> str:
@@ -809,12 +1161,10 @@ def generate_plots_for_lang(grouped: pd.DataFrame, plots_dir: Path,
                 return f"{int(round(v)) // 1024} {'GiB' if lang == 'en' else 'ГиБ'}"
             return f"{int(round(v))} {'MiB' if lang == 'en' else 'МиБ'}"
 
-        w4["xmx_label"] = w4["xmx_mib"].map(xmx_disp)
-        has_20mb_upload_512 = not w4[
-            (w4["file_size_bytes"] == 20 * 1024 * 1024)
-            & (w4["file_op"] == "upload")
-            & (w4["xmx_mib"] <= 512)
-        ].empty
+        w4_all["xmx_label"] = w4_all["xmx_mib"].map(xmx_disp)
+        failed_groups = w4_all[
+            (w4_all["runs_valid"] == 0) & (w4_all["runs_total"] > 0)]
+        note = t["w4_note_512m"] if not failed_groups.empty else None
 
         def w4_group(row) -> str:
             star = "*" if (
@@ -824,54 +1174,100 @@ def generate_plots_for_lang(grouped: pd.DataFrame, plots_dir: Path,
             ) else ""
             return f"{row['size_label']}\n{row['op_label']} ({row['xmx_label']}){star}"
 
-        w4["group_label"] = w4.apply(w4_group, axis=1)
+        w4_all["group_label"] = w4_all.apply(w4_group, axis=1)
         # Explicit numeric order: 100 KB -> 5 MB -> 20 MB, download -> upload, 2 GiB -> 512 MiB
-        w4_sorted = w4.sort_values(
+        w4_sorted = w4_all.sort_values(
             ["file_size_bytes", "file_op", "xmx_mib"],
             ascending=[True, True, False],
         )
         w4_order = list(dict.fromkeys(w4_sorted["group_label"].tolist()))
-        w4["series"] = w4["file_mode"]
-        note = t["w4_note_512m"] if has_20mb_upload_512 else None
+        bot_order = ["baseline", "pengrad", "telegrambots"]
+        modes = [("bytes", t["w4_bytes"]), ("stream", t["w4_stream"])]
+        extra_mode_labels = {"stream-api": t["w4_stream_api"]}
+        for extra_mode in sorted(set(w4_all["file_mode"].dropna())
+                                 - {mode for mode, _ in modes}):
+            modes.append((extra_mode,
+                          extra_mode_labels.get(extra_mode, str(extra_mode))))
 
-        plot_grouped_bars(
-            w4,
-            [{"metric": "throughput_window",
-              "ylabel": t["w4_tput_ylabel"],
-              "title": t["w4_tput_subtitle"]}],
-            t["w4_tput_title"],
-            plots_dir / "w4_files_throughput",
-            group_col="group_label", series_col="series",
-            group_order=w4_order,
-            series_order=["stream", "bytes", "stream-api"],
-            series_labels={
-                "stream": t["w4_stream"],
-                "bytes": t["w4_bytes"],
-                "stream-api": t["w4_stream_api"],
-            },
-            figsize=(max(10.0, 1.22 * len(w4_order)), 5.3),
-            footer_note=note,
+        # Overview: one panel per transfer mode, separate bar per library.
+        panels = [
+            (row, 0, w4_all[w4_all["file_mode"] == mode], "throughput_window",
+             mode_label, t["w4_tput_ylabel"])
+            for row, (mode, mode_label) in enumerate(modes)
+        ]
+        plot_per_bot_grid(
+            panels, len(modes), 1, t["w4_tput_title"],
+            plots_dir / "w4_files_throughput", "group_label",
+            w4_order, bot_order,
+            figsize=(max(12.0, 1.35 * len(w4_order)), 9.6),
+            rotate=20, footer_note=note, text_fontsize=6.4,
         )
-        plot_grouped_bars(
-            w4,
-            [{"metric": "gc_log_pause_ms",
-              "ylabel": t["w4_gc_pause_ylabel"],
-              "title": t["w4_gc_pause_subtitle"]},
-             {"metric": "heap_mib",
-              "ylabel": t["w4_heap_ylabel"],
-              "title": t["w4_heap_subtitle"]}],
-            t["w4_gc_title"],
-            plots_dir / "w4_files_gc_memory",
-            group_col="group_label", series_col="series",
-            group_order=w4_order,
-            series_order=["stream", "bytes", "stream-api"],
-            series_labels={
-                "stream": t["w4_stream"],
-                "bytes": t["w4_bytes"],
-                "stream-api": t["w4_stream_api"],
-            },
-            figsize=(max(10.0, 1.22 * len(w4_order)), 4.7),
-            footer_note=note,
+
+        # Overview: GC pause and peak heap, split by transfer mode and library.
+        panels = []
+        for metric, ylabel, subtitle in [
+            ("gc_log_pause_ms", t["w4_gc_pause_ylabel"],
+             t["w4_gc_pause_subtitle"]),
+            ("heap_mib", t["w4_heap_ylabel"], t["w4_heap_subtitle"]),
+        ]:
+            for mode, mode_label in modes:
+                panels.append((
+                    len(panels), 0,
+                    w4_all[w4_all["file_mode"] == mode],
+                    metric, f"{mode_label}: {subtitle}", ylabel,
+                ))
+        plot_per_bot_grid(
+            panels, 2 * len(modes), 1, t["w4_gc_title"],
+            plots_dir / "w4_files_gc_memory", "group_label",
+            w4_order, bot_order,
+            figsize=(max(12.0, 1.35 * len(w4_order)),
+                     3.9 * 2 * len(modes)),
+            rotate=20, footer_note=note, text_fontsize=6.4,
+        )
+
+        # Focused 5 MB / 20 MB figures: rows = heap limit, columns = mode.
+        w4_20 = w4_all[w4_all["file_size_bytes"].isin(
+            [5 * 1024 * 1024, 20 * 1024 * 1024])].copy()
+        w4_20["size_op_label"] = (w4_20["size_label"] + "\n"
+                                  + w4_20["op_label"])
+        size_op_order = [
+            f"{size_label(size, lang)}\n"
+            f"{t['op_download'] if op == 'download' else t['op_upload']}"
+            for size in [5 * 1024 * 1024, 20 * 1024 * 1024]
+            for op in ["download", "upload"]
+        ]
+        heap_limits = [512.0, 2048.0]
+
+        panels = []
+        for row, xmx in enumerate(heap_limits):
+            for col, (mode, mode_label) in enumerate(modes):
+                sub = w4_20[(w4_20["xmx_mib"] == xmx)
+                            & (w4_20["file_mode"] == mode)]
+                panels.append((row, col, sub, "throughput_window",
+                               f"{xmx_disp(xmx)}: {mode_label}",
+                               t["w4_tput_ylabel"]))
+        plot_per_bot_grid(
+            panels, 2, len(modes), t["w4_20mb_tput_title"],
+            plots_dir / "w4_files_20mb_by_bot_throughput", "size_op_label",
+            size_op_order, bot_order,
+            figsize=(max(12.4, 5.6 * len(modes)), 9.4), footer_note=note,
+            text_fontsize=7.4,
+        )
+
+        panels = []
+        for row, xmx in enumerate(heap_limits):
+            for col, (mode, mode_label) in enumerate(modes):
+                sub = w4_20[(w4_20["xmx_mib"] == xmx)
+                            & (w4_20["file_mode"] == mode)]
+                panels.append((row, col, sub, "heap_mib",
+                               f"{xmx_disp(xmx)}: {mode_label}",
+                               t["w4_heap_ylabel"]))
+        plot_per_bot_grid(
+            panels, 2, len(modes), t["w4_20mb_mem_title"],
+            plots_dir / "w4_files_20mb_by_bot_memory", "size_op_label",
+            size_op_order, bot_order,
+            figsize=(max(12.4, 5.6 * len(modes)), 9.4), footer_note=note,
+            text_fontsize=7.4,
         )
 
     # ---------------- w5 ------------------------------------------------
@@ -886,10 +1282,12 @@ def main() -> None:
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--results", required=True)
-    parser.add_argument("--out", default="analysis")
+    parser.add_argument("--out", default=None,
+                        help="Output directory (default: analysis/<lang>)")
     parser.add_argument(
         "--lang", choices=["en", "ru", "both"], default="en",
-        help="Plot language: en, ru (writes to out/plots), or both (writes to out/plots/{en,ru})",
+        help="Plot/document language: en, ru, or both (both splits plots "
+             "into plots/{en,ru}; documents use English)",
     )
     parser.add_argument(
         "--include-telebof-webhook", action="store_true",
@@ -898,7 +1296,10 @@ def main() -> None:
     args = parser.parse_args()
 
     root = Path(args.results)
-    out = Path(args.out)
+    if args.out:
+        out = Path(args.out)
+    else:
+        out = Path("analysis") if args.lang == "both" else Path("analysis") / args.lang
     plots = out / "plots"
     tables = out / "tables"
     plots.mkdir(parents=True, exist_ok=True)
@@ -917,15 +1318,18 @@ def main() -> None:
     grouped.to_csv(out / "groups.csv", index=False)
 
     # ---------------- plots (en / ru / both) ---------------------------
+    # Tables, CLAIMS.md and summary.md are written in one language; with
+    # ``--lang both`` the documents use English and only the plots are split.
+    lang = args.lang if args.lang != "both" else "en"
     if args.lang == "both":
-        for lang in ("en", "ru"):
+        for plot_lang in ("en", "ru"):
             generate_plots_for_lang(
-                grouped, plots / lang, lang,
+                grouped, plots / plot_lang, plot_lang,
                 include_telebof_webhook=args.include_telebof_webhook,
             )
     else:
         generate_plots_for_lang(
-            grouped, plots, args.lang,
+            grouped, plots, lang,
             include_telebof_webhook=args.include_telebof_webhook,
         )
 
@@ -939,7 +1343,7 @@ def main() -> None:
     reliability = grouped[rel_cols].sort_values(
         ["scenario", "bot", "webhook_engine_label", "file_op",
          "file_size_bytes", "file_mode", "rate_limit_mode"])
-    save_table(reliability, tables / "reliability")
+    save_table(reliability, tables / "reliability", lang)
 
     w12 = grouped[(grouped["scenario"].isin(["w1", "w2"]))
                   & (grouped["runs_valid"] > 0)].copy()
@@ -952,7 +1356,7 @@ def main() -> None:
                     "webhook_ack_ok_median", "webhook_errors_median",
                     "lost_median", "duplicates_median", "unstable"]
         save_table(w12[w12_cols].sort_values(
-            ["scenario", "bot", "webhook_engine_label"]), tables / "w1_w2")
+            ["scenario", "bot", "webhook_engine_label"]), tables / "w1_w2", lang)
 
     w3 = grouped[(grouped["scenario"] == "w3")
                  & (grouped["runs_valid"] > 0)].copy()
@@ -966,7 +1370,7 @@ def main() -> None:
                    "tls_handshakes_median", "unstable"]
         save_table(w3[w3_cols].sort_values(
             ["bot", "transport", "mock_send_delay_ms", "concurrency"]),
-            tables / "w3")
+            tables / "w3", lang)
 
     w4 = grouped[(grouped["scenario"] == "w4")
                  & (grouped["runs_valid"] > 0)].copy()
@@ -980,7 +1384,7 @@ def main() -> None:
                    "bytes_uploaded_median", "unstable"]
         save_table(w4[w4_cols].sort_values(
             ["file_op", "file_size_bytes", "file_mode", "bot", "xmx_mib"]),
-            tables / "w4")
+            tables / "w4", lang)
 
     w5 = grouped[(grouped["scenario"] == "w5")
                  & (grouped["runs_valid"] > 0)].copy()
@@ -995,7 +1399,7 @@ def main() -> None:
                    "rate_limited_429_median", "retries_total_median",
                    "loss_median", "errors_median", "unstable"]
         save_table(w5[w5_cols].sort_values(
-            ["rate_limit_mode", "bot"]), tables / "w5")
+            ["rate_limit_mode", "bot"]), tables / "w5", lang)
 
     # ---------------- CLAIMS.md -----------------------------------------
     claims = []
@@ -1012,55 +1416,67 @@ def main() -> None:
             "runs_glob": f"{root.name}/{prefix}-*",
         })
 
+    ct = CLAIM_TEXTS[lang]
+    u = UNITS[lang]
     for _, row in rows_or_empty(w12):
         add_claim(
-            f"{row['scenario']} {row['bot']}/{row['webhook_engine_label']} "
-            f"ack={row['webhook_ack_mode']} throughput",
-            f"{row['throughput_window_median']:.1f} events/s",
+            ct["w12_throughput"].format(
+                scenario=row['scenario'], bot=row['bot'],
+                engine=row['webhook_engine_label'],
+                mode=row['webhook_ack_mode']),
+            f"{row['throughput_window_median']:.1f} {u['events_s']}",
             w12[(w12["scenario"] == row["scenario"])
                 & (w12["bot"] == row["bot"])
                 & (w12["webhook_engine_label"] == row["webhook_engine_label"])
                 & (w12["webhook_ack_mode"] == row["webhook_ack_mode"])])
         if row["scenario"] == "w2":
             add_claim(
-                f"w2 {row['bot']}/{row['webhook_engine_label']} ack p95",
-                f"{row['ack_p95_ms_median']:.3f} ms",
+                ct["w2_ack"].format(bot=row['bot'],
+                                    engine=row['webhook_engine_label']),
+                f"{row['ack_p95_ms_median']:.3f} {u['ms']}",
                 w12[(w12["scenario"] == "w2")
                     & (w12["bot"] == row["bot"])
                     & (w12["webhook_engine_label"] == row["webhook_engine_label"])
                     & (w12["webhook_ack_mode"] == row["webhook_ack_mode"])])
     for _, row in rows_or_empty(w3):
         add_claim(
-            f"w3 {row['bot']} {row['transport']} "
-            f"delay={row['mock_send_delay_ms']} ms conc={int(row['concurrency'])} throughput",
-            f"{row['throughput_window_median']:.1f} messages/s",
+            ct["w3_throughput"].format(
+                bot=row['bot'], transport=row['transport'],
+                delay=row['mock_send_delay_ms'],
+                concurrency=int(row['concurrency'])),
+            f"{row['throughput_window_median']:.1f} {u['msgs_s']}",
             w3[(w3["bot"] == row["bot"])
                & (w3["transport"] == row["transport"])
                & (w3["mock_send_delay_ms"] == row["mock_send_delay_ms"])
                & (w3["concurrency"] == row["concurrency"])])
         add_claim(
-            f"w3 {row['bot']} {row['transport']} "
-            f"delay={row['mock_send_delay_ms']} ms conc={int(row['concurrency'])} HTTP versions",
+            ct["w3_http"].format(
+                bot=row['bot'], transport=row['transport'],
+                delay=row['mock_send_delay_ms'],
+                concurrency=int(row['concurrency'])),
             f"h1={int(row['http_h1_median'])} h2={int(row['http_h2_median'])}",
             w3[(w3["bot"] == row["bot"])
                & (w3["transport"] == row["transport"])
                & (w3["mock_send_delay_ms"] == row["mock_send_delay_ms"])
                & (w3["concurrency"] == row["concurrency"])])
     for _, row in rows_or_empty(w4):
+        size = size_label(row['file_size_bytes'], lang)
         add_claim(
-            f"w4 {row['bot']} {row['file_op']} {size_label(row['file_size_bytes'])} "
-            f"{row['file_mode']} Xmx{int(row['xmx_mib'])}m throughput",
-            f"{row['throughput_window_median']:.1f} events/s",
+            ct["w4_throughput"].format(
+                bot=row['bot'], op=row['file_op'], size=size,
+                mode=row['file_mode'], xmx=int(row['xmx_mib'])),
+            f"{row['throughput_window_median']:.1f} {u['events_s']}",
             w4[(w4["bot"] == row["bot"])
                & (w4["file_op"] == row["file_op"])
                & (w4["file_size_bytes"] == row["file_size_bytes"])
                & (w4["file_mode"] == row["file_mode"])
                & (w4["xmx_mib"] == row["xmx_mib"])])
         add_claim(
-            f"w4 {row['bot']} {row['file_op']} {size_label(row['file_size_bytes'])} "
-            f"{row['file_mode']} Xmx{int(row['xmx_mib'])}m GC",
-            f"GC pause {row['gc_log_pause_ms_median']:.1f} ms total, "
-            f"heap {row['heap_mib_median']:.0f} MiB",
+            ct["w4_gc"].format(
+                bot=row['bot'], op=row['file_op'], size=size,
+                mode=row['file_mode'], xmx=int(row['xmx_mib'])),
+            u["gc"].format(pause=row['gc_log_pause_ms_median'],
+                           heap=row['heap_mib_median']),
             w4[(w4["bot"] == row["bot"])
                & (w4["file_op"] == row["file_op"])
                & (w4["file_size_bytes"] == row["file_size_bytes"])
@@ -1068,13 +1484,16 @@ def main() -> None:
                & (w4["xmx_mib"] == row["xmx_mib"])])
     for _, row in rows_or_empty(w5):
         add_claim(
-            f"w5 {row['bot']} {row['rate_limit_mode']} delivery time",
-            f"{row['send_duration_ms_median']:.0f} ms, "
-            f"delivered {row['send_messages_median']:.0f}/{row['send_count']:.0f}",
+            ct["w5_delivery"].format(bot=row['bot'],
+                                     mode=row['rate_limit_mode']),
+            u["delivered"].format(ms=row['send_duration_ms_median'],
+                                  delivered=row['send_messages_median'],
+                                  total=row['send_count']),
             w5[(w5["bot"] == row["bot"])
                & (w5["rate_limit_mode"] == row["rate_limit_mode"])])
         add_claim(
-            f"w5 {row['bot']} {row['rate_limit_mode']} 429 responses",
+            ct["w5_429"].format(bot=row['bot'],
+                                mode=row['rate_limit_mode']),
             f"{row['rate_limited_429_median']:.0f}",
             w5[(w5["bot"] == row["bot"])
                & (w5["rate_limit_mode"] == row["rate_limit_mode"])])
@@ -1082,38 +1501,37 @@ def main() -> None:
     total_runs = int(reliability["runs_total"].sum())
     total_valid = int(reliability["runs_valid"].sum())
     claims.append({
-        "claim": "overall valid fraction",
+        "claim": ct["overall"],
         "value": f"{total_valid}/{total_runs} ({total_valid / total_runs:.1%})",
         "valid": f"{total_valid}/{total_runs}",
         "runs_glob": f"{root.name}/*",
     })
 
     claims_df = pd.DataFrame(claims).drop_duplicates()
-    save_table(claims_df, tables / "claims")
-    lines = ["# CLAIMS", "",
-             f"Source: `{root}`", "",
-             "Every number below is taken from the listed run directories; "
-             "`runs_glob` is relative to the results root.", "",
-             "Groups whose throughput or wall-time CV exceeds 10% are marked "
-             "`unstable` in `summary.md`; their medians are still reported "
-             "but should be treated as noisy.", "",
-             to_markdown(claims_df), ""]
+    save_table(claims_df, tables / "claims", lang)
+    doc = DOC_TEXTS[lang]
+    lines = [doc["claims_title"], "",
+             f"{doc['claims_source']}: `{root}`", "",
+             doc["claims_intro"], "",
+             doc["claims_unstable_note"], "",
+             to_markdown(claims_df, lang), ""]
     (out / "CLAIMS.md").write_text("\n".join(lines))
 
     # ---------------- summary.md ----------------------------------------
-    summary = ["# Summary", "", f"Source: `{root}`", "",
-               f"- runs: {total_runs}",
-               f"- valid: {total_valid} ({total_valid / total_runs:.1%})",
-               f"- groups: {len(grouped)}", ""]
+    summary = [doc["summary_title"], "", f"{doc['claims_source']}: `{root}`", "",
+               f"- {doc['summary_runs']}: {total_runs}",
+               f"- {doc['summary_valid']}: {total_valid} "
+               f"({total_valid / total_runs:.1%})",
+               f"- {doc['summary_groups']}: {len(grouped)}", ""]
     for scenario in ["w1", "w2", "w3", "w4", "w5"]:
         part = grouped[(grouped["scenario"] == scenario)]
         if part.empty:
             continue
         summary.append(f"## {scenario}")
         summary.append("")
-        summary.append(f"- groups: {len(part)}")
-        summary.append(f"- runs: {int(part['runs_total'].sum())}")
-        summary.append(f"- valid: {int(part['runs_valid'].sum())}")
+        summary.append(f"- {doc['summary_groups']}: {len(part)}")
+        summary.append(f"- {doc['summary_runs']}: {int(part['runs_total'].sum())}")
+        summary.append(f"- {doc['summary_valid']}: {int(part['runs_valid'].sum())}")
         summary.append("")
         if scenario in ("w1", "w2"):
             cols = ["scenario", "bot", "webhook_engine_label",
@@ -1122,7 +1540,7 @@ def main() -> None:
                     "ack_p95_ms_median", "webhook_ack_ok_median",
                     "lost_median", "duplicates_median", "unstable"]
             summary.append(to_markdown(part[cols].sort_values(
-                ["scenario", "bot", "webhook_engine_label"])))
+                ["scenario", "bot", "webhook_engine_label"]), lang))
         elif scenario == "w3":
             part = part.copy()
             part["transport"] = part.apply(transport_label, axis=1)
@@ -1131,47 +1549,48 @@ def main() -> None:
                     "throughput_window_median", "throughput_window_cv",
                     "http_h1_median", "http_h2_median", "unstable"]
             summary.append(to_markdown(part[cols].sort_values(
-                ["bot", "transport", "mock_send_delay_ms", "concurrency"])))
+                ["bot", "transport", "mock_send_delay_ms", "concurrency"]), lang))
         elif scenario == "w4":
             cols = ["bot", "file_op", "file_size_bytes", "file_mode",
                     "xmx_mib", "updates", "runs_valid", "runs_total",
                     "throughput_window_median", "throughput_window_cv",
                     "gc_log_pause_ms_median", "heap_mib_median", "unstable"]
             summary.append(to_markdown(part[cols].sort_values(
-                ["file_op", "file_size_bytes", "file_mode", "bot", "xmx_mib"])))
+                ["file_op", "file_size_bytes", "file_mode", "bot", "xmx_mib"]),
+                lang))
         elif scenario == "w5":
             cols = ["bot", "rate_limit_mode", "send_count", "runs_valid",
                     "runs_total", "send_duration_ms_median",
                     "send_duration_ms_cv", "send_messages_median",
                     "rate_limited_429_median", "loss_median", "unstable"]
             summary.append(to_markdown(part[cols].sort_values(
-                ["rate_limit_mode", "bot"])))
+                ["rate_limit_mode", "bot"]), lang))
     unstable = grouped[grouped["unstable"]].copy()
     if not unstable.empty:
         unstable["tag"] = unstable["tag"].fillna("")
         summary.extend([
-            "## Stability (CV > 10%)",
+            doc["summary_stability"],
             "",
-            "The following groups exceed 10% CV in throughput or wall time. "
-            "Their medians above are still reported, but the spread is large "
-            "and any comparison involving them should be qualified.",
+            doc["summary_stability_intro"],
             "",
             to_markdown(unstable[[
                 "scenario", "bot", "tag", "webhook_engine_label",
                 "runs_valid", "runs_total", "throughput_window_cv",
-                "wall_ms_cv"]].sort_values(["scenario", "bot"])),
+                "wall_ms_cv"]].sort_values(["scenario", "bot"]), lang),
         ])
     summary.extend([
-        "## Plots",
+        doc["summary_plots"],
         "",
         "- `plots/w1_w2_webhook_throughput.{pdf,eps,svg,png}`",
         "- `plots/w2_ack_latency_p95.{pdf,eps,svg,png}`",
         "- `plots/w3_tls_h2_throughput.{pdf,eps,svg,png}`",
         "- `plots/w4_files_throughput.{pdf,eps,svg,png}`",
         "- `plots/w4_files_gc_memory.{pdf,eps,svg,png}`",
+        "- `plots/w4_files_20mb_by_bot_throughput.{pdf,eps,svg,png}`",
+        "- `plots/w4_files_20mb_by_bot_memory.{pdf,eps,svg,png}`",
         "- `plots/w5_429_strategies.{pdf,eps,svg,png}`",
         "",
-        "Tables are in `tables/`; every claim is in `CLAIMS.md`.",
+        doc["summary_tables_note"],
         "",
     ])
     (out / "summary.md").write_text("\n".join(summary))

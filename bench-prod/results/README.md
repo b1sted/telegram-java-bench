@@ -1,7 +1,8 @@
 # Results
 
 This directory keeps the published output of the production-like runs that back
-the analysis in `../analysis/` and the top-level README.
+the analysis in `../analysis/en/` and `../analysis/ru/` and the top-level
+README.
 
 A series directory normally contains:
 
