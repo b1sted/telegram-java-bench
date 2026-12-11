@@ -130,7 +130,7 @@ public final class Main {
                 if (config.scenario().equals("w5")) {
                     try (RateLimitedSender sender =
                             new RateLimitedSender(config, lifecycle, rawSync)) {
-                        RateLimitWorkload.run(config, lifecycle, sender);
+                        RateLimitWorkload.run(config, lifecycle, sender, rawAsync);
                     }
                 } else {
                     AsyncSubmitter async = limits.async(rawAsync);
