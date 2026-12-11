@@ -18,11 +18,13 @@ public record Scenario(
         int rateLimitGlobalPerSec,
         int rateLimitPerChatPerSec,
         int rateLimitBurst,
+        int rateLimitBurstGlobal,
+        int rateLimitBurstPerChat,
         int retryAfterSec) {
 
     public static final Scenario NONE =
             new Scenario(
-                    "none", 0, 0, 0.0, 0, 0, 0, "polling", "", "", 64, 0, 0, 0, 0, 0, 1);
+                    "none", 0, 0, 0.0, 0, 0, 0, "polling", "", "", 64, 0, 0, 0, 0, 0, 0, 0, 1);
 
     public Scenario {
         if (name == null || name.isBlank()) {
@@ -93,6 +95,14 @@ public record Scenario(
 
         if (rateLimitBurst < 0) {
             rateLimitBurst = 0;
+        }
+
+        if (rateLimitBurstGlobal < 0) {
+            rateLimitBurstGlobal = 0;
+        }
+
+        if (rateLimitBurstPerChat < 0) {
+            rateLimitBurstPerChat = 0;
         }
 
         if (retryAfterSec <= 0) {

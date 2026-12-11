@@ -46,6 +46,8 @@ public final class BodyParser {
             int rateLimitGlobalPerSec,
             int rateLimitPerChatPerSec,
             int rateLimitBurst,
+            int rateLimitBurstGlobal,
+            int rateLimitBurstPerChat,
             int retryAfterSec) {}
 
     private record Raw(String raw, String decoded, boolean quoted) {}
@@ -90,6 +92,8 @@ public final class BodyParser {
         Long rateGlobal = findLong(body, "rateLimitGlobalPerSec");
         Long rateChat = findLong(body, "rateLimitPerChatPerSec");
         Long rateBurst = findLong(body, "rateLimitBurst");
+        Long rateBurstGlobal = findLong(body, "rateLimitBurstGlobal");
+        Long rateBurstPerChat = findLong(body, "rateLimitBurstPerChat");
         Long retryAfter = findLong(body, "retryAfterSec");
         return new ScenarioParams(
                 name == null ? "s1" : name,
@@ -108,6 +112,8 @@ public final class BodyParser {
                 rateGlobal == null ? 0 : rateGlobal.intValue(),
                 rateChat == null ? 0 : rateChat.intValue(),
                 rateBurst == null ? 0 : rateBurst.intValue(),
+                rateBurstGlobal == null ? 0 : rateBurstGlobal.intValue(),
+                rateBurstPerChat == null ? 0 : rateBurstPerChat.intValue(),
                 retryAfter == null ? 1 : retryAfter.intValue());
     }
 

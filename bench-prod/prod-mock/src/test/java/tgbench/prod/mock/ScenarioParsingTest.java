@@ -26,7 +26,8 @@ class ScenarioParsingTest {
                         + "\"secretToken\":\"secret\",\"webhookConcurrency\":16,"
                         + "\"webhookTargetRps\":100,\"fileSizeBytes\":2048,"
                         + "\"rateLimitGlobalPerSec\":5,\"rateLimitPerChatPerSec\":2,"
-                        + "\"rateLimitBurst\":3,\"retryAfterSec\":7}";
+                        + "\"rateLimitBurst\":3,\"rateLimitBurstGlobal\":30,"
+                        + "\"rateLimitBurstPerChat\":1,\"retryAfterSec\":7}";
         ByteBuf buffer = Unpooled.copiedBuffer(json, StandardCharsets.UTF_8);
 
         try {
@@ -41,6 +42,8 @@ class ScenarioParsingTest {
             assertEquals(5, params.rateLimitGlobalPerSec());
             assertEquals(2, params.rateLimitPerChatPerSec());
             assertEquals(3, params.rateLimitBurst());
+            assertEquals(30, params.rateLimitBurstGlobal());
+            assertEquals(1, params.rateLimitBurstPerChat());
             assertEquals(7, params.retryAfterSec());
         } finally {
             buffer.release();

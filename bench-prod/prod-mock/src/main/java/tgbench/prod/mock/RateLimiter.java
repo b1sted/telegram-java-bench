@@ -47,6 +47,8 @@ public final class RateLimiter {
     private int globalPerSec;
     private int chatPerSec;
     private int burst;
+    private int burstGlobal;
+    private int burstPerChat;
     private int retryAfterSec;
 
     private Bucket globalBucket;
@@ -57,11 +59,19 @@ public final class RateLimiter {
             globalPerSec = scenario.rateLimitGlobalPerSec();
             chatPerSec = scenario.rateLimitPerChatPerSec();
             burst = scenario.rateLimitBurst();
+            burstGlobal = scenario.rateLimitBurstGlobal() > 0
+                    ? scenario.rateLimitBurstGlobal()
+                    : burst;
+            burstPerChat = scenario.rateLimitBurstPerChat() > 0
+                    ? scenario.rateLimitBurstPerChat()
+                    : burst;
             retryAfterSec = scenario.retryAfterSec();
             chatBuckets.clear();
 
             long now = System.nanoTime();
-            globalBucket = globalPerSec > 0 ? new Bucket(capacity(globalPerSec), now) : null;
+            globalBucket = globalPerSec > 0
+                    ? new Bucket(capacity(globalPerSec, burstGlobal), now)
+                    : null;
         }
     }
 
@@ -80,31 +90,35 @@ public final class RateLimiter {
             Bucket chatBucket = null;
 
             if (chatPerSec > 0) {
-                chatBucket = chatBuckets.computeIfAbsent(chatId, id -> new Bucket(capacity(chatPerSec), now));
+                chatBucket = chatBuckets.computeIfAbsent(
+                        chatId, id -> new Bucket(capacity(chatPerSec, burstPerChat), now));
             }
 
             if (globalBucket != null
-                    && !globalBucket.canTake(globalPerSec, capacity(globalPerSec), now)) {
+                    && !globalBucket.canTake(
+                            globalPerSec, capacity(globalPerSec, burstGlobal), now)) {
                 return retryAfterSec;
             }
 
-            if (chatBucket != null && !chatBucket.canTake(chatPerSec, capacity(chatPerSec), now)) {
+            if (chatBucket != null
+                    && !chatBucket.canTake(
+                            chatPerSec, capacity(chatPerSec, burstPerChat), now)) {
                 return retryAfterSec;
             }
 
             if (globalBucket != null) {
-                globalBucket.take(globalPerSec, capacity(globalPerSec), now);
+                globalBucket.take(globalPerSec, capacity(globalPerSec, burstGlobal), now);
             }
 
             if (chatBucket != null) {
-                chatBucket.take(chatPerSec, capacity(chatPerSec), now);
+                chatBucket.take(chatPerSec, capacity(chatPerSec, burstPerChat), now);
             }
 
             return 0;
         }
     }
 
-    private double capacity(int perSec) {
-        return burst > 0 ? burst : Math.max(1, perSec);
+    private double capacity(int perSec, int configuredBurst) {
+        return configuredBurst > 0 ? configuredBurst : Math.max(1, perSec);
     }
 }
