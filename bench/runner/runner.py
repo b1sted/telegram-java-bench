@@ -386,6 +386,13 @@ def derive(entry, matrix):
         "warmup": int(e.get("warmup", 0)),
         "runs": int(e.get("runs", 1)),
         "tag": str(e.get("tag", "")),
+        "queue_capacity": int(e.get("queue_capacity", 0)),
+        "queue_policy": str(e.get("queue_policy", "unbounded")).lower(),
+        "order_by_chat": bool(e.get("order_by_chat", False)),
+        "db_stall_at": int(e.get("db_stall_at", 0)),
+        "db_stall_ms": int(e.get("db_stall_ms", 0)),
+        "db_stall_count": int(e.get("db_stall_count", 0)),
+        "require_in_order": bool(e.get("require_in_order", False)),
         "telebof_virtual": bool(e.get("telebof_virtual", False)),
         "telegrambots_direct_dispatcher": bool(
             e.get("telegrambots_direct_dispatcher", False)),
@@ -634,6 +641,12 @@ def run_one(entry, matrix, out_dir, *, pin=True, cpu_map=None,
             "DB_POOL": str(entry["db_pool"]),
             "DB_DELAY_MS": str(entry["db_delay"]),
             "WARMUP": str(entry["warmup"]),
+            "QUEUE_CAPACITY": str(entry["queue_capacity"]),
+            "QUEUE_POLICY": entry["queue_policy"],
+            "ORDER_BY_CHAT": "true" if entry["order_by_chat"] else "false",
+            "DB_STALL_AT": str(entry["db_stall_at"]),
+            "DB_STALL_MS": str(entry["db_stall_ms"]),
+            "DB_STALL_COUNT": str(entry["db_stall_count"]),
             "TELEBOF_NUM_THREADS": "1" if (bot_name == "telebof" and entry["mode"] == "tuned")
             else str(entry.get("telebof_num_threads", 2)),
             "TELEBOF_VIRTUAL": "true" if entry.get("telebof_virtual") else "false",
@@ -749,6 +762,8 @@ def run_one(entry, matrix, out_dir, *, pin=True, cpu_map=None,
     if exit_code != 0:
         reasons.append(f"exit={exit_code}")
     counts = stats.get("counts", {}) if isinstance(stats, dict) else {}
+    if entry.get("require_in_order") and counts.get("out_of_order_replies", 0) != 0:
+        reasons.append(f"out_of_order={counts.get('out_of_order_replies')}")
     if entry["scenario"] == "s1a":
         handled = metrics.get("handled")
         if handled != entry["expected"]:
@@ -846,6 +861,18 @@ def run_name(derived, index):
         name += "-tdd1"
     if derived.get("telebof_filter"):
         name += f"-f{derived['telebof_filter']}"
+    if derived.get("queue_capacity"):
+        name += f"-qc{derived['queue_capacity']}"
+    if derived.get("queue_policy") not in (None, "", "unbounded"):
+        name += f"-qp{derived['queue_policy']}"
+    if derived.get("order_by_chat"):
+        name += "-obc1"
+    if derived.get("db_stall_at"):
+        name += f"-dsa{derived['db_stall_at']}"
+    if derived.get("db_stall_ms"):
+        name += f"-dsm{derived['db_stall_ms']}"
+    if derived.get("db_stall_count"):
+        name += f"-dsc{derived['db_stall_count']}"
     if derived.get("tag"):
         name += f"-{derived['tag']}"
     return f"{name}-{index}"
@@ -1071,7 +1098,10 @@ def group_key(record):
             str(e.get("telebof_filter", "")), str(e.get("send_mode", "")),
             int(e.get("mock_send_delay_ms", 0)), int(e.get("send_count", 0)),
             str(e.get("tag", "")), str(e.get("jdk") or ""),
-            str(e.get("telebof_num_threads", "")))
+            str(e.get("telebof_num_threads", "")),
+            int(e.get("queue_capacity", 0)), str(e.get("queue_policy", "unbounded")),
+            bool(e.get("order_by_chat", False)), int(e.get("db_stall_at", 0)),
+            int(e.get("db_stall_ms", 0)), int(e.get("db_stall_count", 0)))
 
 
 def normalized(record):
@@ -1161,6 +1191,9 @@ def cmd_summarize(args):
                                 for r in valid])
         updates_win = stats_block([n["updates_in_window"] for n in norm])
         sends_win = stats_block([n["sends_in_window"] for n in norm])
+        out_of_order = stats_block(
+            [r.get("stats", {}).get("counts", {}).get("out_of_order_replies", 0)
+             for r in valid])
         oom_runs = sum(1 for r in items if r.get("oom"))
         ideal_tput = 0.0
         plateau_ratio = 0.0
@@ -1181,6 +1214,9 @@ def cmd_summarize(args):
             "send_delay_ms": key[11], "send_count": key[12],
             "tag": key[13], "jdk": key[14],
             "telebof_num_threads": key[15],
+            "queue_capacity": key[16], "queue_policy": key[17],
+            "order_by_chat": key[18], "db_stall_at": key[19],
+            "db_stall_ms": key[20], "db_stall_count": key[21],
             "runs_total": len(items), "runs_valid": len(valid),
             "invalid_fraction": invalid_fraction,
             "scope": scope,
@@ -1200,6 +1236,8 @@ def cmd_summarize(args):
             "wall_cv_pct": wall["cv_pct"],
             "cpu_median_ms": cpu["median"], "cpu_cv_pct": cpu["cv_pct"],
             "latency_p95_median_ms": lat["median"],
+            "out_of_order_replies_median": out_of_order["median"],
+            "out_of_order_replies_max": out_of_order["max"],
             "heap_median_mib": heap["median"] / 1048576.0,
             "rss_median_mib": rssb["median"] / 1048576.0,
             "unstable": unstable,
@@ -1220,21 +1258,26 @@ def cmd_summarize(args):
                      "window wall time. `scope` marks Telebof rows as "
                      "`survivor-only`: statistics use valid runs only.\n\n")
         handle.write("| bot | mode | scenario | tag | threads | conc | db_pool | delay | "
-                     "warmup | tt | filter | send | runs (valid/total) | invalid | scope | "
+                     "warmup | tt | filter | queue | stall | send | "
+                     "runs (valid/total) | invalid | scope | "
                      "events win | sends win | tput win median | tput win p95 | tput win CV | "
                      "cpu us/event | gc ms/1k | alloc B/event | wall median ms | wall CV | "
-                     "p95 latency ms | OOM | unstable |\n")
-        handle.write("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n")
+                     "p95 latency ms | ooo median | OOM | unstable |\n")
+        handle.write("|" + "|".join(["---"] * 31) + "|\n")
         for row in rows:
             send = (f"{row['send_mode']} {row['send_delay_ms']}ms n{row['send_count']}"
                     if row['scenario'] == "s3" else "")
             scope_md = (f"**{row['scope']}**" if row['bot'] == "telebof"
                         else row['scope'])
+            queue_md = (f"{row['queue_capacity']}/{row['queue_policy']}"
+                        + ("/order" if row['order_by_chat'] else ""))
+            stall_md = (f"{row['db_stall_at']}/{row['db_stall_ms']}/{row['db_stall_count']}"
+                        if row['db_stall_at'] or row['db_stall_ms'] else "-")
             handle.write(
                 f"| {row['bot']} | {row['mode']} | {row['scenario']} | {row['tag']} | "
                 f"{row['threads']} | {row['concurrency']} | {row['db_pool']} | "
                 f"{row['delay_ms']} | {row['warmup']} | {row['telebof_num_threads']} | "
-                f"{row['telebof_filter']} | {send} | "
+                f"{row['telebof_filter']} | {queue_md} | {stall_md} | {send} | "
                 f"{row['runs_valid']}/{row['runs_total']} | "
                 f"{row['invalid_fraction']:.0%} | {scope_md} | "
                 f"{row['updates_in_window_median']:.0f} | "
@@ -1245,7 +1288,8 @@ def cmd_summarize(args):
                 f"{row['gc_ms_per_1k_events_median']:.2f} | "
                 f"{row['alloc_bytes_per_event_median']:.0f} | "
                 f"{row['wall_median_ms']:.1f} | {row['wall_cv_pct']:.1f}% | "
-                f"{row['latency_p95_median_ms']:.1f} | {row['oom_runs']} | "
+                f"{row['latency_p95_median_ms']:.1f} | "
+                f"{row['out_of_order_replies_median']:.1f} | {row['oom_runs']} | "
                 f"{'**no valid**' if row['runs_valid'] == 0 else ('**unstable**' if row['unstable'] else 'stable')} |\n")
 
         plateau = [r for r in rows
