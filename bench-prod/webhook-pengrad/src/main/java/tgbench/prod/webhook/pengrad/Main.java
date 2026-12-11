@@ -34,6 +34,7 @@ import tgbench.prod.common.WebhookServers;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.net.URLConnection;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -134,7 +135,13 @@ public final class Main {
                                     toView(
                                             BotUtils.parseUpdate(
                                                     new String(body, StandardCharsets.UTF_8))),
-                            sideEffect);
+                            sideEffect,
+                            stream ->
+                                    toView(
+                                            BotUtils.GSON.fromJson(
+                                                    new InputStreamReader(
+                                                            stream, StandardCharsets.UTF_8),
+                                                    Update.class)));
             WebhookServer server = WebhookServers.create(config, endpoint);
             server.start();
 
