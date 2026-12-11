@@ -478,7 +478,7 @@ can no longer produce `completed=true` with `lost>0`.
 > window-normalized metrics and before the final matrix. It is useful only as a
 > history of the transition from `-Xms256m -Xmx1g` to `-Xms2g -Xmx2g`; do not take
 > its numbers into the article. The current s1b numbers are in `runner/matrix-final.json` and
-> `analysis/` (columns `throughput_window`, `cpu_us_per_event`,
+> `analysis/en/` (columns `throughput_window`, `cpu_us_per_event`,
 > `gc_ms_per_1k_events`).
 
 Medians of 3 runner runs (pinned, `-Xms2g -Xmx2g -XX:+UseG1GC`):
@@ -633,7 +633,7 @@ The runner preflight requires the `performance` governor, the absence of extrane
 ### 8.9 Final series (2026-12-04)
 
 Artifacts: `results/20261204-041344/` (`summary.md`, `summary.csv`,
-`PROGRESS.md`) and `analysis/` (`CLAIMS.md`, `plots/`). The matrix is
+`PROGRESS.md`) and `analysis/en/` and `analysis/ru/` (`CLAIMS.md`, `plots/`). The matrix is
 `runner/matrix-final.json`, 553 runs: 492 valid, 61 invalid
 (11.0%). All invalid are Telebof naive: s1b `tt1` 21/30 at N=5000 and 0/5
 at N=50000, `tt2` 0/30 and 0/5; s2 naive 0/7. OOM was not recorded in any

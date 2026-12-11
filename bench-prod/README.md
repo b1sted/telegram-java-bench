@@ -36,7 +36,7 @@ The scenarios are:
 | `prod-pengrad` | outbound bot on pengrad 10.4.0 |
 | `prod-telebof` | outbound bot on Telebof 2.3.0 |
 | `runner` | Python-stdlib runner, matrices and aggregation |
-| `analysis` | tables, claims and publication plots |
+| `analysis` | tables, claims and publication plots (`en/`, `ru/`) |
 
 ## Requirements
 
@@ -282,7 +282,7 @@ groups). `main` keeps:
 
 - `results/20261205-144354/{summary.md,matrix.json,host.json}`;
 - raw `results/20261205-144354/*/run.json` for all 689 runs;
-- the generated tables and plots in `analysis/`;
+- the generated tables and plots in `analysis/en/` and `analysis/ru/`;
 - the final and smoke matrices in `runner/`.
 
 Per-run `bot.log`, `mock.log`, `gc.log`, `dump.csv`, `metrics.json` and the
@@ -298,16 +298,19 @@ cd bench-prod
 python3 -m pip install -r analysis/requirements.txt
 python3 analysis/analyze.py \
   --results results/<timestamp> \
-  --out analysis
+  --out analysis/en --lang en
+python3 analysis/analyze.py \
+  --results results/<timestamp> \
+  --out analysis/ru --lang ru
 ```
 
 The analysis reads `*/run.json` below the results directory. If those files are
 absent, it reuses the `runs.csv` written by an earlier pass from the `--out`
 directory, so the published tables and plots can be rebuilt from `main` even
-without the raw logs. The command rewrites `runs.csv`, `groups.csv`,
-`tables/` and `plots/`.
+without the raw logs. Each command rewrites `runs.csv`, `groups.csv`,
+`tables/` and `plots/` inside `analysis/en/` or `analysis/ru/`.
 
-The analysis writes:
+The analysis writes, per language:
 
 - `runs.csv`, `groups.csv`;
 - `tables/reliability`, `tables/w1_w2`, `tables/w3`, `tables/w4`,
@@ -315,8 +318,13 @@ The analysis writes:
 - `CLAIMS.md`, `summary.md`;
 - `plots/w1_w2_webhook_throughput`, `plots/w2_ack_latency_p95`,
   `plots/w3_tls_h2_throughput`, `plots/w4_files_throughput`,
-  `plots/w4_files_gc_memory`, `plots/w5_429_strategies` in
+  `plots/w4_files_gc_memory`, `plots/w4_files_20mb_by_bot_throughput`,
+  `plots/w4_files_20mb_by_bot_memory`, `plots/w5_429_strategies` in
   `pdf`, `eps`, `svg` and 600 DPI `png`.
+
+`--lang` applies to the plots, Markdown table headers, `CLAIMS.md` and
+`summary.md`. The CSV files keep canonical English column names; the localized
+claim text is written to `tables/claims.csv` too.
 
 The style is the academic style from `bench/analysis`: serif fonts,
 black-and-white-readable colors with hatches, IQR error bars, value labels
