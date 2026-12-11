@@ -21,7 +21,7 @@ machines without rewriting its metadata.
 `main` stores `summary.md`, `matrix.json`, `host.json` and the raw `run.json`
 files for the published final series. Per-run `bot.log`, `mock.log`, `gc.log`,
 `dump.csv` and `metrics.json` are not needed to rebuild the tables or plots.
-In the `review/full-evidence` snapshot they are packed into a per-series
+In the `review/full-evidence` branch they are packed into a per-series
 `raw-artifacts.tar.zst` with a `raw-artifacts.manifest.json` hash manifest,
 together with the early smoke/diagnostic series. The metadata files stay
 unpacked so they remain diffable.
