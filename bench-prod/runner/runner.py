@@ -43,6 +43,7 @@ PROD_INSTALL = {
     "baseline": ROOT / "prod-baseline/build/install/prod-baseline/bin/prod-baseline",
     "telegrambots": ROOT / "prod-telegrambots/build/install/prod-telegrambots/bin/prod-telegrambots",
     "pengrad": ROOT / "prod-pengrad/build/install/prod-pengrad/bin/prod-pengrad",
+    "pengrad-fixed": ROOT / "prod-pengrad/build/install/prod-pengrad-fixed/bin/prod-pengrad",
     "telebof": ROOT / "prod-telebof/build/install/prod-telebof/bin/prod-telebof",
 }
 MOCK_BIN = ROOT / "prod-mock/build/install/prod-mock/bin/prod-mock"
@@ -319,9 +320,9 @@ def java_version(jdk=None):
 def library_versions(jdk=None):
     versions = {}
     for prefix, installs in (("webhook", WEBHOOK_INSTALL), ("prod", PROD_INSTALL)):
-        for bot in installs:
+        for bot, binary in installs.items():
             name = f"{prefix}-{bot}"
-            libdir = ROOT / name / "build/install" / name / "lib"
+            libdir = binary.parent.parent / "lib"
             jars = []
             if libdir.is_dir():
                 for jar in sorted(libdir.glob("*.jar")):
@@ -430,10 +431,15 @@ def derive(entry, matrix):
         bot = bot[len("webhook-"):]
     if bot.startswith("prod-"):
         bot = bot[len("prod-"):]
-    if bot not in WEBHOOK_INSTALL:
+    if bot not in WEBHOOK_INSTALL and bot not in PROD_INSTALL:
         raise ValueError(f"unknown bot {bot}")
 
     webhook = scenario in WEBHOOK_SCENARIOS
+    if scenario in ("w1", "w2"):
+        if bot not in WEBHOOK_INSTALL:
+            raise ValueError(f"bot {bot} has no webhook adapter for {scenario}")
+    elif bot not in PROD_INSTALL:
+        raise ValueError(f"bot {bot} has no prod adapter for {scenario}")
     tls = bool(e.get("tls", False))
     http_protocol = str(e.get("http_protocol", "h1")).lower()
     if http_protocol == "http2":
@@ -484,7 +490,7 @@ def derive(entry, matrix):
     if scenario == "w4" and file_size_bytes <= 0:
         file_size_bytes = 5 * 1024 * 1024
     file_mode = str(e.get("file_mode", "stream")).lower()
-    if file_mode not in ("stream", "bytes"):
+    if file_mode not in ("stream", "bytes", "stream-api"):
         raise ValueError(f"unknown file_mode {file_mode}")
 
     rate_limit_mode = str(e.get("rate_limit_mode", "none")).lower()
@@ -495,6 +501,8 @@ def derive(entry, matrix):
     rate_limit_global_mock = int(e.get("rate_limit_global_mock", 0) or 0)
     rate_limit_per_chat_mock = int(e.get("rate_limit_per_chat_mock", 0) or 0)
     rate_limit_burst = int(e.get("rate_limit_burst", 0) or 0)
+    rate_limit_burst_global = int(e.get("rate_limit_burst_global", 0) or 0)
+    rate_limit_burst_per_chat = int(e.get("rate_limit_burst_per_chat", 0) or 0)
     retry_after_sec = int(e.get("retry_after_sec", 1) or 1)
 
     threads = e.get("threads", 8 if webhook else 1)
@@ -506,6 +514,17 @@ def derive(entry, matrix):
         executor = str(e.get("executor", "platform")).lower()
         if executor not in ("platform", "virtual"):
             raise ValueError(f"unknown executor {executor}")
+
+    webhook_threads = e.get("webhook_threads", "")
+    if webhook_threads is None:
+        webhook_threads = ""
+    webhook_threads = str(webhook_threads).lower()
+    if webhook_threads not in ("", "same", "default"):
+        try:
+            webhook_threads = str(int(webhook_threads))
+        except ValueError as exc:
+            raise ValueError(
+                f"unknown webhook_threads {webhook_threads}") from exc
 
     expected_sends = send_count if not webhook else updates
     mock = {
@@ -526,6 +545,8 @@ def derive(entry, matrix):
         "rateLimitGlobalPerSec": rate_limit_global_mock,
         "rateLimitPerChatPerSec": rate_limit_per_chat_mock,
         "rateLimitBurst": rate_limit_burst,
+        "rateLimitBurstGlobal": rate_limit_burst_global,
+        "rateLimitBurstPerChat": rate_limit_burst_per_chat,
         "retryAfterSec": retry_after_sec,
     }
 
@@ -541,8 +562,10 @@ def derive(entry, matrix):
         "mock_send_delay_ms": mock["sendMessageDelayMs"],
         "db_delay": int(e.get("delay_ms", 0) or 0),
         "threads": threads,
+        "webhook_threads": webhook_threads,
         "executor": executor,
         "concurrency": int(e.get("concurrency", 0) or 0),
+        "max_requests_per_host": int(e.get("max_requests_per_host", 0) or 0),
         "db_pool": int(e.get("db_pool", 0) or 0),
         "warmup": warmup,
         "runs": int(e.get("runs", 1) or 1),
@@ -565,6 +588,8 @@ def derive(entry, matrix):
         "rate_limit_global_mock": rate_limit_global_mock,
         "rate_limit_per_chat_mock": rate_limit_per_chat_mock,
         "rate_limit_burst": rate_limit_burst,
+        "rate_limit_burst_global": rate_limit_burst_global,
+        "rate_limit_burst_per_chat": rate_limit_burst_per_chat,
         "retry_after_sec": retry_after_sec,
         "mock": mock,
         "jdk": e.get("jdk") or matrix.get("jdk"),
@@ -782,8 +807,10 @@ def build_bot_env(entry, matrix, out_dir, mock_url, webhook_port):
         "MODE": entry["mode"],
         "METRICS_OUT": str(metrics_path),
         "THREADS": str(entry["threads"]),
+        "WEBHOOK_THREADS": str(entry.get("webhook_threads", "")),
         "EXECUTOR": entry["executor"],
         "CONCURRENCY": str(entry["concurrency"]),
+        "MAX_REQUESTS_PER_HOST": str(entry.get("max_requests_per_host", 0)),
         "DB_POOL": str(entry["db_pool"]),
         "DB_DELAY_MS": str(entry["db_delay"]),
         "WARMUP": str(entry["warmup"]),
