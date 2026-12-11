@@ -1,0 +1,9 @@
+bot,mode,scenario,updates,send_mode,mock_send_delay_ms,send_count,runs_valid,runs_total,oom_runs,early_exit_runs,heap_mib_median,rss_mib_median,gc_count_median,gc_time_ms_median,alloc_bytes_per_event_median
+baseline,naive,s1b,5000,sync,0,0,5,5,0,0,212.0,312.17578125,2.0,3.0,57231.334
+pengrad,naive,s1b,5000,sync,0,0,5,5,0,0,192.0,285.33984375,2.0,3.0,59694.358
+telebof,naive,s1b,5000,sync,0,0,0,5,0,5,0.0,0.0,0.0,0.0,0.0
+telegrambots,naive,s1b,5000,sync,0,0,5,5,0,0,197.0,407.6953125,2.0,6.0,50251.534
+baseline,tuned,s3,0,async,30,5000,5,5,0,0,41.0,249.51953125,1.0,2.0,26987.318
+pengrad,tuned,s3,0,async,30,5000,5,5,0,0,63.0,211.1953125,3.0,8.0,27869.882
+telebof,naive,s3,0,async,30,5000,5,5,0,0,42.0,222.7578125,2.0,3.0,31988.634
+telegrambots,tuned,s3,0,async,30,5000,5,5,0,0,58.0,209.9296875,2.0,5.0,25220.859
