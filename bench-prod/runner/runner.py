@@ -450,6 +450,8 @@ def derive(entry, matrix):
         raise ValueError("http_protocol=h2 requires tls=true")
 
     okhttp_event_listener = bool(e.get("okhttp_event_listener", False))
+    webhook_stream_parse = bool(e.get("webhook_stream_parse", False))
+    webhook_skip_secret_header = bool(e.get("webhook_skip_secret_header", False))
 
     engine = str(e.get("webhook_engine", "javalin")).lower()
     if engine not in ("javalin", "tomcat", "tomcat-vt", "netty"):
@@ -578,6 +580,8 @@ def derive(entry, matrix):
         "tls": tls,
         "http_protocol": http_protocol,
         "okhttp_event_listener": okhttp_event_listener,
+        "webhook_stream_parse": webhook_stream_parse,
+        "webhook_skip_secret_header": webhook_skip_secret_header,
         "webhook_engine": engine,
         "webhook_engine_label": engine_label,
         "webhook_ack_mode": ack_mode,
@@ -829,6 +833,10 @@ def build_bot_env(entry, matrix, out_dir, mock_url, webhook_port):
         "HTTP_PROTOCOL": entry["http_protocol"],
         "OKHTTP_EVENT_LISTENER": (
             "true" if entry.get("okhttp_event_listener") else "false"),
+        "WEBHOOK_STREAM_PARSE": (
+            "true" if entry.get("webhook_stream_parse") else "false"),
+        "WEBHOOK_SKIP_SECRET_HEADER": (
+            "true" if entry.get("webhook_skip_secret_header") else "false"),
         "FILE_OP": entry["file_op"],
         "FILE_SIZE_BYTES": str(entry["file_size_bytes"]),
         "FILE_MODE": entry["file_mode"],
