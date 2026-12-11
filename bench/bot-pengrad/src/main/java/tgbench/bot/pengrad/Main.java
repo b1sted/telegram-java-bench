@@ -23,13 +23,12 @@ import tgbench.bot.common.BotConfig;
 import tgbench.bot.common.BotLifecycle;
 import tgbench.bot.common.Broadcast;
 import tgbench.bot.common.CommonHandler;
+import tgbench.bot.common.HandlerDispatcher;
 import tgbench.bot.common.Limits;
 import tgbench.bot.common.SendFunction;
 import tgbench.bot.common.UpdateView;
 
 import java.io.IOException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 /** pengrad/java-telegram-bot-api 10.4.0, naive defaults: setUpdatesListener. */
@@ -106,13 +105,14 @@ public final class Main {
             GetUpdates getUpdates = new GetUpdates().limit(100).timeout(config.pollTimeoutSec());
 
             if (tuned) {
-                ExecutorService handlers = handlerExecutor(config);
+                HandlerDispatcher handlers = HandlerDispatcher.fromConfig(config);
                 bot.setUpdatesListener(
                         updates -> {
                             // The listener only hands updates off; polling must not wait
                             // for the 50 ms DB delay of the handler.
                             for (Update update : updates) {
-                                handlers.execute(() -> handler.handle(toView(update)));
+                                UpdateView view = toView(update);
+                                handlers.submit(view.chatId(), () -> handler.handle(view));
                             }
 
                             return UpdatesListener.CONFIRMED_UPDATES_ALL;
@@ -147,15 +147,6 @@ public final class Main {
                 .dispatcher(dispatcher)
                 .connectionPool(new ConnectionPool(limit, 5, TimeUnit.MINUTES))
                 .build();
-    }
-
-    private static ExecutorService handlerExecutor(BotConfig config) {
-        if (config.virtualThreads()) {
-            return Executors.newVirtualThreadPerTaskExecutor();
-        }
-
-        return Executors.newFixedThreadPool(
-                config.threads(), Thread.ofPlatform().name("handler-", 0).factory());
     }
 
     /** Maps the three update shapes present in the corpus to the shared view. */
