@@ -27,9 +27,10 @@ python3 analysis/analyze.py --results results/<ts> --out analysis/ru --lang ru
 absent, it reuses the `runs.csv` written by an earlier pass from the language
 directory (`--out`).
 
-`--lang` localizes the plots, Markdown table headers, `CLAIMS.md` and
-`summary.md`. CSV files keep the canonical English column names; the localized
-claim text is stored in `tables/claims.csv` as well.
+`--lang` localizes the plots, Markdown table headers and `CLAIMS.md`.
+`summary.md`/`summary.csv` are produced by `runner/runner.py summarize`. CSV
+files keep the canonical English column names; the localized claim text is
+stored in `tables/claims.csv` as well.
 
 Outputs per language (`analysis/en/` and `analysis/ru/`):
 

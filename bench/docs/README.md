@@ -6,6 +6,7 @@
 | [`MOCK_REPORT.md`](MOCK_REPORT.md) | Mock server, corpus generation, deserialization validation, calibration, acceptance |
 | [`RUNNER.md`](RUNNER.md) | Python runner: matrix format, preflight, resume, aggregation |
 | [`TELEBOF_RACE.md`](TELEBOF_RACE.md) | The shared `Request.Builder` race in Telebof 2.3.0: symptoms, reproduction, root cause, mitigations |
+| [`TELEBOF_EXPERIMENTS.md`](TELEBOF_EXPERIMENTS.md) | Telebof 2.3.0 experiments outside the main matrix: JDK 25 virtual threads and 30 runs with one handler thread |
 | [`GC_ANALYSIS.md`](GC_ANALYSIS.md) | GC and live-set analysis of TelegramBots in s1b |
 | [`MEM_LIMITS.md`](MEM_LIMITS.md) | Heap-limit series: `-Xmx256m`, OOM behaviour, live set |
 | [`S3_D0_ANALYSIS.md`](S3_D0_ANALYSIS.md) | Why TelegramBots is slower in s3 sync with zero mock delay |

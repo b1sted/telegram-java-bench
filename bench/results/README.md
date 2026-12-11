@@ -13,10 +13,15 @@ reports in `../docs/`. A series directory contains:
 
 The raw `run.json` files for every published series are stored in git so the
 analysis can be rebuilt from source data. Other per-run artifacts (`bot.log`,
-`mock.log`, `gc.log`, `dump.csv`, `metrics.json`, JFR recordings) are **not
-stored in `main`**: they are large and are not needed to read the reports or
-rebuild the plots. The diagnostic raw logs and JFR recordings are kept in the
-`review/full-evidence` branch.
+`mock.log`, `gc.log`, `dump.csv`, `metrics.json`) are **not stored in `main`**:
+they are large and are not needed to read the reports or rebuild the plots. The
+diagnostic raw logs are kept in the `review/full-evidence` branch. JFR
+recordings themselves are not stored in the repository; the `*-jfr*` series
+names identify the run configurations.
+
+Paths inside `run.json` are relative to `bench/` (for example,
+`results/<timestamp>/<run>/bot.log`), so a series can be moved between machines
+without rewriting its metadata.
 
 To regenerate a series, use the matrix and the instructions in
 `../docs/RUNNER.md`. Raw artifacts that are not stored in git are available from
@@ -34,10 +39,11 @@ The main series referenced by the reports:
 | `20261204-1435`, `20261204-1510`, `20261204-1535`–`20261204-1635` | s3 diagnostics (selected series with summaries) |
 | `20261204-025826`, `20261204-030256`, `20261204-032043` | Early acceptance and Telebof reliability experiments |
 
-Diagnostic series (raw logs and JFR in `review/full-evidence`):
+Diagnostic series (raw logs in `review/full-evidence`):
 
 | Series | What it contains |
 | :--- | :--- |
+| `20261211-163043` | 10-of-10 diagnostic matrix: s3 concurrency sweep, ordered/unordered and heap-limit checks (42 runs) |
 | `20261204-1340-pending-jfr` | JFR for s1b cold/warm and s3 sync d0 |
 | `20261204-1350-pending-jfr2`, `20261204-1355-pending-jfr3`, `20261204-1400-pending-jfr4`, `20261204-1405-pending-jfr5` | Follow-up JFR runs for TelegramBots and pengrad |
 | `20261204-1445-s3-jfr-50k`, `20261204-1448-s3-jfr-50k`, `20261204-1520-s3-direct-jfr` | JFR for the 50k s3 runs |

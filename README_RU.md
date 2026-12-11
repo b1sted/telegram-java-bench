@@ -85,10 +85,12 @@ JDK 25.
 Всё воспроизводится из репозитория: генератор корпуса, mock-серверы,
 адаптеры ботов, матрицы прогонов, Python-runner'ы и скрипты анализа. В `main`
 лежит всё необходимое, чтобы пересобрать опубликованные таблицы и графики,
-включая сырые `run.json` финальных серий. Сырые логи, dump'ы и JFR-записи —
+включая сырые `run.json` финальных серий. Сырые логи и dump'ы —
 диагностические серии и полные артефакты прогонов опубликованной
 production-матрицы — вынесены в ветку
 [`review/full-evidence`](https://github.com/b1sted/telegram-java-bots/tree/review/full-evidence).
+Пути внутри `run.json` относительны каталога харнесса (`bench/` или
+`bench-prod/`), поэтому evidence переносим между машинами.
 
 ## Ключевые результаты
 
@@ -367,12 +369,13 @@ python3 analysis/analyze.py --results results/<timestamp> --out analysis/ru --la
 
 Если сырых `run.json` нет, передайте в `--out` каталог языка с сохранённым
 `runs.csv` (`analysis/en` или `analysis/ru`). `--lang` локализует графики,
-Markdown-таблицы, `CLAIMS.md` и `summary.md`; в CSV остаются канонические
-английские имена колонок.
+Markdown-таблицы и `CLAIMS.md`; в CSV остаются канонические английские имена
+колонок. `summary.md` создаёт `runner/runner.py summarize` для long polling и
+`analyze.py` для production-like серий.
 
 Производные рабочие материалы — сгенерированные таблицы, плоские данные
 прогонов, внутренние матрицы, дополнительные эксперименты Telebof и сырые
-диагностические логи/JFR — находятся в ветке
+диагностические логи — находятся в ветке
 [`review/full-evidence`](https://github.com/b1sted/telegram-java-bots/tree/review/full-evidence)
 для аудита и дальнейшего анализа. Эта ветка намеренно не вливается в `main`.
 
