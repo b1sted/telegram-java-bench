@@ -29,7 +29,7 @@
   - `libs/TelegramBots/pom.xml:68` — slf4j-api 2.0.12 (without a binding).
   - `telegrambots-client/pom.xml` — `commons-io`; `telegrambots-meta/pom.xml` — `commons-lang3`, `checker-qual`.
   - OkHttp 4.12 pulls in the Kotlin stdlib.
-- Unneeded modules in one line: `telegrambots-webhook`, `telegrambots-client-jetty-adapter`, `telegrambots-springboot-longpolling-starter`, `telegrambots-springboot-webhook-starter`, `telegrambots-extensions`, `telegrambots-abilities`, `telegrambots-bom`, `telegrambots-test-reports`.
+- Modules not needed for the benchmark scenario (the Spring Boot starter is analysed separately in section I): `telegrambots-webhook`, `telegrambots-client-jetty-adapter`, `telegrambots-springboot-longpolling-starter`, `telegrambots-springboot-webhook-starter`, `telegrambots-extensions`, `telegrambots-abilities`, `telegrambots-bom`, `telegrambots-test-reports`.
 
 ## B. API address override (critical)
 
@@ -275,10 +275,38 @@ app.registerBot(TOKEN, () -> url, new DefaultGetUpdatesGenerator(),
 
 **Benchmark risks.**
 1. `deleteWebhook` is mandatory at startup; the mock must return `result=true`.
-2. The default consumer is one queue/one thread; with 50k updates the queue grows in memory instead of slowing polling. This greatly distorts the "incoming burst" compared to backpressure libraries.
+2. The core library's default consumer (`DefaultLongPollingUpdateConsumer`) is one queue/one thread; with 50k updates the queue grows in memory instead of slowing polling. This greatly distorts the "incoming burst" compared to backpressure libraries. The Spring Boot starter does not change this and has no default consumer of its own (see section I).
 3. `updates.parallelStream()` on every batch — extra load on the common pool.
 4. Async limits depend on which `OkHttpClient` you passed: 64/5 or 100/100. For fairness, pin the client.
 5. Non-daemon threads (polling executor and consumer executor) will prevent the JVM from exiting without `close()`.
+
+## I. Spring Boot long-polling starter: default consumer and queues
+
+**Bottom line.** `telegrambots-springboot-longpolling-starter` does **not** define or choose a default `LongPollingUpdateConsumer`. It only registers every `SpringLongPollingBot` bean and forwards `bot.getUpdatesConsumer()` to `TelegramBotsLongPollingApplication.registerBot(...)`. The queue/pool behaviour therefore depends entirely on the user's implementation. The starter's own tests use the deprecated `LongPollingSingleThreadUpdateConsumer`, which has a **static shared** single-thread executor; the recommended `DefaultLongPollingUpdateConsumer` has a **per-instance** `Executors.newSingleThreadExecutor()`. Both queues are unbounded — only their scope differs.
+
+**Chain.**
+
+1. Auto-configuration creates a plain application object and an initializer:
+   - `TelegramBotStarterConfiguration.java:17-21` — `new TelegramBotsLongPollingApplication()` (no custom executor/client).
+   - `TelegramBotStarterConfiguration.java:23-31` — `TelegramBotInitializer` receives all `SpringLongPollingBot` beans and the optional `TelegramUrl`.
+2. Registration passes the user-supplied consumer unchanged:
+   - `TelegramBotInitializer.java:39-44`, especially `:42` — `registerBot(botToken, () -> telegramUrl, new DefaultGetUpdatesGenerator(), longPollingBot.getUpdatesConsumer())`.
+3. `registerBot` creates one `BotSession` per bot and calls `executorSupplier.get()`:
+   - `TelegramBotsLongPollingApplication.java:68-84`, especially `:78`.
+   - The default supplier is `Executors::newSingleThreadScheduledExecutor` (`TelegramBotsLongPollingApplication.java:43`), i.e. **one polling thread per bot**, not a shared polling pool.
+4. The consumer returned in step 2 receives each batch (`BotSession.java:114-121`).
+
+**Consumer implementations.**
+
+- `SpringLongPollingBot` is only the Spring contract (`getBotToken`, `getUpdatesConsumer`), not a consumer itself — `SpringLongPollingBot.java:5-8`.
+- `DefaultLongPollingUpdateConsumer` (recommended): `private final ExecutorService updatesProcessorExecutor = Executors.newSingleThreadExecutor();` — **per-instance**, unbounded `LinkedBlockingQueue`, default thread factory (non-daemon). `close()` calls `shutdown()`; rejected updates are silently discarded.
+  - `DefaultLongPollingUpdateConsumer.java:19-20`, `:22-30`, `:35-38`.
+  - The javadoc at `:16` claims a daemon thread, but the code does not set `setDaemon(true)`; the javadoc is wrong.
+- `LongPollingSingleThreadUpdateConsumer` (deprecated): the executor is a **static field** of the interface, so all bot instances share one thread; it is explicitly made daemon, and the queue is again unbounded.
+  - `LongPollingSingleThreadUpdateConsumer.java:16-29`, especially `:18-23` (`Executors.newSingleThreadExecutor(...)`, `t.setDaemon(true)`), `:32-34`.
+- The starter tests use the deprecated shared-pool consumer: `TestTelegramBotStarterConfiguration.java:68` and `TestTelegramBotStarterWithCustomTelegramUrlConfiguration.java:80`. Another test returns a bare lambda, i.e. no executor at all: `TestTelegramBotStarterRegistrationHooks.java:97-99`.
+
+**Consequence for the benchmark.** A Spring Boot application copied from the starter tests/legacy examples gets a single **static** consumer thread shared by all bots plus an unbounded queue. An application using `DefaultLongPollingUpdateConsumer` gets one unbounded queue **per bot**. The starter itself provides neither backpressure nor a bounded queue; only a fully custom `LongPollingUpdateConsumer` (or overriding the `TelegramBotsLongPollingApplication` bean with a custom `executorSupplier`) changes that.
 
 ## Open questions / what to verify experimentally
 
