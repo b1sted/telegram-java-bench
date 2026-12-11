@@ -33,6 +33,55 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+
+
+def display_path(value):
+    """Return a path relative to the harness root when possible."""
+    path = Path(value)
+    if path.is_absolute():
+        try:
+            return str(path.relative_to(ROOT))
+        except ValueError:
+            return str(path)
+    if path.parts[:1] == (ROOT.name,):
+        return str(Path(*path.parts[1:]))
+    return str(path)
+
+
+def scrub_text(text):
+    """Remove machine-specific repository prefixes from generated artifacts."""
+    root = str(ROOT)
+    repo = str(ROOT.parent)
+    home = str(Path.home())
+    text = text.replace(root + os.sep, "")
+    text = text.replace(repo + os.sep, "")
+    text = text.replace(root, "")
+    text = text.replace(repo, "")
+    text = text.replace(home + os.sep, "~/")
+    text = text.replace(home, "~")
+    return text
+
+
+def scrub_obj(value):
+    if isinstance(value, str):
+        return scrub_text(value)
+    if isinstance(value, dict):
+        return {key: scrub_obj(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [scrub_obj(item) for item in value]
+    return value
+
+
+def scrub_file(path):
+    try:
+        text = Path(path).read_text(errors="ignore")
+    except OSError:
+        return
+    cleaned = scrub_text(text)
+    if cleaned != text:
+        Path(path).write_text(cleaned)
+
+
 INSTALL = {
     "baseline": ROOT / "bot-baseline/build/install/bot-baseline/bin/bot-baseline",
     "telegrambots": ROOT / "bot-telegrambots/build/install/bot-telegrambots/bin/bot-telegrambots",
@@ -590,7 +639,8 @@ def run_one(entry, matrix, out_dir, *, pin=True, cpu_map=None,
     use_taskset = pin and shutil.which("taskset") and bot_cpus and system_cpus
 
     mock_log = out_dir / "mock.log"
-    mock_cmd = [str(MOCK_BIN), f"--port={port}", f"--corpus={matrix['corpus']}",
+    mock_cmd = [str(MOCK_BIN), f"--port={port}",
+                f"--corpus={display_path(matrix['corpus'])}",
                 f"--event-loops={matrix['mock']['event_loops']}",
                 f"--hold-max-seconds={matrix['mock']['hold_max_seconds']}"]
     if use_taskset:
@@ -634,7 +684,7 @@ def run_one(entry, matrix, out_dir, *, pin=True, cpu_map=None,
             "SEND_COUNT": str(entry["send_count"]),
             "SEND_MODE": entry["send_mode"],
             "MODE": entry["mode"],
-            "METRICS_OUT": str(metrics_path),
+            "METRICS_OUT": display_path(metrics_path),
             "THREADS": str(entry["threads"]),
             "EXECUTOR": "virtual" if entry["threads"] == "virtual" else "platform",
             "CONCURRENCY": str(entry["concurrency"]),
@@ -652,12 +702,12 @@ def run_one(entry, matrix, out_dir, *, pin=True, cpu_map=None,
             "TELEBOF_VIRTUAL": "true" if entry.get("telebof_virtual") else "false",
             "TELEGRAMBOTS_DIRECT_DISPATCHER": "true"
             if entry.get("telegrambots_direct_dispatcher") else "false",
-            "GC_LOG": str(gc_log),
+            "GC_LOG": display_path(gc_log),
         })
         if entry.get("telebof_filter"):
             env["TELEBOF_FILTER"] = str(entry["telebof_filter"])
         java_opts = list(entry.get("java_opts") or matrix["java_opts"])
-        java_opts.append(f"-Xlog:gc*:file={gc_log}")
+        java_opts.append(f"-Xlog:gc*:file={display_path(gc_log)}")
         env["JAVA_OPTS"] = " ".join(java_opts)
 
         bot_cmd = [str(bot_bin)]
@@ -753,6 +803,12 @@ def run_one(entry, matrix, out_dir, *, pin=True, cpu_map=None,
                 mock_proc.kill()
                 mock_proc.wait(timeout=10)
 
+    scenario_response = scrub_obj(scenario_response)
+    stats = scrub_obj(stats)
+    metrics = scrub_obj(metrics)
+    for artifact in ("bot.log", "mock.log", "metrics.json", "gc.log"):
+        scrub_file(out_dir / artifact)
+
     duration = time.time() - started
     reasons = []
     if timed_out:
@@ -831,13 +887,14 @@ def run_one(entry, matrix, out_dir, *, pin=True, cpu_map=None,
         "sensors": sensors(),
         "cpu": {"bot": bot_cpus, "system": system_cpus, "taskset": use_taskset},
         "files": {
-            "mock_log": str(mock_log),
-            "bot_log": str(out_dir / "bot.log"),
-            "gc_log": str(out_dir / "gc.log"),
-            "dump": str(out_dir / "dump.csv"),
-            "metrics": str(out_dir / "metrics.json"),
+            "mock_log": display_path(mock_log),
+            "bot_log": display_path(out_dir / "bot.log"),
+            "gc_log": display_path(out_dir / "gc.log"),
+            "dump": display_path(out_dir / "dump.csv"),
+            "metrics": display_path(out_dir / "metrics.json"),
         },
     }
+    record = scrub_obj(record)
     (out_dir / "run.json").write_text(json.dumps(record, indent=2, sort_keys=True))
     return record
 
@@ -933,24 +990,27 @@ def cmd_run(args):
         if candidates:
             results_root = sorted(candidates)[-1]
     results_root.mkdir(parents=True, exist_ok=True)
-    (results_root / "matrix.json").write_text(json.dumps(matrix, indent=2))
+    matrix_display = display_path(args.matrix)
+    results_display = display_path(results_root)
+    (results_root / "matrix.json").write_text(
+        json.dumps(scrub_obj(matrix), indent=2))
     host_path = results_root / "host.json"
     if host_path.exists():
         host_path = results_root / f"host-resume-{stamp}.json"
-    host_path.write_text(json.dumps(
+    host_path.write_text(json.dumps(scrub_obj(
         {"host": host, "versions": versions, "cpu_map": cpu_map, "jdk": jdk,
-         "jdk25": os.environ.get("JAVA_HOME_25")},
+         "jdk25": os.environ.get("JAVA_HOME_25")}),
         indent=2))
     progress_path = results_root / "PROGRESS.md"
     if not progress_path.exists():
         progress_write(progress_path, "# Progress")
         progress_write(progress_path, "")
-        progress_write(progress_path, f"- matrix: `{args.matrix}`")
+        progress_write(progress_path, f"- matrix: `{matrix_display}`")
         progress_write(progress_path, f"- started: {stamp}")
         progress_write(progress_path, f"- jdk: `{jdk or 'default'}`")
         progress_write(progress_path, f"- resume: `python3 runner/runner.py run "
-                                      f"--matrix {args.matrix} --resume "
-                                      f"--run-dir {results_root}`")
+                                      f"--matrix {matrix_display} --resume "
+                                      f"--run-dir {results_display}`")
         progress_write(progress_path, "")
     elif args.resume:
         progress_write(progress_path, "")
@@ -1054,7 +1114,7 @@ def cmd_run(args):
     progress_write(progress_path,
                    f"Finished {dt.datetime.now().isoformat(timespec='seconds')}: "
                    f"{total} runs, {failures} invalid this session, {skipped} skipped.")
-    print(f"Results: {results_root}")
+    print(f"Results: {display_path(results_root)}")
     print(f"Invalid runs: {failures}/{done - skipped} ({skipped} skipped)")
     return 0 if failures == 0 else 2
 
@@ -1320,7 +1380,7 @@ def cmd_calibrate(args):
     results = Path(args.results)
     results.mkdir(parents=True, exist_ok=True)
     mock_cmd = ["taskset", "-c", system_cpus, str(MOCK_BIN),
-                f"--port={port}", f"--corpus={args.corpus}",
+                f"--port={port}", f"--corpus={display_path(args.corpus)}",
                 "--event-loops=4", "--hold-max-seconds=1"]
     env = dict(os.environ)
     env["JAVA_OPTS"] = "-Xms2g -Xmx2g -XX:+UseG1GC"
@@ -1350,6 +1410,7 @@ def cmd_calibrate(args):
         except subprocess.TimeoutExpired:
             proc.kill()
             proc.wait(timeout=10)
+        scrub_file(results / "mock-calibrate.log")
     return 0
 
 
