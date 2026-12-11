@@ -86,9 +86,11 @@ Everything is reproducible from this repository: the corpus generator, the mock
 servers, the bot adapters, the run matrices, the Python runners and the analysis
 scripts. The `main` branch contains everything needed to rebuild the published
 tables and plots, including the raw `run.json` files for the final series. Raw
-logs, dumps and JFR recordings — diagnostic series plus full per-run artifacts
-for the published production matrix — live in
+logs and dumps — diagnostic series plus full per-run artifacts for the
+published production matrix — live in
 [`review/full-evidence`](https://github.com/b1sted/telegram-java-bots/tree/review/full-evidence).
+Paths inside `run.json` are relative to the harness directory (`bench/` or
+`bench-prod/`), so the evidence stays portable between machines.
 
 ## Key results
 
@@ -362,12 +364,14 @@ python3 analysis/analyze.py --results results/<timestamp> --out analysis/ru --la
 
 If the raw `run.json` files are unavailable, pass the language directory that
 contains the cached `runs.csv` as `--out` (`analysis/en` or `analysis/ru`).
-`--lang` localizes plots, Markdown tables, `CLAIMS.md` and `summary.md`; CSV
-files keep canonical English column names.
+`--lang` localizes plots, Markdown tables and `CLAIMS.md`; CSV files keep
+canonical English column names. `summary.md` is produced by
+`runner/runner.py summarize` for long-polling series and by `analyze.py` for
+production-like series.
 
 Derived working material — generated tables, flattened run data, internal
-matrices, additional Telebof experiments and diagnostic raw logs/JFR — is kept
-in the [`review/full-evidence`](https://github.com/b1sted/telegram-java-bots/tree/review/full-evidence)
+matrices, additional Telebof experiments and diagnostic raw logs — is kept in
+the [`review/full-evidence`](https://github.com/b1sted/telegram-java-bots/tree/review/full-evidence)
 branch for audit and further analysis. That branch is intentionally not merged
 into `main`.
 
