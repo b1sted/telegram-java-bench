@@ -149,6 +149,48 @@ python3 runner/runner.py run \
 Useful flags: `--only w3` (substring filter), `--no-pin`, `--allow-java`,
 `--allow-powersave`, `--corpus`, `--pause`, `--redo-invalid`.
 
+### Fixed pengrad build / `getFileStream()` (w4)
+
+The published `pengrad` adapter is compiled against 10.4.0. To compare the
+patched library's `getFileStream(File)` API without changing that baseline,
+build a second install distribution with the fixed jar:
+
+```bash
+# 1. Build the fixed library jar (in the java-telegram-bot-api checkout)
+(cd ~/src/java-telegram-bot-api && ./gradlew :library:jar)
+
+# 2. Create prod-pengrad/build/install/prod-pengrad-fixed
+cd bench-prod
+./gradlew :prod-pengrad:installFixedDist
+```
+
+`installFixedDist` uses
+`~/src/java-telegram-bot-api/library/build/libs/library.jar` by default.
+Override it with `-PpengradFixedJar=/path/to/library.jar` or the
+`PENGRAD_FIXED_JAR` environment variable.
+
+The runner exposes the second distribution as the `pengrad-fixed` bot. Its
+`file_mode` supports three download paths:
+
+| `file_mode` | pengrad API |
+|---|---|
+| `bytes` | `getFileContent(File)` — full `byte[]` |
+| `stream` | `getFullFilePath()` + a manual OkHttp streaming read |
+| `stream-api` | `getFileStream(File)` — the patched streaming API |
+
+The adapter is still compiled against 10.4.0, so `stream-api` looks up
+`getFileStream(File)` reflectively; it fails fast with a clear message if the
+jar in the distribution does not contain it.
+
+Run the dedicated 20 MB comparison (baseline `pengrad` + fixed
+`pengrad-fixed`, 3 runs per point):
+
+```bash
+python3 runner/runner.py run \
+  --matrix runner/matrix-prod-w4-stream-api.json \
+  --allow-powersave --allow-java
+```
+
 ### Matrix fields
 
 Common fields:
@@ -159,22 +201,28 @@ Common fields:
  "webhook_concurrency": 64, "runs": 5}
 ```
 
-- `bot`: `baseline`, `telegrambots`, `pengrad`, `telebof`. The runner selects
-  `webhook-<bot>` for `w1`/`w2`/`w4` and `prod-<bot>` for `w3`/`w5`.
+- `bot`: `baseline`, `telegrambots`, `pengrad`, `pengrad-fixed`, `telebof`.
+  The runner selects `webhook-<bot>` for `w1`/`w2` and `prod-<bot>` for
+  `w3`/`w4`/`w5`.
 - `scenario`: `w1`..`w5`.
 - `tls`, `http_protocol`: `h1` or `h2`. `h2` requires `tls: true`.
 - `webhook_engine`: `javalin`, `tomcat`, `tomcat-vt`, `netty`. TelegramBots
   uses its own server; Telebof supports only Javalin.
 - `webhook_ack_mode`: `sync`, `async`, `reply`.
+- `webhook_threads`: `same` (default, reuse `threads`), `default` (leave
+  Javalin/Jetty's own pool untouched), or a positive integer.
 - `webhook_concurrency`, `webhook_target_rps`, `secret_token`.
 - `file_op`: `none`, `download`, `upload`; `file_size_bytes`, `file_mode`
-  (`stream` or `bytes`).
+  (`stream`, `bytes`, or `stream-api` for the patched pengrad build).
 - `rate_limit_mode`: `none`, `reactive`, `proactive`; `rate_global`,
   `rate_per_chat` (bot-side proactive buckets); `rate_limit_global_mock`,
-  `rate_limit_per_chat_mock`, `rate_limit_burst`, `retry_after_sec`
-  (mock-side 429 policy).
-- `send_count`, `send_mode` (`sync`/`async`), `concurrency`, `db_pool`,
-  `delay_ms`, `mock_send_delay_ms`, `java_opts`, `tag`, `jdk`,
+  `rate_limit_per_chat_mock`, `rate_limit_burst`,
+  `rate_limit_burst_global`, `rate_limit_burst_per_chat`, `retry_after_sec`
+  (mock-side 429 policy). The two new burst fields override the legacy
+  `rate_limit_burst` separately for the global and per-chat buckets.
+- `send_count`, `send_mode` (`sync`/`async`), `concurrency`,
+  `max_requests_per_host` (optional OkHttp dispatcher override),
+  `db_pool`, `delay_ms`, `mock_send_delay_ms`, `java_opts`, `tag`, `jdk`,
   `timeout_sec`, `timeout_factor`.
 
 The runner writes `results/<timestamp>/<run-name>/run.json` plus `metrics.json`,
