@@ -306,7 +306,7 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
             System.out.println("DBG send corr=" + index + " text=" + abbreviate(params.text()));
         }
 
-        state.recordReply(index);
+        state.recordReply(index, params.chatId());
         int messageId = state.nextMessageId();
         byte[] body = sendMessageResult(messageId, params);
         int delayMs = state.sendMessageDelayMs();

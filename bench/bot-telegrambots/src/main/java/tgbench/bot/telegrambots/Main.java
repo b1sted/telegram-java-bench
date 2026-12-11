@@ -24,6 +24,7 @@ import tgbench.bot.common.BotConfig;
 import tgbench.bot.common.BotLifecycle;
 import tgbench.bot.common.Broadcast;
 import tgbench.bot.common.CommonHandler;
+import tgbench.bot.common.HandlerDispatcher;
 import tgbench.bot.common.Limits;
 import tgbench.bot.common.SendFunction;
 import tgbench.bot.common.UpdateView;
@@ -32,7 +33,6 @@ import java.net.URI;
 import java.util.List;
 import java.util.concurrent.AbstractExecutorService;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
@@ -101,7 +101,7 @@ public final class Main {
             if (tuned) {
                 consumer =
                         new ExecutorConsumer(
-                                handlerExecutor(config), update -> handler.handle(toView(update)));
+                                HandlerDispatcher.fromConfig(config), handler::handle);
             } else {
                 consumer =
                         new DefaultLongPollingUpdateConsumer() {
@@ -174,40 +174,32 @@ public final class Main {
         return new OkHttpClient.Builder().dispatcher(dispatcher).build();
     }
 
-    private static ExecutorService handlerExecutor(BotConfig config) {
-        if (config.virtualThreads()) {
-            return Executors.newVirtualThreadPerTaskExecutor();
-        }
-
-        return Executors.newFixedThreadPool(
-                config.threads(), Thread.ofPlatform().name("handler-", 0).factory());
-    }
-
     /**
-     * Tuned consumer: the library still owns polling, but updates are handed to our fixed or
-     * virtual executor instead of the default single thread. Sync {@code execute()} inside
+     * Tuned consumer: the library still owns polling, but updates are handed to our handler
+     * dispatcher instead of the default single thread. Sync {@code execute()} inside
      * OkHttpTelegramClient uses {@code executeAsync().get()}, so sends still pass through the
      * OkHttp Dispatcher and obey maxRequests/maxRequestsPerHost.
      */
     private static final class ExecutorConsumer implements LongPollingUpdateConsumer {
-        private final ExecutorService executor;
-        private final Consumer<Update> handler;
+        private final HandlerDispatcher dispatcher;
+        private final Consumer<UpdateView> handler;
 
-        private ExecutorConsumer(ExecutorService executor, Consumer<Update> handler) {
-            this.executor = executor;
+        private ExecutorConsumer(HandlerDispatcher dispatcher, Consumer<UpdateView> handler) {
+            this.dispatcher = dispatcher;
             this.handler = handler;
         }
 
         @Override
         public void consume(List<Update> updates) {
             for (Update update : updates) {
-                executor.execute(() -> handler.accept(update));
+                UpdateView view = toView(update);
+                dispatcher.submit(view.chatId(), () -> handler.accept(view));
             }
         }
 
         @Override
         public void close() {
-            executor.shutdown();
+            dispatcher.close();
         }
     }
 
