@@ -17,3 +17,64 @@ tasks.named('run') {
     standardOutput = System.out
     errorOutput = System.err
 }
+
+def fixedPengradJar = providers.gradleProperty('pengradFixedJar')
+        .orElse(providers.environmentVariable('PENGRAD_FIXED_JAR'))
+        .orElse("${rootDir}/../../java-telegram-bot-api/library/build/libs/library.jar")
+
+def requireFixedPengradJar = {
+    File jar = file(fixedPengradJar.get())
+    if (!jar.isFile()) {
+        throw new GradleException(
+                "fixed pengrad jar not found: ${jar}\n" +
+                "Build it with `./gradlew :library:jar` in ~/src/java-telegram-bot-api, " +
+                "or pass -PpengradFixedJar=/path/to/library.jar")
+    }
+    return jar
+}
+
+// Creates a second installDist with the fixed pengrad jar. The adapter itself is compiled
+// against 10.4.0; FILE_MODE=stream-api uses reflection so the same classes can run on both
+// distributions. Use this for w4 comparisons of getFileContent() vs getFileStream().
+// The task only reads build/install/prod-pengrad; it never writes there, so it stays up to date.
+tasks.register('installFixedDist') {
+    group = 'distribution'
+    description = 'Builds an installDist with the fixed pengrad jar for FILE_MODE=stream-api'
+    dependsOn tasks.named('installDist')
+    def sourceDir = layout.buildDirectory.dir('install/prod-pengrad')
+    def targetDir = layout.buildDirectory.dir('install/prod-pengrad-fixed')
+    inputs.dir(sourceDir)
+    inputs.files(providers.provider { requireFixedPengradJar() })
+    outputs.dir(targetDir)
+
+    doLast {
+        copy {
+            from sourceDir
+            into targetDir
+        }
+        File jar = requireFixedPengradJar()
+        File libDir = layout.buildDirectory.dir('install/prod-pengrad-fixed/lib').get().asFile
+        // Only the baseline jar is replaced; a fixed jar left from a previous run must survive.
+        File baseline = libDir.listFiles()?.find {
+            it.name.startsWith('java-telegram-bot-api-') && !it.name.endsWith('-fixed.jar')
+        }
+        if (baseline == null) {
+            throw new GradleException("baseline pengrad jar not found in ${libDir}")
+        }
+        baseline.delete()
+        String fixedName = 'java-telegram-bot-api-10.4.0-fixed.jar'
+        copy {
+            from jar
+            into libDir
+            rename { fixedName }
+        }
+        // startScripts writes an explicit classpath with the baseline jar name.
+        File binDir = layout.buildDirectory.dir('install/prod-pengrad-fixed/bin').get().asFile
+        ['prod-pengrad', 'prod-pengrad.bat'].each { name ->
+            File script = new File(binDir, name)
+            if (script.isFile()) {
+                script.text = script.text.replace(baseline.name, fixedName)
+            }
+        }
+    }
+}
