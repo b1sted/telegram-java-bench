@@ -52,7 +52,7 @@ cat > "${CERT_DIR}/server.ext" <<'EOF'
 basicConstraints = CA:FALSE
 keyUsage = digitalSignature, keyEncipherment
 extendedKeyUsage = serverAuth
-subjectAltName = IP:127.0.0.1, DNS:localhost
+subjectAltName = IP:127.0.0.1, IP:10.200.1.2, DNS:localhost
 EOF
 
 openssl req \
