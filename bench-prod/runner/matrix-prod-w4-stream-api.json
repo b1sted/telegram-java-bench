@@ -1,0 +1,215 @@
+{
+  "corpus": "corpus/corpus-50000.jsonl",
+  "java_opts": [
+    "-Xms2g",
+    "-Xmx2g",
+    "-XX:+UseG1GC"
+  ],
+  "mock": {
+    "event_loops": 4,
+    "hold_max_seconds": 1,
+    "java_opts": [
+      "-Xms2g",
+      "-Xmx2g",
+      "-XX:+UseG1GC"
+    ]
+  },
+  "cpu": {
+    "bot": "0-11",
+    "system": "12-19"
+  },
+  "certs": {
+    "dir": "certs",
+    "cert": "certs/server.crt",
+    "key": "certs/server.key",
+    "truststore": "certs/truststore.p12",
+    "truststore_password": "changeit"
+  },
+  "pause_sec": 2,
+  "runs": [
+    {
+      "bot": "pengrad",
+      "mode": "prod",
+      "scenario": "w4",
+      "webhook_engine": "javalin",
+      "webhook_ack_mode": "async",
+      "threads": 16,
+      "webhook_concurrency": 16,
+      "file_op": "download",
+      "file_size_bytes": 20971520,
+      "file_mode": "bytes",
+      "updates": 30,
+      "warmup": 0,
+      "java_opts": [
+        "-Xms512m",
+        "-Xmx512m",
+        "-XX:+UseG1GC"
+      ],
+      "tag": "heap512m",
+      "runs": 3,
+      "timeout_sec": 420,
+      "timeout_factor": 1.0
+    },
+    {
+      "bot": "pengrad-fixed",
+      "mode": "prod",
+      "scenario": "w4",
+      "webhook_engine": "javalin",
+      "webhook_ack_mode": "async",
+      "threads": 16,
+      "webhook_concurrency": 16,
+      "file_op": "download",
+      "file_size_bytes": 20971520,
+      "file_mode": "bytes",
+      "updates": 30,
+      "warmup": 0,
+      "java_opts": [
+        "-Xms512m",
+        "-Xmx512m",
+        "-XX:+UseG1GC"
+      ],
+      "tag": "heap512m",
+      "runs": 3,
+      "timeout_sec": 420,
+      "timeout_factor": 1.0
+    },
+    {
+      "bot": "pengrad-fixed",
+      "mode": "prod",
+      "scenario": "w4",
+      "webhook_engine": "javalin",
+      "webhook_ack_mode": "async",
+      "threads": 16,
+      "webhook_concurrency": 16,
+      "file_op": "download",
+      "file_size_bytes": 20971520,
+      "file_mode": "stream",
+      "updates": 30,
+      "warmup": 0,
+      "java_opts": [
+        "-Xms512m",
+        "-Xmx512m",
+        "-XX:+UseG1GC"
+      ],
+      "tag": "heap512m",
+      "runs": 3,
+      "timeout_sec": 420,
+      "timeout_factor": 1.0
+    },
+    {
+      "bot": "pengrad-fixed",
+      "mode": "prod",
+      "scenario": "w4",
+      "webhook_engine": "javalin",
+      "webhook_ack_mode": "async",
+      "threads": 16,
+      "webhook_concurrency": 16,
+      "file_op": "download",
+      "file_size_bytes": 20971520,
+      "file_mode": "stream-api",
+      "updates": 30,
+      "warmup": 0,
+      "java_opts": [
+        "-Xms512m",
+        "-Xmx512m",
+        "-XX:+UseG1GC"
+      ],
+      "tag": "heap512m",
+      "runs": 3,
+      "timeout_sec": 420,
+      "timeout_factor": 1.0
+    },
+    {
+      "bot": "pengrad",
+      "mode": "prod",
+      "scenario": "w4",
+      "webhook_engine": "javalin",
+      "webhook_ack_mode": "async",
+      "threads": 16,
+      "webhook_concurrency": 16,
+      "file_op": "download",
+      "file_size_bytes": 20971520,
+      "file_mode": "bytes",
+      "updates": 30,
+      "warmup": 0,
+      "java_opts": [
+        "-Xms2g",
+        "-Xmx2g",
+        "-XX:+UseG1GC"
+      ],
+      "tag": "heap2g",
+      "runs": 3,
+      "timeout_sec": 420,
+      "timeout_factor": 1.0
+    },
+    {
+      "bot": "pengrad-fixed",
+      "mode": "prod",
+      "scenario": "w4",
+      "webhook_engine": "javalin",
+      "webhook_ack_mode": "async",
+      "threads": 16,
+      "webhook_concurrency": 16,
+      "file_op": "download",
+      "file_size_bytes": 20971520,
+      "file_mode": "bytes",
+      "updates": 30,
+      "warmup": 0,
+      "java_opts": [
+        "-Xms2g",
+        "-Xmx2g",
+        "-XX:+UseG1GC"
+      ],
+      "tag": "heap2g",
+      "runs": 3,
+      "timeout_sec": 420,
+      "timeout_factor": 1.0
+    },
+    {
+      "bot": "pengrad-fixed",
+      "mode": "prod",
+      "scenario": "w4",
+      "webhook_engine": "javalin",
+      "webhook_ack_mode": "async",
+      "threads": 16,
+      "webhook_concurrency": 16,
+      "file_op": "download",
+      "file_size_bytes": 20971520,
+      "file_mode": "stream",
+      "updates": 30,
+      "warmup": 0,
+      "java_opts": [
+        "-Xms2g",
+        "-Xmx2g",
+        "-XX:+UseG1GC"
+      ],
+      "tag": "heap2g",
+      "runs": 3,
+      "timeout_sec": 420,
+      "timeout_factor": 1.0
+    },
+    {
+      "bot": "pengrad-fixed",
+      "mode": "prod",
+      "scenario": "w4",
+      "webhook_engine": "javalin",
+      "webhook_ack_mode": "async",
+      "threads": 16,
+      "webhook_concurrency": 16,
+      "file_op": "download",
+      "file_size_bytes": 20971520,
+      "file_mode": "stream-api",
+      "updates": 30,
+      "warmup": 0,
+      "java_opts": [
+        "-Xms2g",
+        "-Xmx2g",
+        "-XX:+UseG1GC"
+      ],
+      "tag": "heap2g",
+      "runs": 3,
+      "timeout_sec": 420,
+      "timeout_factor": 1.0
+    }
+  ]
+}
