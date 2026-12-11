@@ -195,8 +195,11 @@ public final class Main {
     private static OkHttpClient tunedClient(BotConfig config) {
         Dispatcher dispatcher = new Dispatcher();
         int limit = config.concurrency() > 0 ? config.concurrency() : 64;
-        dispatcher.setMaxRequests(limit);
-        dispatcher.setMaxRequestsPerHost(limit);
+        int perHost = config.maxRequestsPerHost() > 0
+                ? config.maxRequestsPerHost()
+                : limit;
+        dispatcher.setMaxRequests(Math.max(limit, perHost));
+        dispatcher.setMaxRequestsPerHost(perHost);
         OkHttpClient.Builder builder =
                 new OkHttpClient.Builder()
                         .dispatcher(dispatcher)

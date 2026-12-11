@@ -206,11 +206,17 @@ public final class Metrics {
         Json.key(sb, "threads");
         sb.append(config.threads());
         sb.append(',');
+        Json.key(sb, "webhook_threads");
+        sb.append(config.webhookThreads());
+        sb.append(',');
         Json.key(sb, "executor");
         Json.string(sb, config.executor());
         sb.append(',');
         Json.key(sb, "concurrency");
         sb.append(config.concurrency());
+        sb.append(',');
+        Json.key(sb, "max_requests_per_host");
+        sb.append(config.maxRequestsPerHost());
         sb.append(',');
         Json.key(sb, "db_pool");
         sb.append(config.dbPool());

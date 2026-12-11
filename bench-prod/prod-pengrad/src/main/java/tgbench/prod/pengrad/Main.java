@@ -4,6 +4,7 @@ import com.pengrad.telegrambot.Callback;
 import com.pengrad.telegrambot.TelegramBot;
 import com.pengrad.telegrambot.model.CallbackQuery;
 import com.pengrad.telegrambot.model.Document;
+import com.pengrad.telegrambot.model.File;
 import com.pengrad.telegrambot.model.Message;
 import com.pengrad.telegrambot.model.Update;
 import com.pengrad.telegrambot.model.message.MaybeInaccessibleMessage;
@@ -43,6 +44,8 @@ import tgbench.prod.common.WebhookServers;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -51,11 +54,19 @@ import java.util.concurrent.TimeUnit;
  * pengrad/java-telegram-bot-api 10.4.0 adapter for w3, w4 and w5.
  *
  * <p>w3 forces HTTP/1.1 or advertises HTTP/2 through a tuned {@link OkHttpClient}. w4 uses
- * {@code getFileContent} in bytes mode and {@code getFullFilePath} + a streaming OkHttp read in
- * stream mode; uploads reuse one buffer. w5 translates {@link SendResponse} 429s into
- * {@link RateLimitHitException} and delegates to {@link RateLimitedSender}.
+ * {@code getFileContent} in bytes mode, {@code getFullFilePath} + a streaming OkHttp read in
+ * stream mode, and the patched {@code getFileStream} API in stream-api mode; uploads reuse one
+ * buffer. w5 translates {@link SendResponse} 429s into {@link RateLimitHitException} and
+ * delegates to {@link RateLimitedSender}.
  */
 public final class Main {
+    /**
+     * The adapter is compiled against pengrad 10.4.0 so it can also run the baseline
+     * distribution. The fixed build adds {@code getFileStream(File)}; look it up lazily so the
+     * {@code stream-api} file mode works without a second source tree.
+     */
+    private static final Method GET_FILE_STREAM = findGetFileStream();
+
     private Main() {}
 
     public static void main(String[] args) {
@@ -178,8 +189,11 @@ public final class Main {
     private static OkHttpClient tunedClient(BotConfig config) {
         Dispatcher dispatcher = new Dispatcher();
         int limit = config.concurrency() > 0 ? config.concurrency() : 64;
-        dispatcher.setMaxRequests(limit);
-        dispatcher.setMaxRequestsPerHost(limit);
+        int perHost = config.maxRequestsPerHost() > 0
+                ? config.maxRequestsPerHost()
+                : limit;
+        dispatcher.setMaxRequests(Math.max(limit, perHost));
+        dispatcher.setMaxRequestsPerHost(perHost);
         OkHttpClient.Builder builder =
                 new OkHttpClient.Builder()
                         .dispatcher(dispatcher)
@@ -192,6 +206,33 @@ public final class Main {
         }
 
         return builder.build();
+    }
+
+    private static Method findGetFileStream() {
+        try {
+            return TelegramBot.class.getMethod("getFileStream", File.class);
+        } catch (NoSuchMethodException e) {
+            return null;
+        }
+    }
+
+    private static InputStream openFileStream(TelegramBot bot, File file) throws IOException {
+        if (GET_FILE_STREAM == null) {
+            throw new IOException(
+                    "pengrad build has no getFileStream(File); "
+                            + "use the fixed jar for FILE_MODE=stream-api");
+        }
+        try {
+            return (InputStream) GET_FILE_STREAM.invoke(bot, file);
+        } catch (IllegalAccessException e) {
+            throw new IOException("cannot call getFileStream(File)", e);
+        } catch (InvocationTargetException e) {
+            Throwable cause = e.getCause();
+            if (cause instanceof IOException) throw (IOException) cause;
+            if (cause instanceof RuntimeException) throw (RuntimeException) cause;
+            if (cause instanceof Error) throw (Error) cause;
+            throw new IOException(cause);
+        }
     }
 
     /** Maps the three update shapes present in the corpus to the shared view. */
@@ -311,6 +352,10 @@ public final class Main {
                     try (InputStream input = body.byteStream()) {
                         result = FileSupport.consume(input, new byte[64 * 1024]);
                     }
+                }
+            } else if (config.streamApiFiles()) {
+                try (InputStream input = openFileStream(bot, response.file())) {
+                    result = FileSupport.consume(input, new byte[64 * 1024]);
                 }
             } else {
                 result = FileSupport.digest(bot.getFileContent(response.file()));

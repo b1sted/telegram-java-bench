@@ -642,6 +642,8 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
                         params.rateLimitGlobalPerSec(),
                         params.rateLimitPerChatPerSec(),
                         params.rateLimitBurst(),
+                        params.rateLimitBurstGlobal(),
+                        params.rateLimitBurstPerChat(),
                         params.retryAfterSec());
         state.applyScenario(scenario);
 
@@ -688,6 +690,12 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
         sb.append(',');
         Json.key(sb, "rateLimitBurst");
         sb.append(scenario.rateLimitBurst());
+        sb.append(',');
+        Json.key(sb, "rateLimitBurstGlobal");
+        sb.append(scenario.rateLimitBurstGlobal());
+        sb.append(',');
+        Json.key(sb, "rateLimitBurstPerChat");
+        sb.append(scenario.rateLimitBurstPerChat());
         sb.append(',');
         Json.key(sb, "retryAfterSec");
         sb.append(scenario.retryAfterSec());

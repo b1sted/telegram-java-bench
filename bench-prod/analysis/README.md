@@ -24,7 +24,7 @@ Outputs:
   - `w2_ack_latency_p95` — webhook ACK latency p95;
   - `w3_tls_h2_throughput` — HTTP/1.1 vs HTTPS/1.1 vs HTTPS/2;
   - `w4_files_throughput` and `w4_files_gc_memory` — file transfer and heap
-    pressure for `bytes` vs `stream`;
+    pressure for `bytes`, `stream` and the patched `stream-api` mode;
   - `w5_429_strategies` — `none`, `reactive` and `proactive` under 429.
 
 Performance statistics use valid runs only. Groups whose throughput or wall

@@ -29,8 +29,9 @@ public final class JavalinWebhookServer implements WebhookServer {
 
                             if (config.virtualThreads()) {
                                 cfg.concurrency.useVirtualThreads = true;
-                            } else if (config.threads() > 0) {
-                                cfg.jetty.threadPool = new QueuedThreadPool(config.threads());
+                            } else if (config.webhookThreads() > 0) {
+                                cfg.jetty.threadPool =
+                                        new QueuedThreadPool(config.webhookThreads());
                             }
                         });
         app.unsafe.routes.post(
