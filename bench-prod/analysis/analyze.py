@@ -3,7 +3,7 @@
 
 Reads runner ``run.json`` files (or a cached ``runs.csv``), uses only valid runs
 for performance statistics, and writes CSV/Markdown tables plus PDF/EPS/SVG/PNG
-(600 DPI) figures in the same publication style as ``bench/analysis``.
+(600 DPI) figures in English, Russian, or both (``--lang en|ru|both``).
 """
 
 from __future__ import annotations
@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 from pathlib import Path
 
 import matplotlib
@@ -25,8 +26,9 @@ GROUP_COLS = [
     "webhook_target_rps", "file_op", "file_size_bytes", "file_mode",
     "xmx_mib", "rate_limit_mode", "rate_global", "rate_per_chat",
     "rate_limit_global_mock", "rate_limit_per_chat_mock",
-    "rate_limit_burst", "retry_after_sec", "threads", "concurrency",
-    "db_pool", "delay_ms", "mock_send_delay_ms", "updates", "send_count",
+    "rate_limit_burst", "rate_limit_burst_global", "rate_limit_burst_per_chat",
+    "retry_after_sec", "threads", "webhook_threads", "concurrency",
+    "max_requests_per_host", "db_pool", "delay_ms", "mock_send_delay_ms", "updates", "send_count",
     "warmup", "jdk",
 ]
 PERF_COLS = [
@@ -52,13 +54,109 @@ SERIES_STYLES = [
     {"color": "#8c564b", "hatch": "---"},
 ]
 
+BOT_DISPLAY = {
+    "baseline": "baseline",
+    "pengrad": "pengrad",
+    "telegrambots": "TelegramBots",
+    "telebof": "Telebof",
+}
+
+TEXTS = {
+    "en": {
+        "unit_kb": "KB",
+        "unit_mb": "MB",
+        "unit_b": "B",
+        "op_download": "download",
+        "op_upload": "upload",
+        "built_in_javalin": "built-in Javalin",
+        "w12_ylabel": "Throughput, updates / s",
+        "w12_subtitle": "Median across runs, whiskers show IQR",
+        "w12_title": "Webhook throughput: background pool vs inline 200 OK reply",
+        "w1_series": "Async 200 OK + pool",
+        "w2_series": "Inline reply in 200 OK",
+        "w2_ack_ylabel": "Webhook ACK p95, ms",
+        "w2_ack_subtitle": "95th percentile response latency (median, IQR)",
+        "w2_ack_title": "Webhook response latency (p95) for inline 200 OK reply",
+        "w2_ack_series": "Inline reply",
+        "w3_title": "Outbound broadcast: HTTP/1.1 vs HTTPS/1.1 vs HTTPS/H2",
+        "w3_sub_d0": "Local link (0 ms server delay)",
+        "w3_sub_d30": "Network latency (30 ms server delay)",
+        "w3_ylabel": "Throughput, messages / s",
+        "w3_c64": "64 concurrent requests",
+        "w3_c5": "5 concurrent requests",
+        "w4_tput_ylabel": "Throughput, files / s",
+        "w4_tput_subtitle": "Median across valid clients (IQR)",
+        "w4_tput_title": "File transfer (100 KB / 5 MB / 20 MB): InputStream vs byte[]\n(median across clients, whiskers — IQR)",
+        "w4_gc_title": "File transfer GC pauses and peak heap: InputStream vs byte[]\n(median across clients, whiskers — IQR)",
+        "w4_gc_pause_ylabel": "Total GC pause time, ms",
+        "w4_gc_pause_subtitle": "GC pause time (median, IQR)",
+        "w4_heap_ylabel": "Peak heap, MiB",
+        "w4_heap_subtitle": "Peak heap usage (median, IQR)",
+        "w4_stream": "InputStream (64 KiB buffer)",
+        "w4_bytes": "Full byte[] array",
+        "w4_stream_api": "getFileStream() API",
+        "w4_note_512m": "* 20 MB upload at -Xmx512m: baseline only (TelegramBots failed 0/5 runs)",
+        "w5_title": "Rate-limit strategies under HTTP 429 (1 200 messages across 50 chats)",
+        "w5_sub_time": "Time to deliver all messages",
+        "w5_sub_429": "HTTP 429 rejections from server",
+        "w5_ylabel_time": "Delivery time, ms",
+        "w5_ylabel_429": "HTTP 429 responses",
+        "w5_none": "No protection",
+        "w5_reactive": "Sleep on retry_after",
+        "w5_proactive": "Strict Token Bucket",
+    },
+    "ru": {
+        "unit_kb": "КБ",
+        "unit_mb": "МБ",
+        "unit_b": "Б",
+        "op_download": "скачивание",
+        "op_upload": "отправка",
+        "built_in_javalin": "встр. Javalin",
+        "w12_ylabel": "Скорость, апдейтов / с",
+        "w12_subtitle": "Медиана по запускам, усы — межквартильный размах (IQR)",
+        "w12_title": "Webhook: выгрузка в фоновый пул против ответа в 200 OK",
+        "w1_series": "Пустой 200 OK + пул",
+        "w2_series": "Ответ прямо в 200 OK",
+        "w2_ack_ylabel": "Задержка ответа (p95), мс",
+        "w2_ack_subtitle": "95-й перцентиль задержки подтверждения (медиана, IQR)",
+        "w2_ack_title": "Задержка подтверждения webhook (p95) при ответе в 200 OK",
+        "w2_ack_series": "Ответ в 200 OK",
+        "w3_title": "Рассылка: HTTP/1.1 против HTTPS/1.1 и HTTPS/H2",
+        "w3_sub_d0": "Локальный канал (задержка сервера 0 мс)",
+        "w3_sub_d30": "С задержкой сети (30 мс)",
+        "w3_ylabel": "Скорость, сообщений / с",
+        "w3_c64": "Лимит 64 запроса",
+        "w3_c5": "Лимит 5 запросов",
+        "w4_tput_ylabel": "Скорость, файлов / с",
+        "w4_tput_subtitle": "Медиана по валидным клиентам (IQR)",
+        "w4_tput_title": "Передача файлов (100 КБ / 5 МБ / 20 МБ): поток против массива\n(медиана по клиентам, усы — IQR)",
+        "w4_gc_title": "Паузы GC и пик кучи при передаче файлов: поток против массива\n(медиана по клиентам, усы — IQR)",
+        "w4_gc_pause_ylabel": "Суммарные паузы GC, мс",
+        "w4_gc_pause_subtitle": "Время пауз сборщика мусора (медиана, IQR)",
+        "w4_heap_ylabel": "Пик кучи, МиБ",
+        "w4_heap_subtitle": "Пиковое занятие кучи JVM (медиана, IQR)",
+        "w4_stream": "Поток InputStream (буфер 64 КиБ)",
+        "w4_bytes": "Весь файл в byte[]",
+        "w4_stream_api": "Поток через getFileStream()",
+        "w4_note_512m": "* Отправка 20 МБ при -Xmx512m: показан только baseline (TelegramBots упал 0/5)",
+        "w5_title": "Стратегии защиты от HTTP 429 (1 200 сообщений на 50 чатов)",
+        "w5_sub_time": "Время доставки всех сообщений",
+        "w5_sub_429": "Отказы HTTP 429 от сервера",
+        "w5_ylabel_time": "Время доставки, мс",
+        "w5_ylabel_429": "Число отказов HTTP 429",
+        "w5_none": "Без защиты",
+        "w5_reactive": "Сон по retry_after",
+        "w5_proactive": "Строгий Token Bucket",
+    },
+}
+
 
 def setup_academic_style() -> None:
     """Configure styles to match scientific publication standards."""
     plt.rcParams.update(
         {
             "font.family": "serif",
-            "font.serif": ["Times New Roman", "DejaVu Serif", "Liberation Serif"],
+            "font.serif": ["DejaVu Serif", "Liberation Serif", "Times New Roman"],
             "mathtext.fontset": "cm",
             "font.size": 10,
             "axes.labelsize": 11,
@@ -88,7 +186,7 @@ def save_academic_figure(fig: plt.Figure, out_base: Path) -> None:
     for ext in ["pdf", "eps", "svg", "png"]:
         path = out_base.with_suffix(f".{ext}")
         fig.savefig(path, dpi=600 if ext == "png" else None,
-                    bbox_inches="tight", pad_inches=0.05)
+                    bbox_inches="tight", pad_inches=0.06)
 
 
 def format_val(val: float) -> str:
@@ -108,7 +206,7 @@ def heap_mib_from_opts(java_opts) -> float:
     for option in java_opts or []:
         if isinstance(option, str) and option.startswith("-Xmx"):
             value = option[4:].strip()
-            match = __import__("re").fullmatch(r"(\d+)([KMGkmg])", value)
+            match = re.fullmatch(r"(\d+)([KMGkmg])", value)
             if match:
                 number = int(match.group(1))
                 unit = match.group(2).upper()
@@ -117,16 +215,17 @@ def heap_mib_from_opts(java_opts) -> float:
     return round(heap, 1) if heap else 0.0
 
 
-def size_label(value) -> str:
+def size_label(value, lang: str = "en") -> str:
+    t = TEXTS[lang]
     try:
         value = int(value)
     except (TypeError, ValueError):
         return str(value)
     if value >= 1024 * 1024:
-        return f"{value / (1024 * 1024):g} MB"
+        return f"{value / (1024 * 1024):g} {t['unit_mb']}"
     if value >= 1024:
-        return f"{value / 1024:g} KB"
-    return f"{value} B"
+        return f"{value / 1024:g} {t['unit_kb']}"
+    return f"{value} {t['unit_b']}"
 
 
 def transport_label(row) -> str:
@@ -135,10 +234,6 @@ def transport_label(row) -> str:
     if bool(row.get("tls")):
         return "HTTPS/1.1"
     return "HTTP/1.1"
-
-
-def w3_series(row) -> str:
-    return f"delay {int(row['mock_send_delay_ms'])} ms, conc {int(row['concurrency'])}"
 
 
 def load_runs(root: Path) -> list[dict]:
@@ -211,9 +306,13 @@ def flatten(record: dict) -> dict:
         "rate_limit_global_mock": int(e.get("rate_limit_global_mock", 0) or 0),
         "rate_limit_per_chat_mock": int(e.get("rate_limit_per_chat_mock", 0) or 0),
         "rate_limit_burst": int(e.get("rate_limit_burst", 0) or 0),
+        "rate_limit_burst_global": int(e.get("rate_limit_burst_global", 0) or 0),
+        "rate_limit_burst_per_chat": int(e.get("rate_limit_burst_per_chat", 0) or 0),
         "retry_after_sec": int(e.get("retry_after_sec", 1) or 1),
         "threads": str(e.get("threads", "")),
+        "webhook_threads": str(e.get("webhook_threads", "")),
         "concurrency": int(e.get("concurrency", 0) or 0),
+        "max_requests_per_host": int(e.get("max_requests_per_host", 0) or 0),
         "db_pool": int(e.get("db_pool", 0) or 0),
         "delay_ms": int(e.get("db_delay", 0) or 0),
         "mock_send_delay_ms": int(e.get("mock_send_delay_ms", 0) or 0),
@@ -355,13 +454,14 @@ def collapse_for_plot(df: pd.DataFrame, group_col: str, series_col: str,
 
 
 def _draw_grouped(ax, df, metrics, group_col, series_col, group_order,
-                  series_order, series_labels, value_labels=None):
+                  series_order, series_labels, value_labels=None,
+                  text_fontsize=None, rotate=None):
     groups = [g for g in group_order if g in set(df[group_col])]
     groups += [g for g in sorted(set(df[group_col])) if g not in groups]
     series = [s for s in series_order if s in set(df[series_col])]
     series += [s for s in sorted(set(df[series_col]), key=str) if s not in series]
     x = np.arange(len(groups))
-    width = 0.8 / max(1, len(series))
+    width = 0.82 / max(1, len(series))
     max_top = 0.0
     for i, s in enumerate(series):
         style = SERIES_STYLES[i % len(SERIES_STYLES)]
@@ -389,6 +489,9 @@ def _draw_grouped(ax, df, metrics, group_col, series_col, group_order,
             hatch=style["hatch"], zorder=3,
             error_kw={"elinewidth": 1.0, "ecolor": "#000000"},
         )
+    fontsize = text_fontsize if text_fontsize is not None else (
+        6.8 if len(groups) >= 10 else 7.8
+    )
     offset = max_top * 0.025 if max_top > 0 else 0.1
     for i, s in enumerate(series):
         for j, group in enumerate(groups):
@@ -408,16 +511,19 @@ def _draw_grouped(ax, df, metrics, group_col, series_col, group_order,
             ax.text(
                 x[j] + (i - (len(series) - 1) / 2.0) * width,
                 value + hi + offset, label,
-                ha="center", va="bottom", fontsize=7.8, fontweight="bold",
+                ha="center", va="bottom", fontsize=fontsize,
+                fontweight="bold",
             )
     ax.set_xticks(x)
     labels = [str(g) for g in groups]
-    rotate = 0
-    if any(len(part) > 13 for label in labels for part in label.split("\n")):
-        rotate = 20
+    if rotate is None:
+        rotate = 20 if (
+            len(labels) >= 10
+            or any(len(part) > 13 for label in labels for part in label.split("\n"))
+        ) else 0
     ax.set_xticklabels(labels, rotation=rotate,
                        ha="right" if rotate else "center", fontweight="bold")
-    ax.set_ylim(0, max_top * 1.30 if max_top > 0 else 1.0)
+    ax.set_ylim(0, max_top * 1.28 if max_top > 0 else 1.0)
     ax.grid(True, axis="y", zorder=0)
     return series, groups
 
@@ -428,7 +534,7 @@ def plot_grouped_bars(df: pd.DataFrame, metrics: list[dict], title: str,
                       series_order: list | None = None,
                       series_labels: dict | None = None,
                       figsize: tuple[float, float] | None = None,
-                      value_labels=None) -> None:
+                      value_labels=None, footer_note: str | None = None) -> None:
     if df.empty:
         return
     metric_names = [m["metric"] for m in metrics]
@@ -443,25 +549,75 @@ def plot_grouped_bars(df: pd.DataFrame, metrics: list[dict], title: str,
     height = (figsize[1] if figsize else 4.6) * n
     fig, axes = plt.subplots(n, 1, figsize=(width, height), squeeze=False)
     for ax, spec in zip(axes[:, 0], metrics):
-        series, groups = _draw_grouped(
+        series, _ = _draw_grouped(
             ax, plot_df, [spec["metric"]], group_col, series_col,
             group_order, series_order, series_labels, value_labels)
         ax.set_ylabel(spec["ylabel"])
-        ax.set_title(spec["title"], pad=20)
+        if n > 1:
+            ax.set_title(spec["title"], pad=24)
         ax.legend(loc="lower left", bbox_to_anchor=(0.0, 1.01),
                   ncol=min(max(1, len(series)), 4), frameon=False)
     if n > 1:
-        fig.suptitle(title, y=1.01, fontsize=11)
+        fig.suptitle(title, y=1.02, fontsize=11.5, fontweight="bold")
     else:
-        axes[0, 0].set_title(title, pad=20)
+        axes[0, 0].set_title(title, pad=26, fontsize=11.5, fontweight="bold")
+    if footer_note:
+        fig.text(0.01, -0.02, footer_note, ha="left", va="top",
+                 fontsize=8.2, style="italic", color="#333333")
     fig.tight_layout()
     save_academic_figure(fig, out_base)
     plt.close(fig)
 
 
-def plot_w5(df: pd.DataFrame, out_base: Path) -> None:
+def plot_w3_split(w3_df: pd.DataFrame, out_base: Path, lang: str) -> None:
+    """Plot HTTP/1.1 vs HTTPS/1.1 vs HTTPS/H2 split into two delay subplots."""
+    if w3_df.empty:
+        return
+    t = TEXTS[lang]
+    df = w3_df.copy()
+    df["bot_disp"] = df["bot"].map(lambda b: BOT_DISPLAY.get(str(b), str(b)))
+    df["transport"] = df.apply(transport_label, axis=1)
+    df["group_label"] = df["bot_disp"] + "\n" + df["transport"]
+
+    group_order = [
+        f"{BOT_DISPLAY[b]}\n{tr}"
+        for b in ["baseline", "pengrad", "telebof", "telegrambots"]
+        for tr in ["HTTP/1.1", "HTTPS/1.1", "HTTPS/H2"]
+    ]
+    panels = [
+        (0, t["w3_sub_d0"]),
+        (30, t["w3_sub_d30"]),
+    ]
+
+    fig, axes = plt.subplots(2, 1, figsize=(13.2, 8.6), squeeze=False)
+    for ax, (delay, subtitle) in zip(axes[:, 0], panels):
+        sub = df[df["mock_send_delay_ms"] == delay].copy()
+        if sub.empty:
+            continue
+        plot_df = collapse_for_plot(
+            sub, "group_label", "concurrency", ["throughput_window"])
+        series, _ = _draw_grouped(
+            ax, plot_df, ["throughput_window"],
+            group_col="group_label", series_col="concurrency",
+            group_order=group_order, series_order=[64, 5],
+            series_labels={64: t["w3_c64"], 5: t["w3_c5"]},
+            text_fontsize=7.0,
+            rotate=20,
+        )
+        ax.set_ylabel(t["w3_ylabel"])
+        ax.set_title(subtitle, pad=24)
+        ax.legend(loc="lower left", bbox_to_anchor=(0.0, 1.01),
+                  ncol=len(series), frameon=False)
+    fig.suptitle(t["w3_title"], y=1.015, fontsize=11.5, fontweight="bold")
+    fig.tight_layout()
+    save_academic_figure(fig, out_base)
+    plt.close(fig)
+
+
+def plot_w5(df: pd.DataFrame, out_base: Path, lang: str) -> None:
     if df.empty:
         return
+    t = TEXTS[lang]
     metrics = ["send_duration_ms", "rate_limited_429"]
     plot_df = collapse_for_plot(
         df, "rate_limit_mode", "bot", metrics + ["send_messages"])
@@ -470,11 +626,16 @@ def plot_w5(df: pd.DataFrame, out_base: Path) -> None:
     groups = ["none", "reactive", "proactive"]
     groups = [g for g in groups if g in set(plot_df["rate_limit_mode"])]
     groups += [g for g in sorted(set(plot_df["rate_limit_mode"])) if g not in groups]
+    group_labels = {
+        "none": t["w5_none"],
+        "reactive": t["w5_reactive"],
+        "proactive": t["w5_proactive"],
+    }
     series = [s for s in ["baseline", "telegrambots", "pengrad", "telebof"]
               if s in set(plot_df["bot"])]
     series += [s for s in sorted(set(plot_df["bot"])) if s not in series]
 
-    fig, axes = plt.subplots(2, 1, figsize=(7.6, 8.6), squeeze=False)
+    fig, axes = plt.subplots(2, 1, figsize=(9.2, 8.6), squeeze=False)
     x = np.arange(len(groups))
     width = 0.8 / max(1, len(series))
 
@@ -502,7 +663,8 @@ def plot_w5(df: pd.DataFrame, out_base: Path) -> None:
             max_top = max(max_top, float(np.max(vals_arr + highs_arr)))
             ax.bar(positions, vals_arr, width,
                    yerr=[np.array(lows), highs_arr], capsize=4,
-                   label=bot, color=style["color"], edgecolor="#000000",
+                   label=BOT_DISPLAY.get(bot, bot),
+                   color=style["color"], edgecolor="#000000",
                    linewidth=0.8, hatch=style["hatch"], zorder=3,
                    error_kw={"elinewidth": 1.0, "ecolor": "#000000"})
         offset = max_top * 0.025 if max_top > 0 else 0.1
@@ -515,34 +677,208 @@ def plot_w5(df: pd.DataFrame, out_base: Path) -> None:
                 row = sub.iloc[0]
                 value = float(row[f"{metric}_median"])
                 hi = max(float(row[f"{metric}_q75"]) - value, 0.0)
+                bar_x = x[j] + (i - (len(series) - 1) / 2.0) * width
                 if value <= 0:
+                    if metric == "rate_limited_429":
+                        ax.text(bar_x, offset * 0.4, "0",
+                                ha="center", va="bottom",
+                                fontsize=7.2, fontweight="bold")
                     continue
                 label = format_val(value)
+                base_y = value + hi + offset
                 if metric == "send_duration_ms" and group == "none":
-                    # The none strategy deliberately loses messages; show the
-                    # delivered fraction instead of pretending it is 100%.
                     delivered = float(row.get("send_messages_median", 0.0))
                     total = float(row.get("send_count", 0.0))
                     if total > 0:
                         label += f"\n{delivered:.0f}/{total:.0f}"
-                ax.text(x[j] + (i - (len(series) - 1) / 2.0) * width,
-                        value + hi + offset, label, ha="center", va="bottom",
-                        fontsize=7.8, fontweight="bold")
+                    if i % 2 == 1:
+                        ax.annotate(
+                            label,
+                            xy=(bar_x, value + hi + offset * 0.25),
+                            xytext=(bar_x, base_y + max_top * 0.12),
+                            ha="center", va="bottom",
+                            fontsize=7.2, fontweight="bold",
+                            arrowprops={"arrowstyle": "-", "color": "#555555", "lw": 0.8},
+                        )
+                        continue
+                ax.text(bar_x, base_y, label, ha="center", va="bottom",
+                        fontsize=7.2, fontweight="bold")
         ax.set_xticks(x)
-        ax.set_xticklabels(groups, fontweight="bold")
+        ax.set_xticklabels([group_labels.get(g, g) for g in groups],
+                           fontweight="bold")
         ax.set_ylim(0, max_top * 1.30 if max_top > 0 else 1.0)
-        ax.set_ylabel("Delivery time, ms" if metric == "send_duration_ms"
-                      else "HTTP 429 responses")
-        ax.set_title("w5: time to deliver all messages"
-                     if metric == "send_duration_ms"
-                     else "w5: mock 429 responses", pad=20)
+        ax.set_ylabel(t["w5_ylabel_time"] if metric == "send_duration_ms"
+                      else t["w5_ylabel_429"])
+        ax.set_title(t["w5_sub_time"] if metric == "send_duration_ms"
+                     else t["w5_sub_429"], pad=24)
         ax.grid(True, axis="y", zorder=0)
         ax.legend(loc="lower left", bbox_to_anchor=(0.0, 1.01),
                   ncol=min(max(1, len(series)), 4), frameon=False)
-    fig.suptitle("w5: 429 strategies (none / reactive / proactive)", y=1.01)
+    fig.suptitle(t["w5_title"], y=1.015, fontsize=11.5, fontweight="bold")
     fig.tight_layout()
     save_academic_figure(fig, out_base)
     plt.close(fig)
+
+
+def generate_plots_for_lang(grouped: pd.DataFrame, plots_dir: Path,
+                            lang: str, include_telebof_webhook: bool = False) -> None:
+    t = TEXTS[lang]
+
+    # ---------------- w1 / w2 -----------------------------------------
+    w12 = grouped[(grouped["scenario"].isin(["w1", "w2"]))
+                  & (grouped["runs_valid"] > 0)].copy()
+    if not include_telebof_webhook:
+        # Telebof 2.3.0 has a Request.Builder data race under concurrent API
+        # calls (#21); keep it in tables/CLAIMS, omit from webhook charts.
+        w12 = w12[w12["bot"] != "telebof"].copy()
+
+    if not w12.empty:
+        def w12_label(row) -> str:
+            bot = BOT_DISPLAY.get(str(row["bot"]), str(row["bot"]))
+            eng = str(row["webhook_engine_label"])
+            if str(row["bot"]) == "telegrambots" and eng == "telegrambots":
+                eng = t["built_in_javalin"]
+            elif eng == "tomcat-vt":
+                eng = "Tomcat VT"
+            elif eng in ("javalin", "netty", "tomcat"):
+                eng = eng.capitalize()
+            return f"{bot}\n({eng})"
+
+        w12["group_label"] = w12.apply(w12_label, axis=1)
+        w12_order = [
+            f"{BOT_DISPLAY['baseline']}\n(Javalin)",
+            f"{BOT_DISPLAY['baseline']}\n(Netty)",
+            f"{BOT_DISPLAY['pengrad']}\n(Javalin)",
+            f"{BOT_DISPLAY['pengrad']}\n(Netty)",
+            f"{BOT_DISPLAY['pengrad']}\n(Tomcat)",
+            f"{BOT_DISPLAY['pengrad']}\n(Tomcat VT)",
+            f"{BOT_DISPLAY['telegrambots']}\n({t['built_in_javalin']})",
+        ]
+        w12["series"] = w12["scenario"]
+        plot_grouped_bars(
+            w12,
+            [{"metric": "throughput_window",
+              "ylabel": t["w12_ylabel"],
+              "title": t["w12_subtitle"]}],
+            t["w12_title"],
+            plots_dir / "w1_w2_webhook_throughput",
+            group_col="group_label", series_col="series",
+            group_order=w12_order,
+            series_order=["w1", "w2"],
+            series_labels={"w1": t["w1_series"], "w2": t["w2_series"]},
+            figsize=(max(8.2, 1.15 * w12["group_label"].nunique()), 5.0),
+        )
+        w2 = w12[w12["scenario"] == "w2"].copy()
+        if not w2.empty:
+            w2["series"] = w2["webhook_ack_mode"]
+            plot_grouped_bars(
+                w2,
+                [{"metric": "ack_p95_ms",
+                  "ylabel": t["w2_ack_ylabel"],
+                  "title": t["w2_ack_subtitle"]}],
+                t["w2_ack_title"],
+                plots_dir / "w2_ack_latency_p95",
+                group_col="group_label", series_col="series",
+                group_order=w12_order,
+                series_order=sorted(w2["series"].unique()),
+                series_labels={m: t["w2_ack_series"]
+                               for m in w2["series"].unique()},
+                figsize=(max(8.2, 1.15 * w2["group_label"].nunique()), 5.0),
+            )
+
+    # ---------------- w3 ------------------------------------------------
+    w3 = grouped[(grouped["scenario"] == "w3")
+                 & (grouped["runs_valid"] > 0)].copy()
+    if not w3.empty:
+        plot_w3_split(w3, plots_dir / "w3_tls_h2_throughput", lang)
+
+    # ---------------- w4 ------------------------------------------------
+    w4 = grouped[(grouped["scenario"] == "w4")
+                 & (grouped["runs_valid"] > 0)
+                 & (grouped["bot"] != "telebof")].copy()
+    if not w4.empty:
+        w4["size_label"] = w4["file_size_bytes"].map(
+            lambda v: size_label(v, lang))
+        w4["op_label"] = w4["file_op"].map(
+            lambda op: t["op_download"] if op == "download" else t["op_upload"])
+
+        def xmx_disp(v: float) -> str:
+            if not v:
+                return "?"
+            if int(round(v)) >= 1024 and int(round(v)) % 1024 == 0:
+                return f"{int(round(v)) // 1024} {'GiB' if lang == 'en' else 'ГиБ'}"
+            return f"{int(round(v))} {'MiB' if lang == 'en' else 'МиБ'}"
+
+        w4["xmx_label"] = w4["xmx_mib"].map(xmx_disp)
+        has_20mb_upload_512 = not w4[
+            (w4["file_size_bytes"] == 20 * 1024 * 1024)
+            & (w4["file_op"] == "upload")
+            & (w4["xmx_mib"] <= 512)
+        ].empty
+
+        def w4_group(row) -> str:
+            star = "*" if (
+                row["file_size_bytes"] == 20 * 1024 * 1024
+                and row["file_op"] == "upload"
+                and row["xmx_mib"] <= 512
+            ) else ""
+            return f"{row['size_label']}\n{row['op_label']} ({row['xmx_label']}){star}"
+
+        w4["group_label"] = w4.apply(w4_group, axis=1)
+        # Explicit numeric order: 100 KB -> 5 MB -> 20 MB, download -> upload, 2 GiB -> 512 MiB
+        w4_sorted = w4.sort_values(
+            ["file_size_bytes", "file_op", "xmx_mib"],
+            ascending=[True, True, False],
+        )
+        w4_order = list(dict.fromkeys(w4_sorted["group_label"].tolist()))
+        w4["series"] = w4["file_mode"]
+        note = t["w4_note_512m"] if has_20mb_upload_512 else None
+
+        plot_grouped_bars(
+            w4,
+            [{"metric": "throughput_window",
+              "ylabel": t["w4_tput_ylabel"],
+              "title": t["w4_tput_subtitle"]}],
+            t["w4_tput_title"],
+            plots_dir / "w4_files_throughput",
+            group_col="group_label", series_col="series",
+            group_order=w4_order,
+            series_order=["stream", "bytes", "stream-api"],
+            series_labels={
+                "stream": t["w4_stream"],
+                "bytes": t["w4_bytes"],
+                "stream-api": t["w4_stream_api"],
+            },
+            figsize=(max(10.0, 1.22 * len(w4_order)), 5.3),
+            footer_note=note,
+        )
+        plot_grouped_bars(
+            w4,
+            [{"metric": "gc_log_pause_ms",
+              "ylabel": t["w4_gc_pause_ylabel"],
+              "title": t["w4_gc_pause_subtitle"]},
+             {"metric": "heap_mib",
+              "ylabel": t["w4_heap_ylabel"],
+              "title": t["w4_heap_subtitle"]}],
+            t["w4_gc_title"],
+            plots_dir / "w4_files_gc_memory",
+            group_col="group_label", series_col="series",
+            group_order=w4_order,
+            series_order=["stream", "bytes", "stream-api"],
+            series_labels={
+                "stream": t["w4_stream"],
+                "bytes": t["w4_bytes"],
+                "stream-api": t["w4_stream_api"],
+            },
+            figsize=(max(10.0, 1.22 * len(w4_order)), 4.7),
+            footer_note=note,
+        )
+
+    # ---------------- w5 ------------------------------------------------
+    w5 = grouped[(grouped["scenario"] == "w5")
+                 & (grouped["runs_valid"] > 0)].copy()
+    if not w5.empty:
+        plot_w5(w5, plots_dir / "w5_429_strategies", lang)
 
 
 def main() -> None:
@@ -551,6 +887,14 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--results", required=True)
     parser.add_argument("--out", default="analysis")
+    parser.add_argument(
+        "--lang", choices=["en", "ru", "both"], default="en",
+        help="Plot language: en, ru (writes to out/plots), or both (writes to out/plots/{en,ru})",
+    )
+    parser.add_argument(
+        "--include-telebof-webhook", action="store_true",
+        help="Include Telebof in w1/w2 webhook plots despite its Request.Builder data race",
+    )
     args = parser.parse_args()
 
     root = Path(args.results)
@@ -572,7 +916,20 @@ def main() -> None:
                .reset_index())
     grouped.to_csv(out / "groups.csv", index=False)
 
-    # ---------------- reliability --------------------------------------
+    # ---------------- plots (en / ru / both) ---------------------------
+    if args.lang == "both":
+        for lang in ("en", "ru"):
+            generate_plots_for_lang(
+                grouped, plots / lang, lang,
+                include_telebof_webhook=args.include_telebof_webhook,
+            )
+    else:
+        generate_plots_for_lang(
+            grouped, plots, args.lang,
+            include_telebof_webhook=args.include_telebof_webhook,
+        )
+
+    # ---------------- reliability & tables (kept intact) ---------------
     rel_cols = ["dir", "bot", "mode", "scenario", "tag", "tls",
                 "http_protocol", "webhook_engine_label", "webhook_ack_mode",
                 "file_op", "file_size_bytes", "file_mode", "rate_limit_mode",
@@ -584,41 +941,12 @@ def main() -> None:
          "file_size_bytes", "file_mode", "rate_limit_mode"])
     save_table(reliability, tables / "reliability")
 
-    # ---------------- w1 / w2 -----------------------------------------
     w12 = grouped[(grouped["scenario"].isin(["w1", "w2"]))
                   & (grouped["runs_valid"] > 0)].copy()
     if not w12.empty:
-        w12["group_label"] = (w12["bot"].astype(str) + "\n"
-                              + w12["webhook_engine_label"].astype(str))
-        w12["series"] = w12["scenario"]
-        plot_grouped_bars(
-            w12,
-            [{"metric": "throughput_window",
-              "ylabel": "Throughput, events / s",
-              "title": "Webhook throughput (median, IQR)"}],
-            "w1/w2 webhook throughput: libraries and web engines",
-            plots / "w1_w2_webhook_throughput",
-            group_col="group_label", series_col="series",
-            series_order=["w1", "w2"],
-            series_labels={"w1": "w1 async ack", "w2": "w2 reply ack"},
-            figsize=(max(8.0, 1.1 * w12["group_label"].nunique()), 5.0),
-        )
-        w2 = w12[w12["scenario"] == "w2"].copy()
-        if not w2.empty:
-            w2["series"] = w2["webhook_ack_mode"]
-            plot_grouped_bars(
-                w2,
-                [{"metric": "ack_p95_ms",
-                  "ylabel": "Webhook ACK p95, ms",
-                  "title": "w2 webhook ACK latency p95 (median, IQR)"}],
-                "w2 webhook ACK latency: libraries and web engines",
-                plots / "w2_ack_latency_p95",
-                group_col="group_label", series_col="series",
-                series_order=sorted(w2["series"].unique()),
-                figsize=(max(8.0, 1.1 * w2["group_label"].nunique()), 5.0),
-            )
         w12_cols = ["bot", "webhook_engine_label", "webhook_ack_mode",
-                    "scenario", "webhook_concurrency", "updates", "warmup",
+                    "scenario", "webhook_concurrency", "threads",
+                    "webhook_threads", "updates", "warmup",
                     "runs_valid", "runs_total", "throughput_window_median",
                     "throughput_window_cv", "ack_p95_ms_median",
                     "webhook_ack_ok_median", "webhook_errors_median",
@@ -626,34 +954,13 @@ def main() -> None:
         save_table(w12[w12_cols].sort_values(
             ["scenario", "bot", "webhook_engine_label"]), tables / "w1_w2")
 
-    # ---------------- w3 ------------------------------------------------
     w3 = grouped[(grouped["scenario"] == "w3")
                  & (grouped["runs_valid"] > 0)].copy()
     if not w3.empty:
         w3["transport"] = w3.apply(transport_label, axis=1)
-        w3["group_label"] = w3["bot"].astype(str) + "\n" + w3["transport"]
-        w3["series"] = w3.apply(w3_series, axis=1)
-        w3_series_order = [
-            "delay 0 ms, conc 64",
-            "delay 0 ms, conc 5",
-            "delay 30 ms, conc 64",
-            "delay 30 ms, conc 5",
-        ]
-        plot_grouped_bars(
-            w3,
-            [{"metric": "throughput_window",
-              "ylabel": "Throughput, messages / s",
-              "title": "w3 throughput (median, IQR)"}],
-            "w3 TLS/H2 throughput: HTTP/1.1 vs HTTPS/1.1 vs HTTPS/H2, "
-            "concurrency 5 vs 64",
-            plots / "w3_tls_h2_throughput",
-            group_col="group_label", series_col="series",
-            series_order=w3_series_order,
-            series_labels={name: name for name in w3_series_order},
-            figsize=(max(8.0, 1.1 * w3["group_label"].nunique()), 5.2),
-        )
         w3_cols = ["bot", "http_protocol", "tls", "transport",
                    "mock_send_delay_ms", "send_count", "concurrency",
+                   "max_requests_per_host",
                    "runs_valid", "runs_total", "throughput_window_median",
                    "throughput_window_cv", "http_h1_median", "http_h2_median",
                    "tls_handshakes_median", "unstable"]
@@ -661,44 +968,9 @@ def main() -> None:
             ["bot", "transport", "mock_send_delay_ms", "concurrency"]),
             tables / "w3")
 
-    # ---------------- w4 ------------------------------------------------
     w4 = grouped[(grouped["scenario"] == "w4")
                  & (grouped["runs_valid"] > 0)].copy()
     if not w4.empty:
-        w4["size_label"] = w4["file_size_bytes"].map(size_label)
-        w4["xmx_label"] = w4["xmx_mib"].map(
-            lambda v: f"Xmx{int(v)}m" if v else "Xmx?")
-        w4["group_label"] = (w4["size_label"].astype(str) + "\n"
-                             + w4["file_op"].astype(str) + " "
-                             + w4["xmx_label"].astype(str))
-        w4["series"] = w4["file_mode"]
-        plot_grouped_bars(
-            w4,
-            [{"metric": "throughput_window",
-              "ylabel": "Throughput, events / s",
-              "title": "w4 file throughput (median, IQR)"}],
-            "w4 files: 100 KB / 5 MB / 20 MB, stream vs bytes",
-            plots / "w4_files_throughput",
-            group_col="group_label", series_col="series",
-            series_order=["stream", "bytes"],
-            series_labels={"stream": "stream", "bytes": "bytes"},
-            figsize=(max(8.4, 1.15 * w4["group_label"].nunique()), 5.4),
-        )
-        plot_grouped_bars(
-            w4,
-            [{"metric": "gc_log_pause_ms",
-              "ylabel": "GC pause time, ms (total)",
-              "title": "GC pause time (median, IQR)"},
-             {"metric": "heap_mib",
-              "ylabel": "Peak heap, MiB",
-              "title": "Peak heap (median, IQR)"}],
-            "w4 files: GC and memory, stream vs bytes",
-            plots / "w4_files_gc_memory",
-            group_col="group_label", series_col="series",
-            series_order=["stream", "bytes"],
-            series_labels={"stream": "stream", "bytes": "bytes"},
-            figsize=(max(8.4, 1.15 * w4["group_label"].nunique()), 4.8),
-        )
         w4_cols = ["bot", "file_op", "file_size_bytes", "file_mode",
                    "xmx_mib", "updates", "runs_valid", "runs_total",
                    "throughput_window_median", "throughput_window_cv",
@@ -710,14 +982,13 @@ def main() -> None:
             ["file_op", "file_size_bytes", "file_mode", "bot", "xmx_mib"]),
             tables / "w4")
 
-    # ---------------- w5 ------------------------------------------------
     w5 = grouped[(grouped["scenario"] == "w5")
                  & (grouped["runs_valid"] > 0)].copy()
     if not w5.empty:
-        plot_w5(w5, plots / "w5_429_strategies")
         w5_cols = ["bot", "rate_limit_mode", "rate_global", "rate_per_chat",
                    "rate_limit_global_mock", "rate_limit_per_chat_mock",
-                   "rate_limit_burst", "retry_after_sec", "send_count",
+                   "rate_limit_burst", "rate_limit_burst_global",
+                   "rate_limit_burst_per_chat", "retry_after_sec", "send_count",
                    "runs_valid", "runs_total",
                    "wall_ms_median", "send_duration_ms_median",
                    "send_messages_median", "send_attempts_median",
@@ -905,7 +1176,7 @@ def main() -> None:
     ])
     (out / "summary.md").write_text("\n".join(summary))
 
-    print(f"Wrote analysis to {out} ({len(df)} runs, {len(grouped)} groups)")
+    print(f"Wrote analysis to {out} ({len(df)} runs, {len(grouped)} groups, lang={args.lang})")
 
 
 if __name__ == "__main__":
