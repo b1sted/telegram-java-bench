@@ -55,6 +55,25 @@ jobs:
         working-directory: bench-prod
         run: ./gradlew --no-daemon build
 
+  results:
+    name: Results metadata
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Ensure zstd is available
+        run: |
+          if ! command -v zstd >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq zstd
+          fi
+
+      - name: Validate result series and archives
+        run: python3 scripts/results.py check
+
   smoke:
     name: Protocol smoke tests
     runs-on: ubuntu-24.04

@@ -20,9 +20,11 @@ machines without rewriting its metadata.
 
 `main` stores `summary.md`, `matrix.json`, `host.json` and the raw `run.json`
 files for the published final series. Per-run `bot.log`, `mock.log`, `gc.log`,
-`dump.csv` and `metrics.json` are not stored here: they are large and are not
-needed to rebuild the tables or plots. They are stored in the
-`review/full-evidence` branch together with the early smoke/diagnostic series.
+`dump.csv` and `metrics.json` are not needed to rebuild the tables or plots.
+In the `review/full-evidence` snapshot they are packed into a per-series
+`raw-artifacts.tar.zst` with a `raw-artifacts.manifest.json` hash manifest,
+together with the early smoke/diagnostic series. The metadata files stay
+unpacked so they remain diffable.
 
 The published series:
 
@@ -46,5 +48,10 @@ Calibration output is in `calibration-webhook.txt` and
 `webhook-calibration/calibration.md`.
 
 To regenerate a series, use the matrix and the instructions in
-`../README.md`. Raw artifacts that are not stored in `main` are kept in
-`review/full-evidence` or can be regenerated from the matrices.
+`../README.md`. Raw artifacts that are not stored unpacked in `main` are kept
+in `review/full-evidence` or can be regenerated from the matrices.
+
+```bash
+# restore the raw logs and dumps of a series from its archive
+python3 scripts/results.py restore --series bench-prod/results/20261205-144354
+```

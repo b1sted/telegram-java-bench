@@ -87,10 +87,15 @@ servers, the bot adapters, the run matrices, the Python runners and the analysis
 scripts. The `main` branch contains everything needed to rebuild the published
 tables and plots, including the raw `run.json` files for the final series. Raw
 logs and dumps — diagnostic series plus full per-run artifacts for the
-published production matrix — live in
-[`review/full-evidence`](https://github.com/b1sted/telegram-java-bots/tree/review/full-evidence).
-Paths inside `run.json` are relative to the harness directory (`bench/` or
-`bench-prod/`), so the evidence stays portable between machines.
+published production matrix — live in the
+[`full-evidence` snapshot](https://github.com/b1sted/telegram-java-bots/tree/snapshot-2026-12-12-full-evidence).
+Its [`EVIDENCE.md`](https://github.com/b1sted/telegram-java-bots/blob/snapshot-2026-12-12-full-evidence/EVIDENCE.md)
+maps each diagnostic series to its matrix, valid-run count and reproduction
+command. The snapshot keeps `run.json`, matrices, host metadata and summaries
+unpacked, and packs each series' per-run logs, dumps and metrics into
+`raw-artifacts.tar.zst` with a SHA-256 manifest. Paths inside `run.json` are
+relative to the harness directory (`bench/` or `bench-prod/`), so the evidence
+stays portable between machines.
 
 ## Key results
 
@@ -335,6 +340,10 @@ rules, CPU isolation and preflight notes.
   tables and the publication plots in four formats.
 - [`bench-prod/README.md`](bench-prod/README.md) — the production harness guide.
 
+On the `full-evidence` snapshot, heavy per-run logs and dumps are stored per
+series in `raw-artifacts.tar.zst`; `python3 scripts/results.py restore
+--series <path>` unpacks them when needed.
+
 ### Reproducibility
 
 `main` stores the analysis pipeline, the run matrices, the raw `run.json` files
@@ -370,10 +379,12 @@ canonical English column names. `summary.md` is produced by
 production-like series.
 
 Derived working material — generated tables, flattened run data, internal
-matrices, additional Telebof experiments and diagnostic raw logs — is kept in
-the [`review/full-evidence`](https://github.com/b1sted/telegram-java-bots/tree/review/full-evidence)
-branch for audit and further analysis. That branch is intentionally not merged
-into `main`.
+matrices, additional Telebof experiments and archived diagnostic raw logs — is
+kept in the
+[`full-evidence` snapshot](https://github.com/b1sted/telegram-java-bots/tree/snapshot-2026-12-12-full-evidence)
+(branch `review/full-evidence`) for audit and further analysis. The tag pins
+the published state even if the branch moves; the branch is intentionally not
+merged into `main`.
 
 The upstream Telebof issue is not duplicated here; it is
 [#21](https://github.com/natanimn/telebof/issues/21). The article drafts and
