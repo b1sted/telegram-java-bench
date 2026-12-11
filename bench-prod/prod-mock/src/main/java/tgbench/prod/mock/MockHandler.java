@@ -354,6 +354,10 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
             return;
         }
 
+        // Count only accepted sendMessage requests, from acceptance until the
+        // response is written. Control-plane and rate-limited requests must not
+        // inflate this gauge.
+        state.sendInFlightStart();
         int index = state.correlate(params.text());
 
         if (DEBUG) {
@@ -368,10 +372,14 @@ public final class MockHandler extends SimpleChannelInboundHandler<FullHttpReque
         if (delayMs > 0) {
             ctx.executor()
                     .schedule(
-                            () -> respondBytes(ctx, keepAlive, 200, body),
+                            () -> {
+                                state.sendInFlightEnd();
+                                respondBytes(ctx, keepAlive, 200, body);
+                            },
                             delayMs,
                             TimeUnit.MILLISECONDS);
         } else {
+            state.sendInFlightEnd();
             respondBytes(ctx, keepAlive, 200, body);
         }
     }
