@@ -33,8 +33,10 @@ public record BotConfig(
         int rateGlobal,
         int ratePerChat,
         int threads,
+        int webhookThreads,
         String executor,
         int concurrency,
+        int maxRequestsPerHost,
         int warmup,
         int sendCount,
         String sendMode,
@@ -83,7 +85,9 @@ public record BotConfig(
 
         String fileMode = value(env, "FILE_MODE", "stream").toLowerCase(Locale.ROOT);
 
-        if (!fileMode.equals("stream") && !fileMode.equals("bytes")) {
+        if (!fileMode.equals("stream")
+                && !fileMode.equals("bytes")
+                && !fileMode.equals("stream-api")) {
             throw new IllegalArgumentException("unknown FILE_MODE=" + fileMode);
         }
 
@@ -122,10 +126,32 @@ public record BotConfig(
             }
         }
 
-        int concurrency = intValue(env, "CONCURRENCY", 64);
+        // WEBHOOK_THREADS controls the Javalin/Jetty pool independently of the
+        // handler executor. "default" leaves Jetty's own pool untouched.
+        String webhookThreadsRaw = value(env, "WEBHOOK_THREADS", "").toLowerCase(Locale.ROOT);
+        int webhookThreads;
 
+        if (webhookThreadsRaw.isEmpty() || webhookThreadsRaw.equals("same")) {
+            webhookThreads = threads;
+        } else if (webhookThreadsRaw.equals("default")) {
+            webhookThreads = 0;
+        } else {
+            webhookThreads = Integer.parseInt(webhookThreadsRaw);
+
+            if (webhookThreads <= 0) {
+                throw new IllegalArgumentException(
+                        "WEBHOOK_THREADS must be positive, same or default");
+            }
+        }
+
+        int concurrency = intValue(env, "CONCURRENCY", 64);
         if (concurrency < 0) {
             throw new IllegalArgumentException("CONCURRENCY must be >= 0");
+        }
+
+        int maxRequestsPerHost = intValue(env, "MAX_REQUESTS_PER_HOST", 0);
+        if (maxRequestsPerHost < 0) {
+            throw new IllegalArgumentException("MAX_REQUESTS_PER_HOST must be >= 0");
         }
 
         int warmup = intValue(env, "WARMUP", 0);
@@ -190,8 +216,10 @@ public record BotConfig(
                 rateGlobal,
                 ratePerChat,
                 threads,
+                webhookThreads,
                 executor,
                 concurrency,
+                maxRequestsPerHost,
                 warmup,
                 intValue(env, "SEND_COUNT", 0),
                 sendMode,
@@ -233,6 +261,11 @@ public record BotConfig(
 
     public boolean streamFiles() {
         return fileMode.equals("stream");
+    }
+
+    /** Download through the library's getFileStream(File) API. */
+    public boolean streamApiFiles() {
+        return fileMode.equals("stream-api");
     }
 
     public String botApiUrl() {
