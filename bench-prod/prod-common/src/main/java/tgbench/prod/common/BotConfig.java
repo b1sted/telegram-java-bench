@@ -43,7 +43,9 @@ public record BotConfig(
         String sendMode,
         long dbDelayMs,
         int dbPool,
-        boolean okhttpEventListener) {
+        boolean okhttpEventListener,
+        boolean webhookStreamParse,
+        boolean webhookSkipSecretHeader) {
 
     public static BotConfig load(String botName) {
         Map<String, String> env = System.getenv();
@@ -234,7 +236,9 @@ public record BotConfig(
                 sendMode,
                 longValue(env, "DB_DELAY_MS", 0),
                 intValue(env, "DB_POOL", 0),
-                booleanValue(env, "OKHTTP_EVENT_LISTENER", false));
+                booleanValue(env, "OKHTTP_EVENT_LISTENER", false),
+                booleanValue(env, "WEBHOOK_STREAM_PARSE", false),
+                booleanValue(env, "WEBHOOK_SKIP_SECRET_HEADER", false));
     }
 
     public boolean virtualThreads() {
