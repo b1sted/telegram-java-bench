@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -72,6 +73,8 @@ public final class RunState {
     private int sendMessages;
     private int sendAttempts;
     private int uncorrelatedSends;
+    private final Map<Long, Integer> maxRepliedIndexByChat = new HashMap<>();
+    private int outOfOrderReplies;
 
     private final LongAdder bytesIn = new LongAdder();
     private final LongAdder bytesOut = new LongAdder();
@@ -197,6 +200,8 @@ public final class RunState {
         sendMessages = 0;
         sendAttempts = 0;
         uncorrelatedSends = 0;
+        maxRepliedIndexByChat.clear();
+        outOfOrderReplies = 0;
         latency.reset();
         resetMetrics();
 
@@ -444,10 +449,27 @@ public final class RunState {
     }
 
     public void recordReply(int index) {
+        recordReply(index, 0L);
+    }
+
+    /**
+     * Records one reply and, when both the update index and chat id are known, tracks whether
+     * replies for a chat arrive out of delivery order. The check is per chat: a later reply for
+     * update {@code n} followed by an earlier reply for update {@code m < n} is a violation.
+     */
+    public void recordReply(int index, long chatId) {
         synchronized (lock) {
             long now = System.nanoTime() - runStartNs;
 
             if (index >= 0 && index < updatesCount) {
+                Integer prev = maxRepliedIndexByChat.get(chatId);
+
+                if (prev != null && index < prev) {
+                    outOfOrderReplies++;
+                } else {
+                    maxRepliedIndexByChat.put(chatId, index);
+                }
+
                 replies[index]++;
 
                 if (firstReplyNs[index] < 0) {
@@ -495,6 +517,13 @@ public final class RunState {
 
     public int nextMessageId() {
         return messageId.getAndIncrement();
+    }
+
+    /** Number of replies that arrived out of order within their chat. */
+    public int outOfOrderReplies() {
+        synchronized (lock) {
+            return outOfOrderReplies;
+        }
     }
 
     public void done(int handled) {
@@ -722,6 +751,9 @@ public final class RunState {
         sb.append(',');
         Json.key(sb, "uncorrelated_sends");
         sb.append(uncorrelatedSends);
+        sb.append(',');
+        Json.key(sb, "out_of_order_replies");
+        sb.append(outOfOrderReplies);
         sb.append(',');
         Json.key(sb, "done_handled");
         sb.append(doneHandled);
