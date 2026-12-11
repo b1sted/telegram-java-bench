@@ -12,6 +12,7 @@ import tgbench.bot.common.BotConfig;
 import tgbench.bot.common.BotLifecycle;
 import tgbench.bot.common.Broadcast;
 import tgbench.bot.common.CommonHandler;
+import tgbench.bot.common.HandlerDispatcher;
 import tgbench.bot.common.Limits;
 import tgbench.bot.common.SendFunction;
 import tgbench.bot.common.UpdateView;
@@ -22,8 +23,6 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 
 /**
@@ -63,12 +62,7 @@ public final class Main {
             }
 
             // Build the shared handler once so every update follows the same path.
-            ExecutorService handlers =
-                    config.virtualThreads()
-                            ? Executors.newVirtualThreadPerTaskExecutor()
-                            : Executors.newFixedThreadPool(
-                                    config.threads(),
-                                    Thread.ofPlatform().name("handler-", 0).factory());
+            HandlerDispatcher handlers = HandlerDispatcher.fromConfig(config);
             CommonHandler handler =
                     new CommonHandler(
                             config,
@@ -90,7 +84,7 @@ public final class Main {
             BotConfig config,
             BotLifecycle lifecycle,
             CommonHandler handler,
-            ExecutorService handlers)
+            HandlerDispatcher handlers)
             throws Exception {
         long offset = 0L;
 
@@ -122,7 +116,7 @@ public final class Main {
 
                 try {
                     UpdateView view = toView(update);
-                    handlers.execute(() -> handler.handle(view));
+                    handlers.submit(view.chatId(), () -> handler.handle(view));
                 } catch (Throwable t) {
                     lifecycle.onError(updateId, t);
                 }
