@@ -32,6 +32,7 @@ public record BotConfig(
         String rateLimitMode,
         int rateGlobal,
         int ratePerChat,
+        int rateChats,
         int threads,
         int webhookThreads,
         String executor,
@@ -191,6 +192,12 @@ public record BotConfig(
             throw new IllegalArgumentException("RATE_PER_CHAT must be >= 0");
         }
 
+        int rateChats = intValue(env, "RATE_CHATS", 50);
+
+        if (rateChats <= 0) {
+            throw new IllegalArgumentException("RATE_CHATS must be > 0");
+        }
+
         long fileSizeBytes = longValue(env, "FILE_SIZE_BYTES", 1_048_576L);
 
         if (fileSizeBytes < 0) {
@@ -216,6 +223,7 @@ public record BotConfig(
                 rateLimitMode,
                 rateGlobal,
                 ratePerChat,
+                rateChats,
                 threads,
                 webhookThreads,
                 executor,
