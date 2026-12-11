@@ -83,7 +83,8 @@ public final class Main {
                         handler,
                         config.newHandlerExecutor(),
                         body -> toView(mapper, body),
-                        sideEffect);
+                        sideEffect,
+                        stream -> toView(readTree(mapper, stream)));
         WebhookServer server = WebhookServers.create(config, endpoint);
         server.start();
 
@@ -179,33 +180,48 @@ public final class Main {
 
     /** Maps the three update shapes present in the corpus to the shared view. */
     private static UpdateView toView(ObjectMapper mapper, byte[] body) {
+        return toView(readTree(mapper, body));
+    }
+
+    private static UpdateView toView(JsonNode update) {
+        long updateId = update.path("update_id").asLong(-1L);
+
+        if (update.hasNonNull("message")) {
+            return messageView(updateId, "message", update.get("message"));
+        }
+
+        if (update.hasNonNull("edited_message")) {
+            return messageView(updateId, "edited_message", update.get("edited_message"));
+        }
+
+        if (update.hasNonNull("callback_query")) {
+            JsonNode callback = update.get("callback_query");
+            JsonNode callbackMessage = callback.path("message");
+            Long chatId =
+                    callbackMessage.isObject() ? idOrNull(callbackMessage.path("chat")) : null;
+            Long fromId = idOrNull(callback.path("from"));
+            int textLength =
+                    callbackMessage.isObject() ? textLength(callbackMessage.path("text")) : 0;
+            int entities =
+                    callbackMessage.isObject() ? arraySize(callbackMessage.path("entities")) : 0;
+            return new UpdateView(
+                    updateId, "callback_query", chatId, fromId, textLength, entities);
+        }
+
+        return new UpdateView(updateId, "other", null, null, 0, 0);
+    }
+
+    private static JsonNode readTree(ObjectMapper mapper, byte[] body) {
         try {
-            JsonNode update = mapper.readTree(body);
-            long updateId = update.path("update_id").asLong(-1L);
+            return mapper.readTree(body);
+        } catch (IOException e) {
+            throw new IllegalArgumentException("cannot parse update", e);
+        }
+    }
 
-            if (update.hasNonNull("message")) {
-                return messageView(updateId, "message", update.get("message"));
-            }
-
-            if (update.hasNonNull("edited_message")) {
-                return messageView(updateId, "edited_message", update.get("edited_message"));
-            }
-
-            if (update.hasNonNull("callback_query")) {
-                JsonNode callback = update.get("callback_query");
-                JsonNode callbackMessage = callback.path("message");
-                Long chatId =
-                        callbackMessage.isObject() ? idOrNull(callbackMessage.path("chat")) : null;
-                Long fromId = idOrNull(callback.path("from"));
-                int textLength =
-                        callbackMessage.isObject() ? textLength(callbackMessage.path("text")) : 0;
-                int entities =
-                        callbackMessage.isObject() ? arraySize(callbackMessage.path("entities")) : 0;
-                return new UpdateView(
-                        updateId, "callback_query", chatId, fromId, textLength, entities);
-            }
-
-            return new UpdateView(updateId, "other", null, null, 0, 0);
+    private static JsonNode readTree(ObjectMapper mapper, InputStream stream) {
+        try {
+            return mapper.readTree(stream);
         } catch (IOException e) {
             throw new IllegalArgumentException("cannot parse update", e);
         }

@@ -37,10 +37,14 @@ public final class JavalinWebhookServer implements WebhookServer {
         app.unsafe.routes.post(
                 config.webhookPath(),
                 ctx -> {
+                    String secret =
+                            config.webhookSkipSecretHeader()
+                                    ? null
+                                    : ctx.header(WebhookEndpoint.secretHeaderName());
                     WebhookResponse response =
-                            handler.handle(
-                                    ctx.header(WebhookEndpoint.secretHeaderName()),
-                                    ctx.bodyAsBytes());
+                            config.webhookStreamParse()
+                                    ? handler.handleStream(secret, ctx.bodyInputStream())
+                                    : handler.handle(secret, ctx.bodyAsBytes());
                     ctx.status(response.status());
 
                     if (response.contentType() != null) {

@@ -1,5 +1,7 @@
 package tgbench.prod.common;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.concurrent.ExecutorService;
@@ -19,6 +21,7 @@ public final class WebhookEndpoint implements WebhookHandler {
     private final ExecutorService executor;
     private final Function<byte[], UpdateView> parser;
     private final UpdateSideEffect sideEffect;
+    private final Function<InputStream, UpdateView> streamParser;
 
     public WebhookEndpoint(
             BotConfig config,
@@ -34,16 +37,32 @@ public final class WebhookEndpoint implements WebhookHandler {
             ExecutorService executor,
             Function<byte[], UpdateView> parser,
             UpdateSideEffect sideEffect) {
+        this(config, handler, executor, parser, sideEffect, null);
+    }
+
+    /**
+     * @param streamParser optional parser that consumes the request body directly. When it is
+     *     {@code null} the streaming path falls back to {@code bodyStream.readAllBytes()} and the
+     *     byte-array parser.
+     */
+    public WebhookEndpoint(
+            BotConfig config,
+            CommonHandler handler,
+            ExecutorService executor,
+            Function<byte[], UpdateView> parser,
+            UpdateSideEffect sideEffect,
+            Function<InputStream, UpdateView> streamParser) {
         this.config = config;
         this.handler = handler;
         this.executor = executor;
         this.parser = parser;
         this.sideEffect = sideEffect;
+        this.streamParser = streamParser;
     }
 
     @Override
     public WebhookResponse handle(String secretTokenHeader, byte[] body) {
-        if (!secretMatches(secretTokenHeader)) {
+        if (!config.webhookSkipSecretHeader() && !secretMatches(secretTokenHeader)) {
             return WebhookResponse.forbidden();
         }
 
@@ -55,6 +74,37 @@ public final class WebhookEndpoint implements WebhookHandler {
             return WebhookResponse.badRequest();
         }
 
+        return dispatch(update);
+    }
+
+    /**
+     * Streaming path. Parsing always happens on the calling (HTTP) thread, even in
+     * {@code ACK_MODE=async}: Jetty may close the request stream as soon as the handler returns,
+     * so only the already parsed {@link UpdateView} is handed to the background executor.
+     */
+    @Override
+    public WebhookResponse handleStream(String secretTokenHeader, InputStream bodyStream)
+            throws IOException {
+        if (!config.webhookSkipSecretHeader() && !secretMatches(secretTokenHeader)) {
+            return WebhookResponse.forbidden();
+        }
+
+        UpdateView update;
+
+        try {
+            if (streamParser != null) {
+                update = streamParser.apply(bodyStream);
+            } else {
+                update = parser.apply(bodyStream.readAllBytes());
+            }
+        } catch (Throwable e) {
+            return WebhookResponse.badRequest();
+        }
+
+        return dispatch(update);
+    }
+
+    private WebhookResponse dispatch(UpdateView update) {
         if (config.webhookReply()) {
             runSideEffect(update);
             CommonHandler.Reply reply = handler.handleInline(update);
