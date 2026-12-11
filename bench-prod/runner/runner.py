@@ -110,10 +110,56 @@ def http_json(url, payload=None, timeout=10.0, http2=False):
         return json.loads(response.read().decode())
 
 
-def free_port():
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        sock.bind(("127.0.0.1", 0))
-        return sock.getsockname()[1]
+def _port_probe_hosts(host):
+    host = str(host or "127.0.0.1")
+    if host in ("127.0.0.1", "localhost"):
+        return ["127.0.0.1"]
+    if host in ("0.0.0.0", ""):
+        return ["0.0.0.0"]
+    # Prefer binding the exact address (e.g. 10.200.1.2) so the probe mirrors
+    # what prod-mock will bind; fall back to the wildcard for other setups.
+    return [host, "0.0.0.0"]
+
+
+def free_port(host="127.0.0.1", netns=None):
+    """Return a free TCP port, optionally probing inside a network namespace."""
+    probe_hosts = _port_probe_hosts(host)
+    if netns:
+        code = (
+            "import socket, sys\n"
+            "hosts = sys.argv[1:]\n"
+            "last = None\n"
+            "for h in hosts:\n"
+            "    try:\n"
+            "        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)\n"
+            "        s.bind((h, 0))\n"
+            "        print(s.getsockname()[1])\n"
+            "        s.close()\n"
+            "        break\n"
+            "    except OSError as exc:\n"
+            "        last = exc\n"
+            "else:\n"
+            "    raise SystemExit(f'no free port in netns: {last}')\n"
+        )
+        result = subprocess.run(
+            ["ip", "netns", "exec", netns, sys.executable, "-c", code]
+            + probe_hosts,
+            text=True, capture_output=True, timeout=30)
+        if result.returncode != 0:
+            raise RuntimeError(
+                f"cannot allocate a free port inside netns {netns}: "
+                f"{result.stderr.strip() or result.stdout.strip()}")
+        return int(result.stdout.strip().splitlines()[-1])
+
+    last = None
+    for probe_host in probe_hosts:
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+                sock.bind((probe_host, 0))
+                return sock.getsockname()[1]
+        except OSError as exc:
+            last = exc
+    raise RuntimeError(f"cannot allocate a free port on {host}: {last}")
 
 
 def wait_http(url, timeout=30.0, http2=False):
@@ -578,6 +624,8 @@ def derive(entry, matrix):
         "runs": int(e.get("runs", 1) or 1),
         "tag": str(e.get("tag", "") or ""),
         "tls": tls,
+        "mock_host": str(e.get("mock_host") or "127.0.0.1"),
+        "mock_netns": str(e["mock_netns"]) if e.get("mock_netns") else None,
         "http_protocol": http_protocol,
         "okhttp_event_listener": okhttp_event_listener,
         "webhook_stream_parse": webhook_stream_parse,
@@ -878,7 +926,17 @@ def launch_bot(entry, matrix, out_dir, mock_url, webhook_port, *,
 def run_one(entry, matrix, out_dir, *, pin=True, cpu_map=None,
             host=None, versions=None):
     out_dir.mkdir(parents=True, exist_ok=True)
-    mock_port = free_port()
+    mock_host = entry.get("mock_host") or "127.0.0.1"
+    mock_netns = entry.get("mock_netns") or None
+    if entry["webhook"] and mock_netns and not entry.get("webhook_host"):
+        # prod-mock would run inside the namespace; 127.0.0.1 there is not the
+        # host's webhook listener. Require an explicit reachable host before
+        # starting anything, instead of silently hanging on the webhook push.
+        raise RuntimeError(
+            f"scenario {entry['scenario']} runs prod-mock in netns "
+            f"{mock_netns!r}, but webhook_host is not set; the mock cannot "
+            f"reach the bot at 127.0.0.1 from inside the namespace")
+    mock_port = free_port(mock_host, mock_netns)
     webhook_port = None
     if entry["webhook"]:
         webhook_port = free_port()
@@ -905,7 +963,7 @@ def run_one(entry, matrix, out_dir, *, pin=True, cpu_map=None,
     mock_cmd = [str(MOCK_BIN), f"--port={mock_port}", f"--corpus={corpus}",
                 f"--event-loops={matrix['mock']['event_loops']}",
                 f"--hold-max-seconds={matrix['mock']['hold_max_seconds']}",
-                "--host=127.0.0.1"]
+                f"--host={mock_host}"]
     if entry["tls"]:
         mock_cmd.extend([
             "--tls",
@@ -913,6 +971,8 @@ def run_one(entry, matrix, out_dir, *, pin=True, cpu_map=None,
             f"--key={certs['key']}",
             f"--alpn={entry['http_protocol']}",
         ])
+    if mock_netns:
+        mock_cmd = ["ip", "netns", "exec", mock_netns] + mock_cmd
     if use_taskset:
         mock_cmd = ["taskset", "-c", system_cpus] + mock_cmd
     mock_env = dict(os.environ)
@@ -930,7 +990,7 @@ def run_one(entry, matrix, out_dir, *, pin=True, cpu_map=None,
     stats = {}
     metrics = {}
     scenario_response = {}
-    mock_url = ("https" if entry["tls"] else "http") + f"://127.0.0.1:{mock_port}"
+    mock_url = ("https" if entry["tls"] else "http") + f"://{mock_host}:{mock_port}"
     control_http2 = entry["tls"] and entry["http_protocol"] == "h2"
     gc_log = out_dir / "gc.log"
 
