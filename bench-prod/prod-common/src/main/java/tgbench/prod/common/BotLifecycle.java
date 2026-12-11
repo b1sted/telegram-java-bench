@@ -6,6 +6,8 @@ import org.slf4j.LoggerFactory;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -27,6 +29,7 @@ public final class BotLifecycle {
     private final AtomicInteger errors = new AtomicInteger();
     private final AtomicInteger events = new AtomicInteger();
     private final AtomicBoolean finished = new AtomicBoolean();
+    private final List<Runnable> finishHooks = new CopyOnWriteArrayList<>();
 
     public BotLifecycle(BotConfig config) {
         this.config = config;
@@ -43,6 +46,17 @@ public final class BotLifecycle {
 
     public Metrics metrics() {
         return metrics;
+    }
+
+    /**
+     * Registers a hook that runs inside {@link #doFinish} just before the JVM is halted. This is
+     * the last reliable place to print diagnostics because {@code Runtime.halt()} skips shutdown
+     * hooks.
+     */
+    public void addFinishHook(Runnable hook) {
+        if (hook != null) {
+            finishHooks.add(hook);
+        }
     }
 
     /**
@@ -130,6 +144,14 @@ public final class BotLifecycle {
     }
 
     private void doFinish(int handledCount, int errorCount, String reason) {
+        for (Runnable hook : finishHooks) {
+            try {
+                hook.run();
+            } catch (Throwable t) {
+                log.warn("finish hook failed: {}", t.toString());
+            }
+        }
+
         String json = metrics.stopAndJson(handledCount, errorCount, reason, events.get());
         Path out = Path.of(config.metricsOut());
 

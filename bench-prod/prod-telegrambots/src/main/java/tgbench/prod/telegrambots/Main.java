@@ -1,7 +1,9 @@
 package tgbench.prod.telegrambots;
 
+import okhttp3.Call;
 import okhttp3.ConnectionPool;
 import okhttp3.Dispatcher;
+import okhttp3.EventListener;
 import okhttp3.OkHttpClient;
 import okhttp3.Protocol;
 import okhttp3.Request;
@@ -50,7 +52,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * TelegramBots 10.4.0 adapter for w3, w4 and w5.
@@ -70,7 +75,18 @@ public final class Main {
         JsonMapper json = new JsonMapper();
 
         try {
-            OkHttpClient httpClient = tunedClient(config);
+            TunedClient tuned = tunedClient(config);
+            OkHttpClient httpClient = tuned.client();
+
+            if (tuned.diagnostics() != null) {
+                OkHttpDiagnostics diagnostics = tuned.diagnostics();
+                lifecycle.addFinishHook(
+                        () -> {
+                            System.out.println(diagnostics.report(config.botName()));
+                            System.out.flush();
+                        });
+            }
+
             TelegramUrl url = telegramUrl(config);
             TelegramClient client =
                     new OkHttpTelegramClient(httpClient, config.token(), url);
@@ -192,7 +208,7 @@ public final class Main {
         return new IOException(String.valueOf(error));
     }
 
-    private static OkHttpClient tunedClient(BotConfig config) {
+    private static TunedClient tunedClient(BotConfig config) {
         Dispatcher dispatcher = new Dispatcher();
         int limit = config.concurrency() > 0 ? config.concurrency() : 64;
         int perHost = config.maxRequestsPerHost() > 0
@@ -211,7 +227,102 @@ public final class Main {
             builder.protocols(List.of(Protocol.HTTP_2, Protocol.HTTP_1_1));
         }
 
-        return builder.build();
+        OkHttpDiagnostics diagnostics = null;
+
+        if (config.okhttpEventListener()) {
+            diagnostics = new OkHttpDiagnostics(dispatcher);
+            builder.eventListener(diagnostics);
+        }
+
+        return new TunedClient(builder.build(), diagnostics);
+    }
+
+    private record TunedClient(OkHttpClient client, OkHttpDiagnostics diagnostics) {}
+
+    /**
+     * EventListener that records how many OkHttp calls and HTTP streams are actually in flight.
+     * The counts are independent of the application-level {@code Limits} semaphore, which makes it
+     * possible to tell an OkHttp slot leak apart from a permit held until the callback fires.
+     */
+    private static final class OkHttpDiagnostics extends EventListener {
+        private final Dispatcher dispatcher;
+        private final AtomicInteger callsInFlight = new AtomicInteger();
+        private final AtomicInteger maxCallsInFlight = new AtomicInteger();
+        private final AtomicInteger streamsInFlight = new AtomicInteger();
+        private final AtomicInteger maxStreamsInFlight = new AtomicInteger();
+        private final AtomicInteger maxDispatcherRunning = new AtomicInteger();
+        private final AtomicInteger maxDispatcherQueued = new AtomicInteger();
+        private final Set<Call> activeCalls = ConcurrentHashMap.newKeySet();
+        private final Set<Call> activeStreams = ConcurrentHashMap.newKeySet();
+
+        private OkHttpDiagnostics(Dispatcher dispatcher) {
+            this.dispatcher = dispatcher;
+        }
+
+        @Override
+        public void callStart(Call call) {
+            if (activeCalls.add(call)) {
+                updateMax(maxCallsInFlight, callsInFlight.incrementAndGet());
+            }
+
+            updateMax(maxDispatcherRunning, dispatcher.runningCallsCount());
+            updateMax(maxDispatcherQueued, dispatcher.queuedCallsCount());
+        }
+
+        @Override
+        public void callEnd(Call call) {
+            endCall(call);
+        }
+
+        @Override
+        public void callFailed(Call call, IOException ioe) {
+            endCall(call);
+        }
+
+        private void endCall(Call call) {
+            if (activeStreams.remove(call)) {
+                streamsInFlight.decrementAndGet();
+            }
+
+            if (activeCalls.remove(call)) {
+                callsInFlight.decrementAndGet();
+            }
+        }
+
+        @Override
+        public void requestHeadersStart(Call call) {
+            if (activeStreams.add(call)) {
+                updateMax(maxStreamsInFlight, streamsInFlight.incrementAndGet());
+            }
+        }
+
+        @Override
+        public void responseBodyEnd(Call call, long byteCount) {
+            if (activeStreams.remove(call)) {
+                streamsInFlight.decrementAndGet();
+            }
+        }
+
+        private String report(String botName) {
+            return "OKHTTP_DIAG bot="
+                    + botName
+                    + " maxCallsInFlight="
+                    + maxCallsInFlight.get()
+                    + " maxStreamsInFlight="
+                    + maxStreamsInFlight.get()
+                    + " maxDispatcherRunning="
+                    + maxDispatcherRunning.get()
+                    + " maxDispatcherQueued="
+                    + maxDispatcherQueued.get();
+        }
+
+        private static void updateMax(AtomicInteger max, int value) {
+            int previous;
+
+            while (value > (previous = max.get()) && !max.compareAndSet(previous, value)) {
+                // retry
+            }
+        }
     }
 
     private static TelegramUrl telegramUrl(BotConfig config) {

@@ -449,6 +449,8 @@ def derive(entry, matrix):
     if http_protocol == "h2" and not tls:
         raise ValueError("http_protocol=h2 requires tls=true")
 
+    okhttp_event_listener = bool(e.get("okhttp_event_listener", False))
+
     engine = str(e.get("webhook_engine", "javalin")).lower()
     if engine not in ("javalin", "tomcat", "tomcat-vt", "netty"):
         raise ValueError(f"unknown webhook_engine {engine}")
@@ -572,6 +574,7 @@ def derive(entry, matrix):
         "tag": str(e.get("tag", "") or ""),
         "tls": tls,
         "http_protocol": http_protocol,
+        "okhttp_event_listener": okhttp_event_listener,
         "webhook_engine": engine,
         "webhook_engine_label": engine_label,
         "webhook_ack_mode": ack_mode,
@@ -820,6 +823,8 @@ def build_bot_env(entry, matrix, out_dir, mock_url, webhook_port):
         "WEBHOOK_PATH": entry["webhook_path"],
         "WEBHOOK_SECRET": entry["secret_token"],
         "HTTP_PROTOCOL": entry["http_protocol"],
+        "OKHTTP_EVENT_LISTENER": (
+            "true" if entry.get("okhttp_event_listener") else "false"),
         "FILE_OP": entry["file_op"],
         "FILE_SIZE_BYTES": str(entry["file_size_bytes"]),
         "FILE_MODE": entry["file_mode"],
@@ -1191,6 +1196,8 @@ def run_one(entry, matrix, out_dir, *, pin=True, cpu_map=None,
         "expected_protocol": expected_protocol,
         "expected_protocol_count": expected_protocol_count,
         "protocol_dominant": protocol_dominant,
+        "max_send_in_flight": int(
+            (stats.get("connections", {}) or {}).get("max_send_in_flight", 0) or 0),
         "bytes_downloaded": int(metrics.get("bytes_downloaded", 0) or 0),
         "bytes_uploaded": int(metrics.get("bytes_uploaded", 0) or 0),
         "rate_limited_429": int(requests.get("rate_limited_429",

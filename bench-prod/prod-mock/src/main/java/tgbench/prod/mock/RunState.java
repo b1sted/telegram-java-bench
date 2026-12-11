@@ -98,6 +98,8 @@ public final class RunState {
     private final AtomicInteger maxActiveConnections = new AtomicInteger();
     private final AtomicInteger inFlight = new AtomicInteger();
     private final AtomicInteger maxInFlight = new AtomicInteger();
+    private final AtomicInteger sendInFlight = new AtomicInteger();
+    private final AtomicInteger maxSendInFlight = new AtomicInteger();
     private final ConcurrentHashMap<Integer, LongAdder> closedConnReqDist =
             new ConcurrentHashMap<>();
     private final ConcurrentHashMap<Integer, LongAdder> closedBotConnReqDist =
@@ -274,6 +276,7 @@ public final class RunState {
         botConnectionsOpened.reset();
         maxActiveConnections.set(activeConnections.get());
         maxInFlight.set(inFlight.get());
+        maxSendInFlight.set(sendInFlight.get());
         closedConnReqDist.clear();
         closedBotConnReqDist.clear();
 
@@ -357,6 +360,14 @@ public final class RunState {
 
     public void inFlightEnd() {
         inFlight.decrementAndGet();
+    }
+
+    public void sendInFlightStart() {
+        updateMax(maxSendInFlight, sendInFlight.incrementAndGet());
+    }
+
+    public void sendInFlightEnd() {
+        sendInFlight.decrementAndGet();
     }
 
     public void addBytesIn(int bytes) {
@@ -1092,6 +1103,9 @@ public final class RunState {
         sb.append(',');
         Json.key(sb, "max_in_flight");
         sb.append(maxInFlight.get());
+        sb.append(',');
+        Json.key(sb, "max_send_in_flight");
+        sb.append(maxSendInFlight.get());
         sb.append(',');
         Json.key(sb, "requests_per_connection");
         sb.append('{');
