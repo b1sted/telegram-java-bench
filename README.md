@@ -53,7 +53,7 @@ of the main matrix primarily because it has not been updated since May 2026 and
 looks abandoned; it also requires JDK 25.
 
 <p align="center">
-  <img src="bench-prod/analysis/plots/w3_tls_h2_throughput.png" alt="Outbound throughput over HTTP/1.1, HTTPS/1.1 and HTTPS/2" width="760">
+  <img src="bench-prod/analysis/en/plots/w3_tls_h2_throughput.png" alt="Outbound throughput over HTTP/1.1, HTTPS/1.1 and HTTPS/2" width="760">
   <br>
   <em>Outbound <code>sendMessage</code> throughput: HTTP/1.1, HTTPS/1.1 and HTTPS/2
   with 5 and 64 concurrent requests. Median with IQR whiskers.</em>
@@ -184,7 +184,7 @@ that did not lose data, not a stable configuration.
 │   ├── runner/                # Python runner and run matrices
 │   ├── scripts/               # corpus, validation, calibration, acceptance
 │   ├── docs/                  # benchmark reports and methodology
-│   ├── analysis/              # plots, tables, and claim tables
+│   ├── analysis/              # shared scripts + en/ru plots, tables and claims
 │   └── results/               # summaries + raw run.json for published series
 ├── bench-prod/                # production-like Gradle harness
 │   ├── prod-mock/             # Netty mock: webhook pusher, TLS/H2, files, 429
@@ -194,7 +194,7 @@ that did not lose data, not a stable configuration.
 │   ├── prod-*/                # outbound bots for w3/w5
 │   ├── runner/                # Python runner and smoke/final matrices
 │   ├── scripts/gen-certs.sh   # local CA and TLS material
-│   ├── analysis/              # plots, tables, claims, summary
+│   ├── analysis/              # shared scripts + en/ru plots, tables, claims, summary
 │   └── results/               # final summary + raw run.json for published series
 ├── smoke/                     # protocol-level smoke tests against a JDK stub
 ├── research/                  # source review of four libraries
@@ -320,15 +320,17 @@ rules, CPU isolation and preflight notes.
 
 - [`bench/results/`](bench/results/) — aggregated summaries and raw `run.json`
   files for every published long-polling series.
-- [`bench/analysis/`](bench/analysis/) — plots (PDF/EPS/SVG/PNG) and
-  `CLAIMS.md`.
+- [`bench/analysis/`](bench/analysis/) — shared `analyze.py`/`mem_limits.py`
+  plus per-language output in `en/` and `ru/` (plots in PDF/EPS/SVG/PNG and
+  `CLAIMS.md`).
 - [`bench/docs/`](bench/docs/) — the long-polling report, mock report, runner
   guide, tuning rules and deep dives into GC, heap limits, s3 and the Telebof
   race.
 - [`bench-prod/results/`](bench-prod/results/) — the final production summary,
   matrix, host metadata and raw `run.json` files for all 689 runs.
-- [`bench-prod/analysis/`](bench-prod/analysis/) — `CLAIMS.md`, `summary.md`,
-  generated tables and six plots in four formats.
+- [`bench-prod/analysis/`](bench-prod/analysis/) — shared scripts plus
+  per-language output in `en/` and `ru/`: `CLAIMS.md`, `summary.md`, generated
+  tables and the publication plots in four formats.
 - [`bench-prod/README.md`](bench-prod/README.md) — the production harness guide.
 
 ### Reproducibility
@@ -345,7 +347,8 @@ python3 -m venv .venv
 . .venv/bin/activate
 python3 -m pip install -r bench/analysis/requirements.txt
 cd bench
-python3 analysis/analyze.py --results results/<timestamp> --out analysis
+python3 analysis/analyze.py --results results/<timestamp> --out analysis/en --lang en
+python3 analysis/analyze.py --results results/<timestamp> --out analysis/ru --lang ru
 ```
 
 Rebuild the production analysis:
@@ -353,11 +356,14 @@ Rebuild the production analysis:
 ```bash
 python3 -m pip install -r bench-prod/analysis/requirements.txt
 cd bench-prod
-python3 analysis/analyze.py --results results/<timestamp> --out analysis
+python3 analysis/analyze.py --results results/<timestamp> --out analysis/en --lang en
+python3 analysis/analyze.py --results results/<timestamp> --out analysis/ru --lang ru
 ```
 
-If the raw `run.json` files are unavailable, pass the directory that contains
-the cached `runs.csv` as `--out` (the default `analysis` does this).
+If the raw `run.json` files are unavailable, pass the language directory that
+contains the cached `runs.csv` as `--out` (`analysis/en` or `analysis/ru`).
+`--lang` localizes plots, Markdown tables, `CLAIMS.md` and `summary.md`; CSV
+files keep canonical English column names.
 
 Derived working material — generated tables, flattened run data, internal
 matrices, additional Telebof experiments and diagnostic raw logs/JFR — is kept
