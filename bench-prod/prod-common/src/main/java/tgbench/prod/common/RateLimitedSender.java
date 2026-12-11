@@ -3,6 +3,7 @@ package tgbench.prod.common;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.ArrayDeque;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -28,6 +29,11 @@ import java.util.concurrent.atomic.LongAdder;
  *       {@code Thread.sleep}.
  * </ul>
  *
+ * <p>{@link #sendAsync} is the fully non-blocking path: the caller only enqueues the request and
+ * returns a {@link CompletableFuture}. Proactive pacing is implemented with one timer per queue
+ * head, so concurrent submitters cannot form a thundering herd and no scheduler task ever sleeps,
+ * calls {@code get()} or {@code join()}.
+ *
  * <p>The sender owns the 429/retry/error counters. Callers should not count the same failure again;
  * the w5 runner uses {@link #errors()} when it needs the final error total.
  */
@@ -47,16 +53,20 @@ public final class RateLimitedSender implements SendFunction, AutoCloseable {
     private final int chatRate;
     private final Map<Long, TokenBucket> chatBuckets = new ConcurrentHashMap<>();
     private final ScheduledExecutorService retryScheduler;
+    private final ArrayDeque<PendingAcquire> waitQueue = new ArrayDeque<>();
+    private boolean pacingScheduled;
 
     public RateLimitedSender(BotConfig config, BotLifecycle lifecycle, SendFunction delegate) {
         this.config = config;
         this.lifecycle = lifecycle;
         this.delegate = delegate;
 
-        if (config.proactiveRateLimit()) {
-            this.globalBucket =
-                    config.rateGlobal() > 0 ? new TokenBucket(config.rateGlobal()) : null;
-            this.chatRate = config.ratePerChat();
+        boolean needsScheduler =
+                config.proactiveRateLimit()
+                        || config.reactiveRateLimit()
+                        || config.sendMode().equals("async");
+
+        if (needsScheduler) {
             this.retryScheduler =
                     Executors.newSingleThreadScheduledExecutor(
                             runnable -> {
@@ -66,9 +76,16 @@ public final class RateLimitedSender implements SendFunction, AutoCloseable {
                                 return thread;
                             });
         } else {
+            this.retryScheduler = null;
+        }
+
+        if (config.proactiveRateLimit()) {
+            this.globalBucket =
+                    config.rateGlobal() > 0 ? new TokenBucket(config.rateGlobal()) : null;
+            this.chatRate = config.ratePerChat();
+        } else {
             this.globalBucket = null;
             this.chatRate = 0;
-            this.retryScheduler = null;
         }
     }
 
@@ -85,6 +102,30 @@ public final class RateLimitedSender implements SendFunction, AutoCloseable {
         }
 
         sendDirect(chatId, text);
+    }
+
+    /**
+     * Non-blocking counterpart of {@link #send}. The returned future completes when the library
+     * reports success or when the retry policy gives up.
+     */
+    public CompletableFuture<Void> sendAsync(
+            long chatId, String text, AsyncSubmitter asyncDelegate) {
+        CompletableFuture<Void> result = new CompletableFuture<>();
+
+        if (asyncDelegate == null) {
+            result.completeExceptionally(new IllegalArgumentException("asyncDelegate is required"));
+            return result;
+        }
+
+        if (config.proactiveRateLimit()) {
+            acquireProactiveAsync(
+                    chatId,
+                    () -> submitAsync(chatId, text, asyncDelegate, result, true, 1));
+        } else {
+            submitAsync(chatId, text, asyncDelegate, result, false, 1);
+        }
+
+        return result;
     }
 
     private void sendDirect(long chatId, String text) throws Exception {
@@ -163,32 +204,145 @@ public final class RateLimitedSender implements SendFunction, AutoCloseable {
 
         try {
             retryScheduler.schedule(
+                    () ->
+                            acquireProactiveAsync(
+                                    chatId,
+                                    () -> attemptDeferred(
+                                            chatId, text, retryNumber, deferred)),
+                    delayMs,
+                    TimeUnit.MILLISECONDS);
+        } catch (RejectedExecutionException e) {
+            deferred.completeExceptionally(e);
+        }
+    }
+
+    private void attemptDeferred(
+            long chatId, String text, int retryNumber, CompletableFuture<Void> deferred) {
+        try {
+            delegate.send(chatId, text);
+            deferred.complete(null);
+        } catch (RateLimitHitException e) {
+            recordRateLimit();
+
+            if (retryNumber >= MAX_ATTEMPTS - 1) {
+                deferred.completeExceptionally(e);
+                return;
+            }
+
+            recordRetry();
+            scheduleRetry(chatId, text, retryNumber + 1, deferred, e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            deferred.completeExceptionally(e);
+        } catch (Throwable t) {
+            deferred.completeExceptionally(t);
+        }
+    }
+
+    private void submitAsync(
+            long chatId,
+            String text,
+            AsyncSubmitter asyncDelegate,
+            CompletableFuture<Void> result,
+            boolean proactive,
+            int attempt) {
+        if (result.isDone()) {
+            return;
+        }
+
+        try {
+            asyncDelegate.submit(
+                    chatId,
+                    text,
+                    () -> result.complete(null),
+                    error ->
+                            onAsyncFailure(
+                                    chatId,
+                                    text,
+                                    asyncDelegate,
+                                    result,
+                                    proactive,
+                                    attempt,
+                                    error));
+        } catch (Throwable t) {
+            onAsyncFailure(chatId, text, asyncDelegate, result, proactive, attempt, t);
+        }
+    }
+
+    private void onAsyncFailure(
+            long chatId,
+            String text,
+            AsyncSubmitter asyncDelegate,
+            CompletableFuture<Void> result,
+            boolean proactive,
+            int attempt,
+            Throwable error) {
+        if (result.isDone()) {
+            return;
+        }
+
+        if (error instanceof RateLimitHitException rateLimit) {
+            recordRateLimit();
+
+            if ((config.proactiveRateLimit() || config.reactiveRateLimit())
+                    && attempt < MAX_ATTEMPTS) {
+                recordRetry();
+                scheduleAsyncRetry(
+                        chatId,
+                        text,
+                        asyncDelegate,
+                        result,
+                        proactive,
+                        attempt + 1,
+                        rateLimit.retryAfterSec() * 1_000L + RETRY_MARGIN_MS);
+                return;
+            }
+
+            failAsync(result, rateLimit);
+            return;
+        }
+
+        failAsync(result, error);
+    }
+
+    private void scheduleAsyncRetry(
+            long chatId,
+            String text,
+            AsyncSubmitter asyncDelegate,
+            CompletableFuture<Void> result,
+            boolean proactive,
+            int attempt,
+            long delayMs) {
+        try {
+            retryScheduler.schedule(
                     () -> {
-                        try {
-                            acquireProactive(chatId);
-                            delegate.send(chatId, text);
-                            deferred.complete(null);
-                        } catch (RateLimitHitException e) {
-                            recordRateLimit();
-
-                            if (retryNumber >= MAX_ATTEMPTS - 1) {
-                                deferred.completeExceptionally(e);
-                                return;
-                            }
-
-                            recordRetry();
-                            scheduleRetry(chatId, text, retryNumber + 1, deferred, e);
-                        } catch (InterruptedException e) {
-                            Thread.currentThread().interrupt();
-                            deferred.completeExceptionally(e);
-                        } catch (Throwable t) {
-                            deferred.completeExceptionally(t);
+                        if (proactive) {
+                            acquireProactiveAsync(
+                                    chatId,
+                                    () ->
+                                            submitAsync(
+                                                    chatId,
+                                                    text,
+                                                    asyncDelegate,
+                                                    result,
+                                                    true,
+                                                    attempt));
+                        } else {
+                            submitAsync(
+                                    chatId, text, asyncDelegate, result, false, attempt);
                         }
                     },
                     delayMs,
                     TimeUnit.MILLISECONDS);
         } catch (RejectedExecutionException e) {
-            deferred.completeExceptionally(e);
+            failAsync(result, e);
+        }
+    }
+
+    private void failAsync(CompletableFuture<Void> result, Throwable error) {
+        if (result.completeExceptionally(error)) {
+            errors.increment();
+            log.warn("rate-limited send failed: {}", error.toString());
         }
     }
 
@@ -247,6 +401,99 @@ public final class RateLimitedSender implements SendFunction, AutoCloseable {
         }
     }
 
+    /**
+     * Enqueues one waiter and guarantees that a single timer is armed for the queue head. The timer
+     * task issues one token and re-arms only for the next waiter, so a burst of submissions is
+     * paced without a thundering herd.
+     */
+    private void acquireProactiveAsync(long chatId, Runnable onAcquired) {
+        if (globalBucket == null && chatRate <= 0) {
+            onAcquired.run();
+            return;
+        }
+
+        synchronized (bucketLock) {
+            waitQueue.addLast(new PendingAcquire(chatId, onAcquired));
+
+            if (!pacingScheduled) {
+                pacingScheduled = true;
+                schedulePacingLocked(nextWaitNanosLocked());
+            }
+        }
+    }
+
+    private void pump() {
+        PendingAcquire ready = null;
+
+        synchronized (bucketLock) {
+            PendingAcquire head = waitQueue.peekFirst();
+
+            if (head == null) {
+                pacingScheduled = false;
+                return;
+            }
+
+            long now = System.nanoTime();
+            TokenBucket perChat = chatRate <= 0 ? null : chatBucket(head.chatId);
+            long globalWait = globalBucket == null ? 0L : globalBucket.delayNanos(now);
+            long chatWait = perChat == null ? 0L : perChat.delayNanos(now);
+            long wait = Math.max(globalWait, chatWait);
+
+            if (wait <= 0L) {
+                waitQueue.pollFirst();
+
+                if (globalBucket != null) {
+                    globalBucket.take(now);
+                }
+
+                if (perChat != null) {
+                    perChat.take(now);
+                }
+
+                ready = head;
+
+                if (waitQueue.isEmpty()) {
+                    pacingScheduled = false;
+                } else {
+                    schedulePacingLocked(nextWaitNanosLocked());
+                }
+            } else {
+                schedulePacingLocked(wait);
+            }
+        }
+
+        if (ready != null) {
+            try {
+                ready.onAcquired.run();
+            } catch (Throwable t) {
+                log.warn("proactive acquire callback failed: {}", t.toString());
+            }
+        }
+    }
+
+    private long nextWaitNanosLocked() {
+        PendingAcquire head = waitQueue.peekFirst();
+
+        if (head == null) {
+            return 0L;
+        }
+
+        long now = System.nanoTime();
+        TokenBucket perChat = chatRate <= 0 ? null : chatBucket(head.chatId);
+        long globalWait = globalBucket == null ? 0L : globalBucket.delayNanos(now);
+        long chatWait = perChat == null ? 0L : perChat.delayNanos(now);
+        return Math.max(globalWait, chatWait);
+    }
+
+    private void schedulePacingLocked(long delayNanos) {
+        try {
+            retryScheduler.schedule(
+                    this::pump, Math.max(0L, delayNanos), TimeUnit.NANOSECONDS);
+        } catch (RejectedExecutionException e) {
+            pacingScheduled = false;
+        }
+    }
+
     private TokenBucket chatBucket(long chatId) {
         return chatBuckets.computeIfAbsent(chatId, ignored -> new TokenBucket(chatRate));
     }
@@ -294,4 +541,6 @@ public final class RateLimitedSender implements SendFunction, AutoCloseable {
             retryScheduler.shutdownNow();
         }
     }
+
+    private record PendingAcquire(long chatId, Runnable onAcquired) {}
 }
