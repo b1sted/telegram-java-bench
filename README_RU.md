@@ -54,7 +54,7 @@
 JDK 25.
 
 <p align="center">
-  <img src="bench-prod/analysis/plots/w3_tls_h2_throughput.png" alt="Пропускная способность отправки через HTTP/1.1, HTTPS/1.1 и HTTPS/2" width="760">
+  <img src="bench-prod/analysis/en/plots/w3_tls_h2_throughput.png" alt="Пропускная способность отправки через HTTP/1.1, HTTPS/1.1 и HTTPS/2" width="760">
   <br>
   <em>Пропускная способность исходящего <code>sendMessage</code>: HTTP/1.1,
   HTTPS/1.1 и HTTPS/2 при 5 и 64 одновременных запросах. Медиана, усы — IQR.</em>
@@ -188,7 +188,7 @@ webhook, использует неожиданную версию HTTP или п
 │   ├── runner/                # Python-runner и матрицы прогонов
 │   ├── scripts/               # корпус, валидация, калибровка, приёмка
 │   ├── docs/                  # отчёты и методика
-│   ├── analysis/              # графики, таблицы и claim-таблицы
+│   ├── analysis/              # общие скрипты + en/ru графики, таблицы и claims
 │   └── results/               # summary + сырые run.json опубликованных серий
 ├── bench-prod/                # Gradle-харнесс production-like
 │   ├── prod-mock/             # Netty-мок: webhook pusher, TLS/H2, файлы, 429
@@ -198,7 +198,7 @@ webhook, использует неожиданную версию HTTP или п
 │   ├── prod-*/                # outbound-боты для w3/w5
 │   ├── runner/                # Python-runner и smoke/final-матрицы
 │   ├── scripts/gen-certs.sh   # локальный CA и TLS-материалы
-│   ├── analysis/              # графики, таблицы, claims, summary
+│   ├── analysis/              # общие скрипты + en/ru графики, таблицы, claims, summary
 │   └── results/               # финальный summary + сырые run.json опубликованной серии
 ├── smoke/                     # протокольные smoke-тесты против JDK-stub
 ├── research/                  # разбор исходников четырёх библиотек
@@ -324,15 +324,16 @@ python3 runner/runner.py run \
 
 - [`bench/results/`](bench/results/) — агрегированные summary и сырые
   `run.json` всех опубликованных long-polling-серий.
-- [`bench/analysis/`](bench/analysis/) — графики (PDF/EPS/SVG/PNG) и
-  `CLAIMS.md`.
+- [`bench/analysis/`](bench/analysis/) — общие `analyze.py`/`mem_limits.py`
+  и вывод по языкам в `en/` и `ru/` (графики PDF/EPS/SVG/PNG и `CLAIMS.md`).
 - [`bench/docs/`](bench/docs/) — отчёт по long polling, отчёт по mock,
   руководство по runner'у, правила тюнинга и разборы GC, лимитов heap, s3 и
   гонки Telebof.
 - [`bench-prod/results/`](bench-prod/results/) — финальный production-summary,
   матрица, метаданные хоста и сырые `run.json` всех 689 прогонов.
-- [`bench-prod/analysis/`](bench-prod/analysis/) — `CLAIMS.md`, `summary.md`,
-  сгенерированные таблицы и шесть графиков в четырёх форматах.
+- [`bench-prod/analysis/`](bench-prod/analysis/) — общие скрипты и вывод по
+  языкам в `en/` и `ru/`: `CLAIMS.md`, `summary.md`, сгенерированные таблицы и
+  графики для публикации в четырёх форматах.
 - [`bench-prod/README.md`](bench-prod/README.md) — руководство по production-
   харнессу.
 
@@ -351,7 +352,8 @@ python3 -m venv .venv
 . .venv/bin/activate
 python3 -m pip install -r bench/analysis/requirements.txt
 cd bench
-python3 analysis/analyze.py --results results/<timestamp> --out analysis
+python3 analysis/analyze.py --results results/<timestamp> --out analysis/en --lang en
+python3 analysis/analyze.py --results results/<timestamp> --out analysis/ru --lang ru
 ```
 
 Пересобрать production-анализ:
@@ -359,11 +361,14 @@ python3 analysis/analyze.py --results results/<timestamp> --out analysis
 ```bash
 python3 -m pip install -r bench-prod/analysis/requirements.txt
 cd bench-prod
-python3 analysis/analyze.py --results results/<timestamp> --out analysis
+python3 analysis/analyze.py --results results/<timestamp> --out analysis/en --lang en
+python3 analysis/analyze.py --results results/<timestamp> --out analysis/ru --lang ru
 ```
 
-Если сырых `run.json` нет, передайте в `--out` каталог с сохранённым
-`runs.csv` (по умолчанию это `analysis`).
+Если сырых `run.json` нет, передайте в `--out` каталог языка с сохранённым
+`runs.csv` (`analysis/en` или `analysis/ru`). `--lang` локализует графики,
+Markdown-таблицы, `CLAIMS.md` и `summary.md`; в CSV остаются канонические
+английские имена колонок.
 
 Производные рабочие материалы — сгенерированные таблицы, плоские данные
 прогонов, внутренние матрицы, дополнительные эксперименты Telebof и сырые

@@ -3,7 +3,9 @@
 
 Reads runner run.json files (falling back to a cached runs.csv when raw runs
 are absent), uses only valid runs for performance statistics, and writes
-PDF/EPS/SVG/PNG(600 DPI) plots plus CSV/Markdown tables under analysis/.
+PDF/EPS/SVG/PNG(600 DPI) plots plus CSV/Markdown tables, CLAIMS.md and
+summary.md under the output directory (``--out``, by default
+``analysis/<lang>``).
 """
 
 from __future__ import annotations
@@ -54,6 +56,8 @@ TEXTS = {
         "cpu_ylabel": "CPU time, µs / update",
         "cold_start": "Cold start",
         "warm_up_5k": "After 5 000 warm-up",
+        "s1_phase_cold": "cold",
+        "s1_phase_warm": "warm {warmup}",
         "n_5k": "5 000 updates",
         "n_50k": "50 000 updates",
         "s2_title": "Slow handler (50 ms delay): scaling with worker threads",
@@ -94,6 +98,8 @@ TEXTS = {
         "cpu_ylabel": "Время CPU, мкс / апдейт",
         "cold_start": "Холодный старт",
         "warm_up_5k": "После прогрева (5 000)",
+        "s1_phase_cold": "холодный старт",
+        "s1_phase_warm": "после прогрева {warmup}",
         "n_5k": "5 000 апдейтов",
         "n_50k": "50 000 апдейтов",
         "s2_title": "Медленный обработчик (задержка 50 мс): масштаб по потокам",
@@ -123,6 +129,200 @@ TEXTS = {
         "telebof_valid_title": "Telebof (приём + ответ): доля прогонов без потерь",
         "telebof_valid_ylabel": "Доля валидных прогонов",
         "cv_note": "* Разброс CV > 10%",
+    },
+}
+
+# Localized Markdown headers. CSV files keep the canonical English column
+# names so the raw data stays stable across languages.
+COLUMN_LABELS = {
+    "en": {},
+    "ru": {
+        "dir": "каталог",
+        "bot": "библиотека",
+        "mode": "режим",
+        "scenario": "сценарий",
+        "tag": "тег",
+        "tls": "TLS",
+        "http_protocol": "HTTP-протокол",
+        "transport": "транспорт",
+        "webhook_engine": "webhook-движок",
+        "webhook_engine_label": "webhook-движок",
+        "webhook_ack_mode": "режим ACK",
+        "webhook_concurrency": "параллелизм webhook",
+        "webhook_target_rps": "целевой RPS webhook",
+        "webhook_threads": "потоки webhook",
+        "threads": "потоки",
+        "concurrency": "параллелизм",
+        "max_requests_per_host": "макс. запросов на хост",
+        "db_pool": "пул БД",
+        "delay_ms": "задержка, мс",
+        "mock_send_delay_ms": "задержка мока, мс",
+        "updates": "апдейты",
+        "warmup": "прогрев",
+        "send_mode": "режим отправки",
+        "send_count": "сообщений",
+        "file_op": "операция с файлом",
+        "file_size_bytes": "размер файла, Б",
+        "file_mode": "режим файла",
+        "xmx_mib": "Xmx, МиБ",
+        "rate_limit_mode": "режим rate limit",
+        "rate_global": "лимит, общий",
+        "rate_per_chat": "лимит на чат",
+        "rate_limit_global_mock": "лимит мока, общий",
+        "rate_limit_per_chat_mock": "лимит мока на чат",
+        "rate_limit_burst": "burst",
+        "rate_limit_burst_global": "burst, общий",
+        "rate_limit_burst_per_chat": "burst на чат",
+        "retry_after_sec": "retry_after, с",
+        "telebof_num_threads": "потоки Telebof",
+        "runs_total": "прогонов",
+        "runs_valid": "валидных",
+        "valid_fraction": "доля валидных",
+        "oom_runs": "OOM-прогонов",
+        "early_exit_runs": "ранних выходов",
+        "timed_out_runs": "таймаутов",
+        "unstable": "нестабильно",
+        "invalid_reasons": "причины невалидности",
+        "throughput_window_median": "пропускная способность, медиана",
+        "throughput_window_cv": "CV пропускной способности",
+        "cpu_us_per_event_median": "CPU, мкс/апдейт",
+        "wall_ms_median": "время, медиана, мс",
+        "wall_ms_cv": "CV времени",
+        "send_duration_ms_median": "длительность отправки, медиана, мс",
+        "send_duration_ms_cv": "CV длительности отправки",
+        "send_messages_median": "доставлено, медиана",
+        "send_attempts_median": "попыток отправки, медиана",
+        "rate_limited_429_median": "ответов 429, медиана",
+        "retries_total_median": "повторов, медиана",
+        "loss_median": "потерь, медиана",
+        "errors_median": "ошибок, медиана",
+        "ack_p95_ms_median": "ACK p95, медиана, мс",
+        "webhook_ack_ok_median": "успешных ACK, медиана",
+        "webhook_errors_median": "ошибок webhook, медиана",
+        "lost_median": "потеряно, медиана",
+        "duplicates_median": "дубликатов, медиана",
+        "http_h1_median": "HTTP/1.1, медиана",
+        "http_h2_median": "HTTP/2, медиана",
+        "tls_handshakes_median": "TLS-рукопожатий, медиана",
+        "gc_ms_per_1k_events_median": "GC, мс/1k апдейтов",
+        "gc_count_median": "GC-сборок, медиана",
+        "gc_time_ms_median": "время GC, медиана, мс",
+        "gc_log_pause_ms_median": "паузы GC, медиана, мс",
+        "gc_log_pauses_median": "пауз GC, медиана",
+        "heap_mib_median": "куча, медиана, МиБ",
+        "rss_mib_median": "RSS, медиана, МиБ",
+        "alloc_bytes_per_event_median": "аллокации, Б/апдейт",
+        "bytes_downloaded_median": "скачано, медиана, Б",
+        "bytes_uploaded_median": "отправлено, медиана, Б",
+        "max_in_flight_median": "макс. в полёте, медиана",
+        "bot_opened_median": "открыто ботов, медиана",
+        "ideal_tput": "идеальная пропускная способность",
+        "ratio": "отношение",
+        "ramp_limited": "ограничено разгоном",
+        "claim": "утверждение",
+        "value": "значение",
+        "valid": "валидных",
+        "runs_glob": "runs_glob",
+    },
+}
+
+DOC_TEXTS = {
+    "en": {
+        "empty_table": "_(empty)_",
+        "claims_title": "# CLAIMS",
+        "claims_source": "Source",
+        "claims_intro": "Every number below is taken from the listed run "
+                        "directories; `runs_glob` is relative to `results/`.",
+        "claims_unstable_note": "Groups whose throughput or wall-time CV "
+                                "exceeds 10% are marked `unstable` in "
+                                "`summary.md`; their medians are still reported "
+                                "but should be treated as noisy.",
+        "summary_title": "# Summary",
+        "summary_runs": "runs",
+        "summary_valid": "valid",
+        "summary_groups": "groups",
+        "summary_stability": "## Stability (CV > 10%)",
+        "summary_stability_intro": "The following groups exceed 10% CV in "
+                                   "throughput or wall time. Their medians above "
+                                   "are still reported, but the spread is large "
+                                   "and any comparison involving them should be "
+                                   "qualified.",
+        "summary_plots": "## Plots",
+        "summary_tables_note": "Tables are in `tables/`; every claim is in "
+                               "`CLAIMS.md`.",
+    },
+    "ru": {
+        "empty_table": "_(пусто)_",
+        "claims_title": "# CLAIMS",
+        "claims_source": "Источник",
+        "claims_intro": "Все числа ниже взяты из перечисленных каталогов "
+                        "прогонов; `runs_glob` указан относительно `results/`.",
+        "claims_unstable_note": "Группы, у которых CV пропускной способности "
+                                "или времени превышает 10%, помечены как "
+                                "`unstable` в `summary.md`; их медианы всё равно "
+                                "приведены, но к ним следует относиться как к "
+                                "шумным.",
+        "summary_title": "# Сводка",
+        "summary_runs": "прогонов",
+        "summary_valid": "валидных",
+        "summary_groups": "групп",
+        "summary_stability": "## Стабильность (CV > 10%)",
+        "summary_stability_intro": "У перечисленных групп CV пропускной "
+                                   "способности или времени превышает 10%. Их "
+                                   "медианы выше всё равно приведены, но разброс "
+                                   "велик, и любые сравнения с их участием нужно "
+                                   "оговаривать.",
+        "summary_plots": "## Графики",
+        "summary_tables_note": "Таблицы — в `tables/`; все утверждения — в "
+                               "`CLAIMS.md`.",
+    },
+}
+
+CLAIM_TEXTS = {
+    "en": {
+        "throughput": "{label} throughput_window",
+        "cpu": "{label} cpu_us_per_event",
+        "valid_fraction": "{label} valid fraction",
+        "s2_tuned": "s2 tuned {bot} THREADS={threads}",
+        "s3_send": "s3 {label} delay={delay} ms send duration",
+        "telebof_s1b": "Telebof s1b {label} valid fraction",
+        "telebof_s2": "Telebof s2 naive valid fraction",
+        "s3_plateau": "s3 plateau {bot} CONCURRENCY={concurrency} d30",
+        "mem_alloc": "mem256 {bot} {scenario} alloc_bytes_per_event",
+        "mem_valid": "mem256 {bot} {scenario} valid fraction",
+        "overall": "overall valid fraction",
+    },
+    "ru": {
+        "throughput": "{label}: пропускная способность (throughput_window)",
+        "cpu": "{label}: время CPU (cpu_us_per_event)",
+        "valid_fraction": "{label}: доля валидных прогонов",
+        "s2_tuned": "s2 tuned {bot}: THREADS={threads}",
+        "s3_send": "s3 {label}, задержка {delay} мс: длительность отправки",
+        "telebof_s1b": "Telebof s1b {label}: доля валидных прогонов",
+        "telebof_s2": "Telebof s2 naive: доля валидных прогонов",
+        "s3_plateau": "s3 plateau {bot}: CONCURRENCY={concurrency}, d30",
+        "mem_alloc": "mem256 {bot} {scenario}: alloc_bytes_per_event",
+        "mem_valid": "mem256 {bot} {scenario}: доля валидных прогонов",
+        "overall": "общая доля валидных прогонов",
+    },
+}
+
+UNITS = {
+    "en": {
+        "events_s": "events/s",
+        "us": "us",
+        "ms": "ms",
+        "b_event": "B/event",
+        "ratio": "ratio",
+        "ramp": " (ramp-limited)",
+    },
+    "ru": {
+        "events_s": "событий/с",
+        "us": "мкс",
+        "ms": "мс",
+        "b_event": "Б/событие",
+        "ratio": "коэффициент",
+        "ramp": " (ограничено разгоном)",
     },
 }
 
@@ -629,17 +829,24 @@ def plot_s3_steady(root: Path, out_base: Path, lang: str) -> None:
     plt.close(fig)
 
 
-def to_markdown(df: pd.DataFrame) -> str:
+def to_markdown(df: pd.DataFrame, lang: str = "en") -> str:
     if df.empty:
-        return "_(empty)_\n"
+        return DOC_TEXTS[lang]["empty_table"] + "\n"
+    labels = COLUMN_LABELS.get(lang, {})
     cols = list(df.columns)
-    lines = ["| " + " | ".join(cols) + " |",
+    headers = [labels.get(col, col) for col in cols]
+    lines = ["| " + " | ".join(headers) + " |",
              "|" + "|".join(["---"] * len(cols)) + "|"]
     for _, row in df.iterrows():
         cells = []
         for col in cols:
             val = row[col]
-            if isinstance(val, float):
+            if isinstance(val, (bool, np.bool_)):
+                if lang == "ru":
+                    cells.append("да" if val else "нет")
+                else:
+                    cells.append("True" if val else "False")
+            elif isinstance(val, float):
                 if math.isnan(val):
                     cells.append("")
                 elif col.endswith("_fraction"):
@@ -654,21 +861,23 @@ def to_markdown(df: pd.DataFrame) -> str:
     return "\n".join(lines) + "\n"
 
 
-def save_table(df: pd.DataFrame, base: Path) -> None:
+def save_table(df: pd.DataFrame, base: Path, lang: str = "en") -> None:
     base.parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(base.with_suffix(".csv"), index=False)
-    base.with_suffix(".md").write_text(to_markdown(df))
+    base.with_suffix(".md").write_text(to_markdown(df, lang))
 
 
-def label_s1(df: pd.DataFrame, scenario: str) -> pd.DataFrame:
+def label_s1(df: pd.DataFrame, scenario: str, lang: str = "en") -> pd.DataFrame:
     df = df.copy()
+    t = TEXTS[lang]
     labels = []
     for _, row in df.iterrows():
         bot = BOT_STYLES.get(str(row["bot"]), {}).get("label", str(row["bot"]))
         if row["bot"] == "telebof":
             bot = f"Telebof tt{row['telebof_num_threads']}"
         if scenario == "s1a":
-            phase = "cold" if row["warmup"] == 0 else f"warm {row['warmup']}"
+            phase = (t["s1_phase_cold"] if row["warmup"] == 0
+                     else t["s1_phase_warm"].format(warmup=row["warmup"]))
         else:
             phase = f"N={row['updates']}"
         labels.append(f"{bot}\n{phase}")
@@ -681,16 +890,18 @@ def main() -> None:
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--results", required=True)
-    parser.add_argument("--out", default="analysis")
+    parser.add_argument("--out", default=None,
+                        help="Output directory (default: analysis/<lang>)")
     parser.add_argument("--lang", choices=["en", "ru"], default="en",
-                        help="Language for plot titles, axes and legends")
+                        help="Language for plot titles, axes, legends, "
+                             "Markdown tables, CLAIMS.md and summary.md")
     args = parser.parse_args()
 
     lang = args.lang
     t_lbl = TEXTS[lang]
 
     root = Path(args.results)
-    out = Path(args.out)
+    out = Path(args.out) if args.out else Path("analysis") / lang
     plots = out / "plots"
     tables = out / "tables"
     plots.mkdir(parents=True, exist_ok=True)
@@ -715,15 +926,15 @@ def main() -> None:
                 "valid_fraction", "oom_runs", "early_exit_runs", "unstable"]
     reliability = grouped[rel_cols].sort_values(
         ["scenario", "bot", "mode", "updates", "warmup", "tag"])
-    save_table(reliability, tables / "reliability")
+    save_table(reliability, tables / "reliability", lang)
     telebof_rel = reliability[reliability["bot"] == "telebof"]
-    save_table(telebof_rel, tables / "telebof_reliability")
+    save_table(telebof_rel, tables / "telebof_reliability", lang)
 
     # ---------------- s1a / s1b ---------------------------------------
     s1a = grouped[(grouped["scenario"] == "s1a")
                   & (grouped["mode"] == "naive")
                   & (grouped["tag"] == "")].copy()
-    s1a = label_s1(s1a, "s1a")
+    s1a = label_s1(s1a, "s1a", lang)
     s1a = s1a[s1a["runs_valid"] > 0].sort_values(["bot", "warmup"])
     plot_grouped_metric(
         s1a, "throughput_window",
@@ -745,7 +956,7 @@ def main() -> None:
     s1b = grouped[(grouped["scenario"] == "s1b")
                   & (grouped["mode"] == "naive")
                   & (grouped["tag"] == "")].copy()
-    s1b = label_s1(s1b, "s1b")
+    s1b = label_s1(s1b, "s1b", lang)
     s1b = s1b[s1b["runs_valid"] > 0].sort_values(
         ["bot", "updates", "telebof_num_threads"])
     plot_grouped_metric(
@@ -775,7 +986,7 @@ def main() -> None:
                      & (grouped["runs_valid"] > 0)][memory_cols]
     memory = memory.sort_values(["scenario", "bot", "updates", "warmup",
                                  "telebof_num_threads"])
-    save_table(memory, tables / "s1_memory")
+    save_table(memory, tables / "s1_memory", lang)
 
     mem256_cols = ["bot", "mode", "scenario", "updates", "send_mode",
                    "mock_send_delay_ms", "send_count", "runs_valid",
@@ -783,7 +994,7 @@ def main() -> None:
                    "heap_mib_median", "rss_mib_median", "gc_count_median",
                    "gc_time_ms_median", "alloc_bytes_per_event_median"]
     mem256 = grouped[grouped["tag"] == "mem256"][mem256_cols]
-    save_table(mem256.sort_values(["scenario", "bot"]), tables / "mem256")
+    save_table(mem256.sort_values(["scenario", "bot"]), tables / "mem256", lang)
 
     # ---------------- s2 ------------------------------------------------
     s2 = grouped[(grouped["scenario"] == "s2") & (grouped["tag"] == "")].copy()
@@ -862,7 +1073,7 @@ def main() -> None:
                "throughput_window_cv", "cpu_us_per_event_median",
                "alloc_bytes_per_event_median", "unstable"]
     save_table(s2[s2_cols].sort_values(["mode", "bot", "threads", "db_pool"]),
-               tables / "s2")
+               tables / "s2", lang)
 
     # ---------------- s3 ------------------------------------------------
     s3 = grouped[(grouped["scenario"] == "s3") & (grouped["tag"] == "")].copy()
@@ -877,7 +1088,7 @@ def main() -> None:
                "bot_opened_median", "max_in_flight_median", "unstable"]
     save_table(s3[s3_cols].sort_values(["bot", "mode", "concurrency",
                                         "mock_send_delay_ms"]),
-               tables / "s3")
+               tables / "s3", lang)
 
     s3_time = s3_perf[(s3_perf["mode"] == "naive")
                       | ((s3_perf["mode"] == "tuned")
@@ -1013,7 +1224,7 @@ def main() -> None:
         pcols = ["bot", "mode", "concurrency", "throughput_window_median",
                  "ideal_tput", "ratio", "ramp_limited", "runs_valid", "runs_total"]
         save_table(plateau[pcols].sort_values(["bot", "concurrency"]),
-                   tables / "s3_plateau")
+                   tables / "s3_plateau", lang)
 
     # ---------------- Telebof valid fraction vs N -----------------------
     t = reliability[(reliability["bot"] == "telebof")
@@ -1078,39 +1289,50 @@ def main() -> None:
             "runs_glob": f"{root.name}/{prefix}-*",
         })
 
+    ct = CLAIM_TEXTS[lang]
+    u = UNITS[lang]
     for _, row in s1a.iterrows():
-        add_claim(f"{row['label'].replace(chr(10), ' ')} throughput_window",
-                  f"{row['throughput_window_median']:.1f} events/s", s1a[s1a["label"] == row["label"]])
-        add_claim(f"{row['label'].replace(chr(10), ' ')} cpu_us_per_event",
-                  f"{row['cpu_us_per_event_median']:.2f} us", s1a[s1a["label"] == row["label"]])
+        label = row['label'].replace(chr(10), ' ')
+        add_claim(ct["throughput"].format(label=label),
+                  f"{row['throughput_window_median']:.1f} {u['events_s']}",
+                  s1a[s1a["label"] == row["label"]])
+        add_claim(ct["cpu"].format(label=label),
+                  f"{row['cpu_us_per_event_median']:.2f} {u['us']}",
+                  s1a[s1a["label"] == row["label"]])
     for _, row in s1b.iterrows():
-        add_claim(f"{row['label'].replace(chr(10), ' ')} throughput_window",
-                  f"{row['throughput_window_median']:.1f} events/s", s1b[s1b["label"] == row["label"]])
-        add_claim(f"{row['label'].replace(chr(10), ' ')} valid fraction",
-                  f"{row['valid_fraction']:.0%}", s1b[s1b["label"] == row["label"]])
+        label = row['label'].replace(chr(10), ' ')
+        add_claim(ct["throughput"].format(label=label),
+                  f"{row['throughput_window_median']:.1f} {u['events_s']}",
+                  s1b[s1b["label"] == row["label"]])
+        add_claim(ct["valid_fraction"].format(label=label),
+                  f"{row['valid_fraction']:.0%}",
+                  s1b[s1b["label"] == row["label"]])
     for _, row in s2_tuned.iterrows():
-        add_claim(f"s2 tuned {row['bot']} THREADS={row['threads']}",
-                  f"{row['throughput_window_median']:.1f} events/s",
+        add_claim(ct["s2_tuned"].format(bot=row['bot'], threads=row['threads']),
+                  f"{row['throughput_window_median']:.1f} {u['events_s']}",
                   s2_tuned[(s2_tuned["bot"] == row["bot"])
                            & (s2_tuned["threads"] == row["threads"])])
     for _, row in s3_perf.iterrows():
-        add_claim(f"s3 {row['label']} delay={row['mock_send_delay_ms']} ms send duration",
-                  f"{row['send_duration_ms_median']:.1f} ms",
+        add_claim(ct["s3_send"].format(label=row['label'],
+                                       delay=row['mock_send_delay_ms']),
+                  f"{row['send_duration_ms_median']:.1f} {u['ms']}",
                   s3_perf[(s3_perf["label"] == row["label"])
                           & (s3_perf["mock_send_delay_ms"] == row["mock_send_delay_ms"])])
     for _, row in t.iterrows():
-        add_claim(f"Telebof s1b {row['label'].replace(chr(10), ' ')} valid fraction",
+        label = row['label'].replace(chr(10), ' ')
+        add_claim(ct["telebof_s1b"].format(label=label),
                   f"{row['valid_fraction']:.0%}",
                   t[t["label"] == row["label"]])
     telebof_s2 = reliability[(reliability["bot"] == "telebof")
                              & (reliability["scenario"] == "s2")]
     if not telebof_s2.empty:
-        add_claim("Telebof s2 naive valid fraction",
+        add_claim(ct["telebof_s2"],
                   f"{telebof_s2.iloc[0]['valid_fraction']:.0%}", telebof_s2)
     for _, row in plateau.iterrows():
-        add_claim(f"s3 plateau {row['bot']} CONCURRENCY={row['concurrency']} d30",
-                  f"ratio {row['ratio']:.2f}"
-                  + (" (ramp-limited)" if row["ramp_limited"] else ""),
+        add_claim(ct["s3_plateau"].format(bot=row['bot'],
+                                          concurrency=row['concurrency']),
+                  f"{u['ratio']} {row['ratio']:.2f}"
+                  + (u["ramp"] if row["ramp_limited"] else ""),
                   plateau[(plateau["bot"] == row["bot"])
                           & (plateau["concurrency"] == row["concurrency"])])
     mem256_groups = grouped[grouped["tag"] == "mem256"]
@@ -1118,26 +1340,28 @@ def main() -> None:
         part = mem256_groups[(mem256_groups["bot"] == row["bot"])
                              & (mem256_groups["scenario"] == row["scenario"])]
         if row["runs_valid"] > 0:
-            add_claim(f"mem256 {row['bot']} {row['scenario']} alloc_bytes_per_event",
-                      f"{row['alloc_bytes_per_event_median']:.0f} B/event", part)
-        add_claim(f"mem256 {row['bot']} {row['scenario']} valid fraction",
+            add_claim(ct["mem_alloc"].format(bot=row['bot'],
+                                             scenario=row['scenario']),
+                      f"{row['alloc_bytes_per_event_median']:.0f} {u['b_event']}", part)
+        add_claim(ct["mem_valid"].format(bot=row['bot'],
+                                         scenario=row['scenario']),
                   f"{row['valid_fraction']:.0%}", part)
     total_runs = int(reliability["runs_total"].sum())
     total_valid = int(reliability["runs_valid"].sum())
     claims.append({
-        "claim": "overall valid fraction",
+        "claim": ct["overall"],
         "value": f"{total_valid}/{total_runs} ({total_valid / total_runs:.1%})",
         "valid": f"{total_valid}/{total_runs}",
         "runs_glob": f"{root.name}/*",
     })
 
     claims_df = pd.DataFrame(claims).drop_duplicates()
-    save_table(claims_df, tables / "claims")
-    lines = ["# CLAIMS", "",
-             f"Source: `{root}`", "",
-             "Every number below is taken from the listed run directories; "
-             "`runs_glob` is relative to `results/`.", "",
-             to_markdown(claims_df), ""]
+    save_table(claims_df, tables / "claims", lang)
+    doc = DOC_TEXTS[lang]
+    lines = [doc["claims_title"], "",
+             f"{doc['claims_source']}: `{root}`", "",
+             doc["claims_intro"], "",
+             to_markdown(claims_df, lang), ""]
     (out / "CLAIMS.md").write_text("\n".join(lines))
     print(f"Wrote analysis ({lang}) to {out} ({len(df)} runs, {len(grouped)} groups)")
 

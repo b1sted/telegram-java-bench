@@ -13,4 +13,5 @@
 | [`TUNING_SNIPPETS.md`](TUNING_SNIPPETS.md) | Minimal tuning snippets used for the article's size comparison |
 
 The aggregated numbers live in [`../results/`](../results/); plots and the
-claim table live in [`../analysis/`](../analysis/).
+claim table live in [`../analysis/en/`](../analysis/en/) and
+[`../analysis/ru/`](../analysis/ru/).

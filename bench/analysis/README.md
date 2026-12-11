@@ -5,15 +5,33 @@ Stage-3 post-processing for a runner results directory.
 The production-like analysis (`w1..w5`) lives in
 [`../../bench-prod/analysis/`](../../bench-prod/analysis/README.md).
 
+The scripts and requirements are shared at the top level; the generated output
+is split by language so English and Russian plots/tables live side by side:
+
+```
+analysis/
+├── analyze.py
+├── mem_limits.py
+├── requirements.txt
+├── en/            # English plots, tables and CLAIMS.md
+└── ru/            # Russian plots, tables and CLAIMS.md
+```
+
 ```bash
 python3 -m pip install -r analysis/requirements.txt
-python3 analysis/analyze.py --results results/<ts> --out analysis
+python3 analysis/analyze.py --results results/<ts> --out analysis/en --lang en
+python3 analysis/analyze.py --results results/<ts> --out analysis/ru --lang ru
 ```
 
 `analyze.py` reads `*/run.json` below the results directory. If those files are
-absent, it reuses the `runs.csv` written by an earlier pass from `--out`.
+absent, it reuses the `runs.csv` written by an earlier pass from the language
+directory (`--out`).
 
-Outputs:
+`--lang` localizes the plots, Markdown table headers, `CLAIMS.md` and
+`summary.md`. CSV files keep the canonical English column names; the localized
+claim text is stored in `tables/claims.csv` as well.
+
+Outputs per language (`analysis/en/` and `analysis/ru/`):
 
 - `plots/` — PDF, EPS, SVG, and 600 DPI PNG:
   - `s1a_*`, `s1b_*` — `throughput_window` and `cpu_us_per_event`
