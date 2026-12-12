@@ -220,6 +220,12 @@ that did not lose data, not a stable configuration.
 each has its own dependencies and lifecycle. `bench-prod/` reuses the corpus
 generator from `bench/`.
 
+### Language conventions
+
+Russian documents use the `_RU` suffix (for example, `README_RU.md`).
+Generated analysis is split by language into `analysis/en/` and `analysis/ru/`;
+the language is encoded by the directory, not by the file name.
+
 ## Requirements
 
 - **JDK 21** (see `.java-version`). Both Gradle builds target `options.release = 21`.
