@@ -1,5 +1,7 @@
 # WebhookPusher calibration
 
+> Русская версия: [calibration_RU.md](calibration_RU.md)
+
 mock CPUs: `12-19`; load CPUs: `0-11`
 
 ```

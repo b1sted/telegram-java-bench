@@ -1,5 +1,7 @@
 # Telebof 2.3.0: отдельные эксперименты
 
+> English version: [TELEBOF_EXPERIMENTS.md](TELEBOF_EXPERIMENTS.md)
+
 Дата: 2026-12-04. Основная tuned-матрица исключает Telebof
 (`tuned_supported=false`, `numThreads=1`). Здесь — два эксперимента вне
 матрицы: виртуальные потоки на JDK 25 и 30 прогонов `numThreads=1` в s1b.

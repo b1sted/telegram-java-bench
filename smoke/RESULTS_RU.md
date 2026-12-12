@@ -1,5 +1,7 @@
 # Smoke: экспериментальная проверка «открытых вопросов»
 
+> English version: [RESULTS.md](RESULTS.md)
+
 Бенч собран в `smoke/` (Gradle, Groovy DSL, JDK 21). Проверялись три библиотеки:
 TelegramBots 10.4.0, pengrad/java-telegram-bot-api 10.4.0, Telebof 2.3.0.
 Teleight исключён согласно ограничениям задачи.

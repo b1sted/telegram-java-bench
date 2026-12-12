@@ -1,5 +1,7 @@
 # TelegramBots (rubenlagus/TelegramBots)
 
+> Русская версия: [TelegramBots_RU.md](TelegramBots_RU.md)
+
 > Repository: `libs/TelegramBots`  
 > Version studied: tag `v10.4.0`, HEAD at the tag.  
 > For the long polling + sendMessage scenario, the `telegrambots-longpolling` and `telegrambots-client` modules are needed; `telegrambots-meta` comes transitively.

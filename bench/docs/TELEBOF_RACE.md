@@ -1,5 +1,7 @@
 # Telebof 2.3.0: race on the shared `Request.Builder`
 
+> Русская версия: [TELEBOF_RACE_RU.md](TELEBOF_RACE_RU.md)
+
 Verification date: 2026-12-04. Version: `io.github.natanimn:telebof:2.3.0`.
 Repro module: `repro-telebof-race` (JDK `com.sun.net.httpserver.HttpServer`, separate process).
 
