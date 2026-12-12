@@ -34,7 +34,7 @@ if [[ ! -f "${CERT_DIR}/ca.key" || ! -f "${CERT_DIR}/ca.crt" ]]; then
         -key "${CERT_DIR}/ca.key" \
         -sha256 \
         -days "${DAYS}" \
-        -subj "/CN=telegram-java-bots-prod-local-ca" \
+        -subj "/CN=telegram-java-bench-prod-local-ca" \
         -out "${CERT_DIR}/ca.crt"
 else
     echo "==> reusing existing local CA"
@@ -92,7 +92,7 @@ rm -f "${CERT_DIR}/truststore.p12"
 keytool \
     -importcert \
     -noprompt \
-    -alias telegram-java-bots-prod-local-ca \
+    -alias telegram-java-bench-prod-local-ca \
     -file "${CERT_DIR}/ca.crt" \
     -keystore "${CERT_DIR}/truststore.p12" \
     -storetype PKCS12 \
