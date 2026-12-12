@@ -8,8 +8,8 @@
 </p>
 
 <p align="center">
-    <a href="https://github.com/b1sted/telegram-java-bots/actions/workflows/ci.yml">
-        <img src="https://img.shields.io/github/actions/workflow/status/b1sted/telegram-java-bots/ci.yml?style=flat-square&label=CI" alt="CI">
+    <a href="https://github.com/b1sted/telegram-java-bench/actions/workflows/ci.yml">
+        <img src="https://img.shields.io/github/actions/workflow/status/b1sted/telegram-java-bench/ci.yml?style=flat-square&label=CI" alt="CI">
     </a>
     <a href="#licenses">
         <img src="https://img.shields.io/badge/Code-PolyForm--Noncommercial--1.0.0-yellow?style=flat-square" alt="Code license">
@@ -88,8 +88,8 @@ scripts. The `main` branch contains everything needed to rebuild the published
 tables and plots, including the raw `run.json` files for the final series. Raw
 logs and dumps — diagnostic series plus full per-run artifacts for the
 published production matrix — live in
-[`review/full-evidence`](https://github.com/b1sted/telegram-java-bots/tree/review/full-evidence).
-Its [`EVIDENCE.md`](https://github.com/b1sted/telegram-java-bots/blob/review/full-evidence/EVIDENCE.md)
+[`review/full-evidence`](https://github.com/b1sted/telegram-java-bench/tree/review/full-evidence).
+Its [`EVIDENCE.md`](https://github.com/b1sted/telegram-java-bench/blob/review/full-evidence/EVIDENCE.md)
 maps each diagnostic series to its matrix, valid-run count and reproduction
 command. The branch keeps `run.json`, matrices, host metadata and summaries
 unpacked, and packs each series' per-run logs, dumps and metrics into
@@ -387,7 +387,7 @@ production-like series.
 Derived working material — generated tables, flattened run data, internal
 matrices, additional Telebof experiments and archived diagnostic raw logs — is
 kept in the
-[`review/full-evidence`](https://github.com/b1sted/telegram-java-bots/tree/review/full-evidence)
+[`review/full-evidence`](https://github.com/b1sted/telegram-java-bench/tree/review/full-evidence)
 branch for audit and further analysis. That branch is intentionally not merged
 into `main`.
 
