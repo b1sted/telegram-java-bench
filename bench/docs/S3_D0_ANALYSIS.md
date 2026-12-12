@@ -1,5 +1,7 @@
 # s3 sync d0: why TelegramBots is slower
 
+> Русская версия: [S3_D0_ANALYSIS_RU.md](S3_D0_ANALYSIS_RU.md)
+
 Date: 2026-12-04. Question: in s3 sync with mock delay 0 ms, TelegramBots
 showed 6.29 thousand messages/s vs 7.9–8.2 thousand for pengrad and Telebof.
 The cause was not established. Below is the analysis.

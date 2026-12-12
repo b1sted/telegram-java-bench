@@ -1,5 +1,7 @@
 # bench-prod: production-like benchmark for w1..w5
 
+> Русская версия: [README_RU.md](README_RU.md)
+
 `bench-prod` extends the original [`bench/`](../bench/) harness with webhook
 servers, TLS, HTTP/2, file transfer and 429 strategies. The runner orchestrates
 `prod-mock` and the `webhook-*` / `prod-*` bots; the analysis module produces

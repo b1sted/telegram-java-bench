@@ -1,5 +1,7 @@
 # Runner: воспроизводимая серия прогонов
 
+> English version: [RUNNER.md](RUNNER.md)
+
 Дата: 2026-12-04. Модуль: `runner/runner.py` (Python 3, только stdlib).
 
 Python выбран потому, что задача — оркестрация процессов и обработка

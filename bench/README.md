@@ -1,5 +1,7 @@
 # Benchmark harness
 
+> Русская версия: [README_RU.md](README_RU.md)
+
 Benchmark harness for Java Telegram Bot API libraries:
 TelegramBots 10.4.0, pengrad/java-telegram-bot-api 10.4.0, Telebof 2.3.0.
 

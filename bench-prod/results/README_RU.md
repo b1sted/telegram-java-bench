@@ -1,5 +1,7 @@
 # Результаты
 
+> English version: [README.md](README.md)
+
 В этом каталоге хранится опубликованный вывод production-подобных запусков, на
 которых основан анализ в `../analysis/en/` и `../analysis/ru/` и README верхнего
 уровня. Индекс доказательств см. в [`../../EVIDENCE.md`](../../EVIDENCE.md):

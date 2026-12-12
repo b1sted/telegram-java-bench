@@ -1,5 +1,7 @@
 # Benchmark documentation
 
+> Русская версия: [README_RU.md](README_RU.md)
+
 | Document | Contents |
 | :--- | :--- |
 | [`BOTS_REPORT.md`](BOTS_REPORT.md) | Main report: testbed, architecture, scenarios, final matrix, per-bot results, limitations |

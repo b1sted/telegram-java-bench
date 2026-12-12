@@ -1,5 +1,7 @@
 # Mock report: corpus, validation, calibration, acceptance
 
+> Русская версия: [MOCK_REPORT_RU.md](MOCK_REPORT_RU.md)
+
 Run date: 2026-12-04. All figures were obtained on a single host.
 
 ## 1. Hardware, JDK, and stack

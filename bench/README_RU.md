@@ -1,5 +1,7 @@
 # Стенд для бенчмарков
 
+> English version: [README.md](README.md)
+
 Стенд для бенчмарков библиотек Java Telegram Bot API:
 TelegramBots 10.4.0, pengrad/java-telegram-bot-api 10.4.0, Telebof 2.3.0.
 

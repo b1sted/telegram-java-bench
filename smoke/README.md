@@ -1,5 +1,7 @@
 # Smoke tests
 
+> Русская версия: [README_RU.md](README_RU.md)
+
 Small protocol probes for the three libraries that take part in the benchmark.
 Each probe runs a bot against a JDK `HttpServer` stub, so the tests exercise
 startup requests, handler dispatch, error handling, and shutdown without the

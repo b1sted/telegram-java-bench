@@ -1,5 +1,7 @@
 # Отчёт по ботам: baseline, TelegramBots, pengrad, Telebof
 
+> English version: [BOTS_REPORT.md](BOTS_REPORT.md)
+
 Дата прогона: 2026-12-04. Все измерения выполнены на localhost по HTTP/1.1 без
 TLS, мок и бот — в отдельных процессах; каждая строка — свежая JVM из
 `installDist` и свежий процесс мока (порты 18100+). Свежий мок для каждого прогона

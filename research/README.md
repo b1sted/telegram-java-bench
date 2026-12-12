@@ -1,5 +1,7 @@
 # Library overview
 
+> Русская версия: [README_RU.md](README_RU.md)
+
 Source-level comparison of the four Java Telegram Bot API libraries considered
 for the benchmark. The table is the short version; the per-library notes are in
 the other files in this directory.

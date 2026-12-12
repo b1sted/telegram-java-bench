@@ -1,5 +1,7 @@
 # Telebof 2.3.0: гонка на общем `Request.Builder`
 
+> English version: [TELEBOF_RACE.md](TELEBOF_RACE.md)
+
 Дата проверки: 2026-12-04. Версия: `io.github.natanimn:telebof:2.3.0`.
 Модуль воспроизведения: `repro-telebof-race` (JDK `com.sun.net.httpserver.HttpServer`, отдельный процесс).
 
