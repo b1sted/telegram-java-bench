@@ -41,6 +41,10 @@ results/*/*/*
 results/20261205-144354/*/*
 !results/20261205-144354/*/run.json
 
+# Russian result notes.
+!results/README_RU.md
+!results/webhook-calibration/calibration_RU.md
+
 # Generated TLS material
 certs/*.key
 certs/*.crt
