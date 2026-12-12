@@ -1,5 +1,7 @@
 # Java API (pengrad/java-telegram-bot-api)
 
+> Русская версия: [java-telegram-bot-api_RU.md](java-telegram-bot-api_RU.md)
+
 > Repository: `libs/java-telegram-bot-api`  
 > Version studied: tag `10.4.0`, HEAD at the tag.  
 > A single artifact `com.github.pengrad:java-telegram-bot-api`; the `sample` module is not needed for the benchmark.

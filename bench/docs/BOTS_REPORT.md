@@ -1,5 +1,7 @@
 # Bots report: baseline, TelegramBots, pengrad, Telebof
 
+> Русская версия: [BOTS_REPORT_RU.md](BOTS_REPORT_RU.md)
+
 Run date: 2026-12-04. All measurements are on localhost over HTTP/1.1 without
 TLS, with the mock and the bot in separate processes; each row is a fresh JVM from
 `installDist` and a fresh mock process (ports 18100+). A fresh mock for each run

@@ -1,5 +1,7 @@
 # TelegramBots (rubenlagus/TelegramBots)
 
+> English version: [TelegramBots.md](TelegramBots.md)
+
 > Репозиторий: `libs/TelegramBots`  
 > Изученная версия: тег `v10.4.0`, HEAD на этом теге.  
 > Для сценария long polling + sendMessage нужны модули `telegrambots-longpolling` и `telegrambots-client`; `telegrambots-meta` подтягивается транзитивно.

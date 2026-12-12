@@ -1,5 +1,7 @@
 # Java API (pengrad/java-telegram-bot-api)
 
+> English version: [java-telegram-bot-api.md](java-telegram-bot-api.md)
+
 > Репозиторий: `libs/java-telegram-bot-api`  
 > Изученная версия: тег `10.4.0`, HEAD на теге.  
 > Единственный артефакт `com.github.pengrad:java-telegram-bot-api`; модуль `sample` для бенчмарка не нужен.

@@ -1,5 +1,7 @@
 # s3 sync d0: почему TelegramBots медленнее
 
+> English version: [S3_D0_ANALYSIS.md](S3_D0_ANALYSIS.md)
+
 Дата: 2026-12-04. Вопрос: в s3 sync с задержкой мока 0 мс TelegramBots
 показал 6.29 тыс. сообщений/с против 7.9–8.2 тыс. у pengrad и Telebof.
 Причина не была установлена. Ниже — анализ.

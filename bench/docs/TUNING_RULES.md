@@ -1,5 +1,7 @@
 # Tuning rules
 
+> Русская версия: [TUNING_RULES_RU.md](TUNING_RULES_RU.md)
+
 Date: 2026-12-04. The rules are the same for all libraries; only the attachment
 point for the external executor and the HTTP client differs. The minimal tuning
 code and its size for the article are in `docs/TUNING_SNIPPETS.md`.

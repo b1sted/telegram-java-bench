@@ -1,5 +1,7 @@
 # Results
 
+> Русская версия: [README_RU.md](README_RU.md)
+
 This directory keeps the published output of the production-like runs that back
 the analysis in `../analysis/en/` and `../analysis/ru/` and the top-level
 README.

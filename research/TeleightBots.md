@@ -1,5 +1,7 @@
 # Teleight Bots (Teleight/TeleightBots)
 
+> Русская версия: [TeleightBots_RU.md](TeleightBots_RU.md)
+
 > Repository: `libs/TeleightBots`  
 > Version studied: tag `v1.3.0`, HEAD at the tag.  
 > One artifact `org.teleight:TeleightBots`; the `demo` module is not needed for the benchmark.

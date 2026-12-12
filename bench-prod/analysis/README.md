@@ -1,5 +1,7 @@
 # Analysis
 
+> Русская версия: [README_RU.md](README_RU.md)
+
 Post-processing for a `bench-prod` runner results directory.
 
 The scripts and requirements are shared at the top level; the generated output
