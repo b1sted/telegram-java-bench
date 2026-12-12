@@ -28,6 +28,11 @@ results/*/*/*
 !results/*/*/raw-artifacts.tar.zst
 !results/*/*/raw-artifacts.manifest.json
 
+# Russian series notes use the _RU suffix and stay in the published tree.
+!results/*/README_RU.md
+!results/*/*/README_RU.md
+!results/*/*/*/README_RU.md
+
 # Final published series: keep matrix metadata and per-run run.json in `main`.
 !results/20261205-144354/host.json
 !results/20261205-144354/matrix.json
