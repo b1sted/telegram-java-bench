@@ -293,8 +293,7 @@ mock и runner на E-ядрах `12-19`, применяемое через `tas
 каждого запуска и ранние smoke/диагностические серии хранятся в ветке
 [`review/full-evidence`](https://github.com/b1sted/telegram-java-bench/tree/review/full-evidence).
 Сводки калибровки остаются в `results/`. Карту серий см. в
-[`results/README.md`](results/README.md), а серии только для ревью, их матрицы,
-число запусков и команды воспроизведения — в [`EVIDENCE.md`](../EVIDENCE.md).
+[`results/README.md`](results/README.md).
 
 ## Анализ
 
