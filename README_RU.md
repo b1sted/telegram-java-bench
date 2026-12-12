@@ -8,8 +8,8 @@
 </p>
 
 <p align="center">
-    <a href="https://github.com/b1sted/telegram-java-bots/actions/workflows/ci.yml">
-        <img src="https://img.shields.io/github/actions/workflow/status/b1sted/telegram-java-bots/ci.yml?style=flat-square&label=CI" alt="CI">
+    <a href="https://github.com/b1sted/telegram-java-bench/actions/workflows/ci.yml">
+        <img src="https://img.shields.io/github/actions/workflow/status/b1sted/telegram-java-bench/ci.yml?style=flat-square&label=CI" alt="CI">
     </a>
     <a href="#лицензии">
         <img src="https://img.shields.io/badge/Code-PolyForm--Noncommercial--1.0.0-yellow?style=flat-square" alt="Code license">
@@ -88,8 +88,8 @@ JDK 25.
 включая сырые `run.json` финальных серий. Сырые логи и dump'ы —
 диагностические серии и полные артефакты прогонов опубликованной
 production-матрицы — вынесены в ветку
-[`review/full-evidence`](https://github.com/b1sted/telegram-java-bots/tree/review/full-evidence).
-Её [`EVIDENCE.md`](https://github.com/b1sted/telegram-java-bots/blob/review/full-evidence/EVIDENCE.md)
+[`review/full-evidence`](https://github.com/b1sted/telegram-java-bench/tree/review/full-evidence).
+Её [`EVIDENCE.md`](https://github.com/b1sted/telegram-java-bench/blob/review/full-evidence/EVIDENCE.md)
 сопоставляет каждую диагностическую серию с матрицей, числом валидных
 прогонов и командой воспроизведения. В ветке `run.json`, матрицы,
 host-метаданные и summary остаются распакованными, а логи, dump'ы и метрики
@@ -391,7 +391,7 @@ Markdown-таблицы и `CLAIMS.md`; в CSV остаются канониче
 Производные рабочие материалы — сгенерированные таблицы, плоские данные
 прогонов, внутренние матрицы, дополнительные эксперименты Telebof и
 заархивированные диагностические логи — находятся в ветке
-[`review/full-evidence`](https://github.com/b1sted/telegram-java-bots/tree/review/full-evidence)
+[`review/full-evidence`](https://github.com/b1sted/telegram-java-bench/tree/review/full-evidence)
 для аудита и дальнейшего анализа. Эта ветка намеренно не вливается в `main`.
 
 Upstream-issue Telebof не дублируется здесь; это

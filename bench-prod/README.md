@@ -289,7 +289,7 @@ groups). `main` keeps:
 
 Per-run `bot.log`, `mock.log`, `gc.log`, `dump.csv`, `metrics.json` and the
 early smoke/diagnostic series are stored in the
-[`review/full-evidence`](https://github.com/b1sted/telegram-java-bots/tree/review/full-evidence)
+[`review/full-evidence`](https://github.com/b1sted/telegram-java-bench/tree/review/full-evidence)
 branch. The calibration summaries stay in `results/`. See
 [`results/README.md`](results/README.md) for the series map.
 
