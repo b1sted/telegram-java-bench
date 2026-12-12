@@ -17,9 +17,16 @@
     <a href="LICENSE-CONTENT">
         <img src="https://img.shields.io/badge/Content-CC%20BY--NC%204.0-lightgrey?style=flat-square" alt="Content license">
     </a>
+    <a href="https://basted.ru/blog/java-telegram-bot-api-benchmark/">
+        <img src="https://img.shields.io/badge/basted.ru-Part%201%3A%20long%20polling-2f81f7?style=flat-square" alt="Статья: бенчмарк long polling">
+    </a>
+    <a href="https://basted.ru/blog/java-telegram-bot-webhook-production/">
+        <img src="https://img.shields.io/badge/basted.ru-Part%202%3A%20production-2f81f7?style=flat-square" alt="Статья: webhook и продакшен">
+    </a>
 </p>
 
 <p align="center">
+    <a href="#статьи">Статьи</a> •
     <a href="#о-бенчмарках">О бенчмарках</a> •
     <a href="#ключевые-результаты">Результаты</a> •
     <a href="#что-измеряется">Сценарии</a> •
@@ -61,6 +68,17 @@ JDK 25.
 </p>
 
 > Английская версия README — [`README.md`](README.md).
+
+## Статьи
+
+Результаты опубликованы в виде цикла из двух статей:
+
+- **[Telegram-боты на Java: сравнение TelegramBots, pengrad и Telebof](https://basted.ru/blog/java-telegram-bot-api-benchmark/)**
+  — long polling: разбор JSON, очереди обработчиков, пулы потоков, лимиты heap
+  и гонка данных в Telebof.
+- **[Telegram-боты на Java: Webhook, TLS, HTTP/2, файлы и лимиты 429](https://basted.ru/blog/java-telegram-bot-webhook-production/)**
+  — production-харнесс: стратегии ACK в webhook, TLS и HTTP/2, потоковая
+  передача файлов до 20 МБ и лимиты HTTP 429.
 
 ## О бенчмарках
 

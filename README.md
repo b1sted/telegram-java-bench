@@ -17,9 +17,16 @@
     <a href="LICENSE-CONTENT">
         <img src="https://img.shields.io/badge/Content-CC%20BY--NC%204.0-lightgrey?style=flat-square" alt="Content license">
     </a>
+    <a href="https://basted.dev/blog/java-telegram-bot-api-benchmark/">
+        <img src="https://img.shields.io/badge/basted.dev-Part%201%3A%20long%20polling-2f81f7?style=flat-square" alt="Article: long polling benchmark">
+    </a>
+    <a href="https://basted.dev/blog/java-telegram-bot-webhook-production/">
+        <img src="https://img.shields.io/badge/basted.dev-Part%202%3A%20production-2f81f7?style=flat-square" alt="Article: webhooks and production">
+    </a>
 </p>
 
 <p align="center">
+    <a href="#articles">Articles</a> •
     <a href="#about-the-benchmarks">About</a> •
     <a href="#key-results">Key results</a> •
     <a href="#what-is-measured">Scenarios</a> •
@@ -61,6 +68,17 @@ looks abandoned; it also requires JDK 25.
 
 > A Russian translation of this README is available in
 > [`README_RU.md`](README_RU.md).
+
+## Articles
+
+The results are written up as a two-part series:
+
+- **[Telegram Bots in Java: Benchmarking TelegramBots, pengrad, and Telebof](https://basted.dev/blog/java-telegram-bot-api-benchmark/)**
+  — long polling: JSON parsing, handler queues, thread pools, heap limits and
+  the Telebof data race.
+- **[Telegram Bots in Java: Webhooks, TLS, HTTP/2, File Streaming, and 429 Rate Limits](https://basted.dev/blog/java-telegram-bot-webhook-production/)**
+  — the production harness: webhook ACK strategies, TLS and HTTP/2, 20 MB file
+  streaming and HTTP 429 rate limiting.
 
 ## About the benchmarks
 
