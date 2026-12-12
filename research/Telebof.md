@@ -1,5 +1,7 @@
 # Telebof (natanimn/Telebof)
 
+> Русская версия: [Telebof_RU.md](Telebof_RU.md)
+
 > Repository: `libs/telebof`  
 > Version studied: tag `v2.3.0`, HEAD at the tag.  
 > For the benchmark the `telebof` module is needed; `telebof-spring` and `examples` are optional.

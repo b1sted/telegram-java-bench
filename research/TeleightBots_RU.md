@@ -1,5 +1,7 @@
 # Teleight Bots (Teleight/TeleightBots)
 
+> English version: [TeleightBots.md](TeleightBots.md)
+
 > Репозиторий: `libs/TeleightBots`  
 > Изученная версия: тег `v1.3.0`, HEAD на этом теге.  
 > Один артефакт `org.teleight:TeleightBots`; модуль `demo` для бенчмарка не нужен.

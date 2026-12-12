@@ -1,5 +1,7 @@
 # Results
 
+> Русская версия: [README_RU.md](README_RU.md)
+
 This directory keeps the aggregated output of the benchmark runs that back the
 reports in `../docs/`. A series directory contains:
 

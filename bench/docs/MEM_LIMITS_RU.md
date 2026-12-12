@@ -1,5 +1,7 @@
 # Лимиты heap: s1b N=50000, WARMUP=0
 
+> English version: [MEM_LIMITS.md](MEM_LIMITS.md)
+
 Дата: 2026-12-04. Серия: `results/20261204-memlimits`.
 
 Дополнительная серия для статьи: тот же сценарий s1b (50 000 обновлений,

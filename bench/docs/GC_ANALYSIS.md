@@ -1,5 +1,7 @@
 # GC analysis of TelegramBots: s1b N=50000
 
+> Русская версия: [GC_ANALYSIS_RU.md](GC_ANALYSIS_RU.md)
+
 Date: 2026-12-04. Source: `results/20261204-041344/`, 10 runs each of
 `baseline`, `telegrambots`, `pengrad` in s1b N=50000, `-Xms2g -Xmx2g
 -XX:+UseG1GC`. Analysis — based on the `gc.log` of each run.

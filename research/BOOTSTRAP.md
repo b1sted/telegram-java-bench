@@ -1,5 +1,7 @@
 # BOOTSTRAP: a minimal bot against `http://localhost:8080`
 
+> Русская версия: [BOOTSTRAP_RU.md](BOOTSTRAP_RU.md)
+
 Below is a plan for connecting each library to a local mock server without TLS. The code shows the key snippets, not a ready-made project.
 
 ## Common mock server contract

@@ -1,5 +1,7 @@
 # Smoke: experimental verification of the "open questions"
 
+> Русская версия: [RESULTS_RU.md](RESULTS_RU.md)
+
 The bench is assembled in `smoke/` (Gradle, Groovy DSL, JDK 21). Three libraries were tested:
 TelegramBots 10.4.0, pengrad/java-telegram-bot-api 10.4.0, Telebof 2.3.0.
 Teleight was excluded per the task constraints.

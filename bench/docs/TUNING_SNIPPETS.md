@@ -1,5 +1,7 @@
 # Tuning snippets: minimal tuning without the harness
 
+> Русская версия: [TUNING_SNIPPETS_RU.md](TUNING_SNIPPETS_RU.md)
+
 Date: 2026-12-04. For the article, the tuning size is counted from these
 snippets; the article uses these snippets rather than a naive-to-tuned diff. A
 snippet is what a library user writes themselves: an executor for handlers,

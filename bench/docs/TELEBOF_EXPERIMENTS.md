@@ -1,5 +1,7 @@
 # Telebof 2.3.0: separate experiments
 
+> Русская версия: [TELEBOF_EXPERIMENTS_RU.md](TELEBOF_EXPERIMENTS_RU.md)
+
 Date: 2026-12-04. The main tuned matrix excludes Telebof
 (`tuned_supported=false`, `numThreads=1`). Here are two experiments outside
 the matrix: virtual threads on JDK 25 and 30 runs of `numThreads=1` in s1b.

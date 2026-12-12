@@ -1,5 +1,7 @@
 # bench-prod: бенчмарк, приближенный к production, для w1..w5
 
+> English version: [README.md](README.md)
+
 `bench-prod` расширяет исходный стенд [`bench/`](../bench/) серверами webhook,
 TLS, HTTP/2, передачей файлов и стратегиями 429. Runner оркестрирует
 `prod-mock` и ботов `webhook-*` / `prod-*`; модуль анализа строит

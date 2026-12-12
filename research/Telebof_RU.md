@@ -1,5 +1,7 @@
 # Telebof (natanimn/Telebof)
 
+> English version: [Telebof.md](Telebof.md)
+
 > Репозиторий: `libs/telebof`  
 > Изученная версия: тег `v2.3.0`, HEAD на этом теге.  
 > Для бенчмарка нужен модуль `telebof`; `telebof-spring` и `examples` — опциональны.

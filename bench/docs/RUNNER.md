@@ -1,5 +1,7 @@
 # Runner: reproducible run series
 
+> Русская версия: [RUNNER_RU.md](RUNNER_RU.md)
+
 Date: 2026-12-04. Module: `runner/runner.py` (Python 3, stdlib only).
 
 Python was chosen because the task is process orchestration and
