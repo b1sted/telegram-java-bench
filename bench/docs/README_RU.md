@@ -17,5 +17,4 @@
 
 Агрегированные числа находятся в [`../results/`](../results/); графики и
 таблица утверждений — в [`../analysis/en/`](../analysis/en/) и
-[`../analysis/ru/`](../analysis/ru/). Диагностическая серия только для ревью и
-её матрицы перечислены в [`../../EVIDENCE.md`](../../EVIDENCE.md).
+[`../analysis/ru/`](../analysis/ru/).
