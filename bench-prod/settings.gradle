@@ -1,4 +1,4 @@
-rootProject.name = 'telegram-java-bots-prod'
+rootProject.name = 'telegram-java-bench-prod'
 
 include 'prod-mock'
 include 'prod-calibrate'
