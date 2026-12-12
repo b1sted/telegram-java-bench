@@ -1,0 +1,45 @@
+{
+  "corpus": "corpus/corpus-50000.jsonl",
+  "jdk": "/usr/lib/jvm/java-21-openjdk",
+  "java_opts": [
+    "-Xms2g",
+    "-Xmx2g",
+    "-XX:+UseG1GC"
+  ],
+  "mock": {
+    "event_loops": 4,
+    "hold_max_seconds": 1,
+    "java_opts": [
+      "-Xms2g",
+      "-Xmx2g",
+      "-XX:+UseG1GC"
+    ]
+  },
+  "cpu": {
+    "bot": "0-11",
+    "system": "12-19"
+  },
+  "pause_sec": 2,
+  "runs": [
+    {
+      "bot": "telegrambots",
+      "mode": "tuned",
+      "scenario": "s3",
+      "threads": 1,
+      "concurrency": 0,
+      "send_count": 10000,
+      "send_mode": "sync",
+      "mock_send_delay_ms": 0,
+      "runs": 1,
+      "timeout_sec": 60,
+      "tag": "jfr-direct",
+      "telegrambots_direct_dispatcher": true,
+      "java_opts": [
+        "-Xms2g",
+        "-Xmx2g",
+        "-XX:+UseG1GC",
+        "-XX:StartFlightRecording=filename=jfr/tb-direct-s3-sync-d0-%p.jfr,settings=jfr/profile-max.jfc,duration=1s"
+      ]
+    }
+  ]
+}

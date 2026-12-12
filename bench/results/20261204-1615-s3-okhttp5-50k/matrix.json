@@ -1,0 +1,36 @@
+{
+  "corpus": "corpus/corpus-50000.jsonl",
+  "jdk": "/usr/lib/jvm/java-21-openjdk",
+  "java_opts": [
+    "-Xms2g",
+    "-Xmx2g",
+    "-XX:+UseG1GC"
+  ],
+  "mock": {
+    "event_loops": 4,
+    "hold_max_seconds": 1,
+    "java_opts": [
+      "-Xms2g",
+      "-Xmx2g",
+      "-XX:+UseG1GC"
+    ]
+  },
+  "cpu": {
+    "bot": "0-11",
+    "system": "12-19"
+  },
+  "pause_sec": 2,
+  "runs": [
+    {
+      "bot": "telegrambots5",
+      "mode": "naive",
+      "scenario": "s3",
+      "threads": 1,
+      "send_count": 50000,
+      "send_mode": "sync",
+      "mock_send_delay_ms": 0,
+      "runs": 3,
+      "tag": "okhttp5-50k"
+    }
+  ]
+}

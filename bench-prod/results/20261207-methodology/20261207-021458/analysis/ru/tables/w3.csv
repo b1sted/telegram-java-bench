@@ -1,0 +1,7 @@
+bot,http_protocol,tls,transport,mock_send_delay_ms,send_count,concurrency,max_requests_per_host,runs_valid,runs_total,throughput_window_median,throughput_window_cv,http_h1_median,http_h2_median,tls_handshakes_median,unstable
+pengrad,h2,True,HTTPS/H2,30,1500,2,3,3,3,32.934,0.04842998193687619,0.0,1500.0,428.0,False
+pengrad,h2,True,HTTPS/H2,30,1500,5,6,3,3,130.844,0.4866228391220001,0.0,1500.0,117.0,False
+pengrad,h2,True,HTTPS/H2,30,1500,10,11,3,3,293.294,0.3875090585269812,0.0,1500.0,65.0,False
+telegrambots,h2,True,HTTPS/H2,30,1500,2,3,3,3,32.963,0.04767406917885336,0.0,1500.0,429.0,False
+telegrambots,h2,True,HTTPS/H2,30,1500,5,6,3,3,130.264,0.30822756086092956,0.0,1500.0,119.0,False
+telegrambots,h2,True,HTTPS/H2,30,1500,10,11,3,3,294.248,0.5169295374956605,0.0,1500.0,66.0,False

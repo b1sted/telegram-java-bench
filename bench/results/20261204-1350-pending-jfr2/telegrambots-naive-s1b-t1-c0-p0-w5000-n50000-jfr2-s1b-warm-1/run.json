@@ -1,0 +1,337 @@
+{
+  "cpu": {
+    "bot": "0-11",
+    "system": "12-19",
+    "taskset": "12-19"
+  },
+  "duration_sec": 4.956,
+  "early_exit": false,
+  "entry": {
+    "bot": "telegrambots",
+    "concurrency": 0,
+    "db_delay": 0,
+    "db_pool": 0,
+    "expected": 50000,
+    "java_opts": [
+      "-Xms2g",
+      "-Xmx2g",
+      "-XX:+UseG1GC",
+      "-XX:StartFlightRecording=filename=jfr/tb2-s1b-warm-%p.jfr,settings=profile,duration=1500ms"
+    ],
+    "jdk": null,
+    "mock": {
+      "expectedSends": 50000,
+      "holdMaxSeconds": 1,
+      "name": "s1",
+      "updates": 50000,
+      "warmupUpdates": 5000
+    },
+    "mock_send_delay_ms": 0,
+    "mode": "naive",
+    "runs": 1,
+    "scenario": "s1b",
+    "send_count": 0,
+    "send_mode": "sync",
+    "tag": "jfr2-s1b-warm",
+    "threads": 1,
+    "updates": 50000,
+    "warmup": 5000
+  },
+  "exit_code": 0,
+  "files": {
+    "bot_log": "results/20261204-1350-pending-jfr2/telegrambots-naive-s1b-t1-c0-p0-w5000-n50000-jfr2-s1b-warm-1/bot.log",
+    "dump": "results/20261204-1350-pending-jfr2/telegrambots-naive-s1b-t1-c0-p0-w5000-n50000-jfr2-s1b-warm-1/dump.csv",
+    "gc_log": "results/20261204-1350-pending-jfr2/telegrambots-naive-s1b-t1-c0-p0-w5000-n50000-jfr2-s1b-warm-1/gc.log",
+    "metrics": "results/20261204-1350-pending-jfr2/telegrambots-naive-s1b-t1-c0-p0-w5000-n50000-jfr2-s1b-warm-1/metrics.json",
+    "mock_log": "results/20261204-1350-pending-jfr2/telegrambots-naive-s1b-t1-c0-p0-w5000-n50000-jfr2-s1b-warm-1/mock.log"
+  },
+  "host": {
+    "cpu_map": {
+      "bot": "0-11",
+      "e_cpus": "12-19",
+      "p_cpus": "0-11",
+      "source": "lscpu --extended",
+      "system": "12-19"
+    },
+    "cpu_model": "Intel(R) Core(TM) i5-14600KF",
+    "governor_warning": null,
+    "governors": [
+      "performance"
+    ],
+    "hostname": "RaptorAD",
+    "kernel": "7.3.5-arch1-1",
+    "logical_cpus": 20,
+    "memory": "32682516 kB",
+    "sensors": {
+      "frequencies_mhz": {
+        "cpu0": 5300.6,
+        "cpu1": 5299.0,
+        "cpu10": 5041.1,
+        "cpu11": 5300.0,
+        "cpu12": 4001.6,
+        "cpu13": 4005.8,
+        "cpu14": 3997.8,
+        "cpu15": 4016.0,
+        "cpu16": 4001.4,
+        "cpu17": 4000.0,
+        "cpu18": 4005.6,
+        "cpu19": 3999.1,
+        "cpu2": 5300.0,
+        "cpu3": 5300.0,
+        "cpu4": 5300.0,
+        "cpu5": 5300.0,
+        "cpu6": 5300.0,
+        "cpu7": 5298.7,
+        "cpu8": 5300.0,
+        "cpu9": 5297.9
+      },
+      "frequency_avg_mhz": 4768.2,
+      "frequency_max_mhz": 5300.6,
+      "frequency_min_mhz": 3997.8,
+      "temperatures_c": {
+        "thermal_zone0": 16.8,
+        "thermal_zone1": 27.8,
+        "thermal_zone2": 50.0
+      }
+    }
+  },
+  "invalid_reasons": [],
+  "jdk": {
+    "path": null,
+    "version": "openjdk version \"21.0.13.1\" 2026-11-17"
+  },
+  "metrics": {
+    "alloc_bytes_per_event": 29270.445,
+    "alloc_bytes_since_start": 2517754032,
+    "alloc_bytes_total": 2570679424,
+    "alloc_bytes_window": 1317170016,
+    "alloc_source": "threadmxbean",
+    "bot": "telegrambots",
+    "concurrency": 0,
+    "cpu_ms": 3800.0,
+    "cpu_total_ms": 9290.0,
+    "cpu_us_per_event": 84.444,
+    "db_delay_ms": 0,
+    "db_pool": 0,
+    "errors": 0,
+    "events_in_window": 45000,
+    "events_total": 50000,
+    "executor": "platform",
+    "expected": 50000,
+    "gc_count": 4,
+    "gc_count_total": 14,
+    "gc_ms_per_1k_events": 0.8,
+    "gc_time_ms": 36,
+    "gc_time_ms_total": 76,
+    "handled": 50000,
+    "heap_peak_bytes": 920649728,
+    "heap_peak_sampled_bytes": 943718400,
+    "heap_peak_source": "gc-log",
+    "heap_peak_window_bytes": 920649728,
+    "jdk": "21.0.13.1 (OpenJDK 64-Bit Server VM)",
+    "jvm_flags": [
+      "-Xms256m",
+      "-Xmx1g",
+      "-Dorg.slf4j.simpleLogger.defaultLogLevel=warn",
+      "-Xms2g",
+      "-Xmx2g",
+      "-XX:+UseG1GC",
+      "-XX:StartFlightRecording=filename=jfr/tb2-s1b-warm-%p.jfr,settings=profile,duration=1500ms",
+      "-Xlog:gc*:file=results/20261204-1350-pending-jfr2/telegrambots-naive-s1b-t1-c0-p0-w5000-n50000-jfr2-s1b-warm-1/gc.log"
+    ],
+    "mode": "naive",
+    "reason": "expected",
+    "rss_peak_bytes": 1148755968,
+    "scenario": "s1b",
+    "send_count": 0,
+    "send_mode": "sync",
+    "sends_in_window": 45000,
+    "threads": 1,
+    "threads_peak": 30,
+    "throughput_window": 25706.648,
+    "tuned_supported": true,
+    "wall_ms": 1750.52,
+    "warmup": 5000,
+    "window_started": true
+  },
+  "oom": false,
+  "port": 60263,
+  "scenario_response": {
+    "ok": true,
+    "scenario": {
+      "effective_updates": 50000,
+      "expectedSends": 50000,
+      "holdMaxSeconds": 1,
+      "name": "s1",
+      "retryAfterRatio": 0.0,
+      "sendMessageDelayMs": 0,
+      "updates": 50000,
+      "warmupUpdates": 5000
+    }
+  },
+  "sensors": {
+    "frequencies_mhz": {
+      "cpu0": 5212.1,
+      "cpu1": 5053.7,
+      "cpu10": 5300.0,
+      "cpu11": 5300.0,
+      "cpu12": 3998.0,
+      "cpu13": 3999.5,
+      "cpu14": 3998.8,
+      "cpu15": 4002.2,
+      "cpu16": 3999.0,
+      "cpu17": 3992.4,
+      "cpu18": 3999.8,
+      "cpu19": 4003.6,
+      "cpu2": 5300.0,
+      "cpu3": 5300.0,
+      "cpu4": 5300.0,
+      "cpu5": 5300.0,
+      "cpu6": 5300.9,
+      "cpu7": 5299.2,
+      "cpu8": 5300.0,
+      "cpu9": 5300.0
+    },
+    "frequency_avg_mhz": 4763.0,
+    "frequency_max_mhz": 5300.9,
+    "frequency_min_mhz": 3992.4,
+    "temperatures_c": {
+      "thermal_zone0": 16.8,
+      "thermal_zone1": 27.8,
+      "thermal_zone2": 51.0
+    }
+  },
+  "started_at": "2026-12-04T13:43:58",
+  "stats": {
+    "bytes": {
+      "in": 3344444,
+      "out": 178199080
+    },
+    "completed": true,
+    "connections": {
+      "active": 1,
+      "bot_opened": 2,
+      "bot_requests_per_connection": {
+        "50000": 1,
+        "503": 1
+      },
+      "max_active": 3,
+      "max_in_flight": 3,
+      "opened": 7,
+      "requests_per_connection": {
+        "0": 6,
+        "50000": 1,
+        "503": 1
+      }
+    },
+    "counts": {
+      "delivered_unique": 50000,
+      "done_handled": 0,
+      "duplicates": 0,
+      "lost": 0,
+      "redeliveries": 0,
+      "send_attempts": 50000,
+      "send_messages": 50000,
+      "uncorrelated_sends": 0,
+      "unique_replied": 50000,
+      "updates": 50000,
+      "updates_redelivered": 0
+    },
+    "latency_ms": {
+      "max": 1417.674751,
+      "p50": 1157.627903,
+      "p90": 1366.294527,
+      "p95": 1385.168895,
+      "p99": 1409.286143
+    },
+    "latency_ns": {
+      "max": 1417674751,
+      "p50": 1157627903,
+      "p90": 1366294527,
+      "p95": 1385168895,
+      "p99": 1409286143
+    },
+    "requests": {
+      "by_case": {
+        "lower": 50502,
+        "mixed": 1,
+        "none": 0,
+        "upper": 0
+      },
+      "by_method": {
+        "deletewebhook": 1,
+        "getupdates": 502,
+        "sendmessage": 50000
+      },
+      "http_versions": {
+        "HTTP/1.1": 50503
+      },
+      "protocol_errors": 0,
+      "total": 50503
+    },
+    "scenario": {
+      "effective_updates": 50000,
+      "expectedSends": 50000,
+      "holdMaxSeconds": 1,
+      "name": "s1",
+      "retryAfterRatio": 0.0,
+      "sendMessageDelayMs": 0,
+      "updates": 50000,
+      "warmupUpdates": 5000
+    },
+    "server": {
+      "base_update_id": 1000000,
+      "corpus": "corpus/corpus-50000.jsonl",
+      "corpus_updates": 50000,
+      "event_loops": 4,
+      "port": 60263,
+      "transport": "epoll"
+    },
+    "time": {
+      "duration_first_to_last_delivery_ms": 1326.257124,
+      "duration_first_to_last_reply_ms": 2742.94205,
+      "first_delivery_ns": 417998904,
+      "first_reply_ns": 579167453,
+      "first_send_ns": 579167453,
+      "last_delivery_ns": 1744256028,
+      "last_reply_ns": 3160940954,
+      "last_send_ns": 3160940954,
+      "send_duration_ms": 2581.773501,
+      "throughput_delivery_updates_per_sec": 37700.080245,
+      "throughput_reply_updates_per_sec": 18228.602387,
+      "warmup_updates": 5000,
+      "window_duration_ms": 2404.765257,
+      "window_first_delivery_ns": 756175697,
+      "window_last_reply_ns": 3160940954,
+      "window_throughput_updates_per_sec": 18712.845201,
+      "window_unique_delivered": 45000,
+      "window_unique_replied": 45000
+    }
+  },
+  "status": "ok",
+  "timed_out": false,
+  "valid": true,
+  "versions": {
+    "java": "openjdk version \"21.0.13.1\" 2026-11-17",
+    "jdk_path": null,
+    "library_commits": {
+      "TelegramBots": "4c710951c7967d81530ee639e6c48eaa85300462",
+      "java-telegram-bot-api": "576810c88ce1e666441898e3cf5fcf29f197f544",
+      "telebof": "220f6f454243fffd131c8d750b3337fdc96673cd"
+    },
+    "library_jars": {
+      "pengrad": [
+        "java-telegram-bot-api-10.4.0.jar"
+      ],
+      "telebof": [
+        "telebof-2.3.0.jar"
+      ],
+      "telegrambots": [
+        "telegrambots-client-10.4.0.jar",
+        "telegrambots-longpolling-10.4.0.jar",
+        "telegrambots-meta-10.4.0.jar"
+      ]
+    },
+    "main_commit": "n/a"
+  }
+}

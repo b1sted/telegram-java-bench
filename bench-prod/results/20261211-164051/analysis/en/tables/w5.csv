@@ -1,0 +1,10 @@
+bot,rate_limit_mode,rate_global,rate_per_chat,rate_limit_global_mock,rate_limit_per_chat_mock,rate_limit_burst,rate_limit_burst_global,rate_limit_burst_per_chat,retry_after_sec,send_count,runs_valid,runs_total,wall_ms_median,send_duration_ms_median,send_messages_median,send_attempts_median,rate_limited_429_median,retries_total_median,loss_median,errors_median,unstable
+baseline,proactive,28,1,30,1,0,30,1,2,1200,5,5,41858.86,41821.506401,1200.0,1200.0,0.0,0.0,0.0,0.0,False
+baseline,proactive,28,1,30,1,0,30,1,2,1200,5,5,41859.725,41819.354993,1200.0,1200.0,0.0,0.0,0.0,0.0,False
+pengrad,proactive,28,1,30,1,0,30,1,2,1200,5,5,41859.886,41822.335907,1200.0,1200.0,0.0,0.0,0.0,0.0,False
+pengrad,proactive,28,1,30,1,0,30,1,2,1200,5,5,41860.139,41821.254265,1200.0,1200.0,0.0,0.0,0.0,0.0,False
+telegrambots,proactive,28,1,30,1,0,30,1,2,1200,5,5,41867.963,41805.046059,1200.0,1200.0,0.0,0.0,0.0,0.0,False
+telegrambots,proactive,28,1,30,1,0,30,1,2,1200,5,5,41868.33,41805.440603,1200.0,1200.0,0.0,0.0,0.0,0.0,False
+baseline,reactive,0,0,30,1,0,30,1,2,1200,5,5,80107.646,80073.014658,1200.0,1512.0,312.0,312.0,0.0,0.0,False
+pengrad,reactive,0,0,30,1,0,30,1,2,1200,5,5,80107.917,80075.411338,1200.0,1512.0,312.0,312.0,0.0,0.0,False
+telegrambots,reactive,0,0,30,1,0,30,1,2,1200,5,5,80219.802,80149.98258,1200.0,1512.0,312.0,312.0,0.0,0.0,False

@@ -3,7 +3,9 @@
 > Русская версия: [README_RU.md](README_RU.md)
 
 This directory keeps the aggregated output of the benchmark runs that back the
-reports in `../docs/`. A series directory contains:
+reports in `../docs/`. See [`../../EVIDENCE.md`](../../EVIDENCE.md) for the
+evidence index: the review-only diagnostic series, their matrices, run counts
+and reproduction commands. A series directory contains:
 
 | File | Meaning |
 | :--- | :--- |
@@ -58,6 +60,11 @@ Diagnostic series (raw logs in `review/full-evidence`):
 | `20261204-1445-s3-jfr-50k`, `20261204-1448-s3-jfr-50k`, `20261204-1520-s3-direct-jfr` | JFR for the 50k s3 runs |
 | `20261204-1455-s3-direct-dispatcher`, `20261204-1530-s3-naive-direct` | Direct-dispatcher diagnostics |
 | `20261204-1505-s3-okhttp5`, `20261204-1615-s3-okhttp5-50k`, `20261204-1708-s3-okhttp5-check` | OkHttp 5 diagnostics |
+
+Most JFR and early diagnostic series are raw evidence without `summary.md`;
+`20261211-163043` has a summary. [`../../EVIDENCE.md`](../../EVIDENCE.md) lists
+which series have a summary, which runner matrix produced each one, and the
+number of valid runs.
 
 The JSON files in this directory are the acceptance and calibration summaries
 produced by `../scripts/acceptance-smoke.sh` and `../scripts/calibrate.sh`.

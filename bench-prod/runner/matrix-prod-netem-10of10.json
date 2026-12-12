@@ -1,0 +1,139 @@
+{
+  "corpus": "corpus/corpus-50000.jsonl",
+  "java_opts": [
+    "-Xms2g",
+    "-Xmx2g",
+    "-XX:+UseG1GC"
+  ],
+  "mock": {
+    "event_loops": 4,
+    "hold_max_seconds": 1,
+    "java_opts": [
+      "-Xms2g",
+      "-Xmx2g",
+      "-XX:+UseG1GC"
+    ]
+  },
+  "cpu": {
+    "bot": "0-11",
+    "system": "12-19"
+  },
+  "certs": {
+    "dir": "certs",
+    "cert": "certs/server.crt",
+    "key": "certs/server.key",
+    "truststore": "certs/truststore.p12",
+    "truststore_password": "changeit"
+  },
+  "pause_sec": 2,
+  "runs": [
+    {
+      "bot": "baseline",
+      "mode": "prod",
+      "scenario": "w3",
+      "tls": true,
+      "http_protocol": "h1",
+      "send_mode": "async",
+      "concurrency": 64,
+      "mock_send_delay_ms": 0,
+      "send_count": 5000,
+      "warmup": 500,
+      "runs": 5,
+      "mock_host": "10.200.1.2",
+      "mock_netns": "tgbench-mock",
+      "timeout_sec": 300,
+      "timeout_factor": 1.0,
+      "tag": "netem-h1"
+    },
+    {
+      "bot": "baseline",
+      "mode": "prod",
+      "scenario": "w3",
+      "tls": true,
+      "http_protocol": "h2",
+      "send_mode": "async",
+      "concurrency": 64,
+      "mock_send_delay_ms": 0,
+      "send_count": 5000,
+      "warmup": 500,
+      "runs": 5,
+      "mock_host": "10.200.1.2",
+      "mock_netns": "tgbench-mock",
+      "timeout_sec": 300,
+      "timeout_factor": 1.0,
+      "tag": "netem-h2"
+    },
+    {
+      "bot": "pengrad",
+      "mode": "prod",
+      "scenario": "w3",
+      "tls": true,
+      "http_protocol": "h1",
+      "send_mode": "async",
+      "concurrency": 64,
+      "mock_send_delay_ms": 0,
+      "send_count": 5000,
+      "warmup": 500,
+      "runs": 5,
+      "mock_host": "10.200.1.2",
+      "mock_netns": "tgbench-mock",
+      "timeout_sec": 300,
+      "timeout_factor": 1.0,
+      "tag": "netem-h1"
+    },
+    {
+      "bot": "pengrad",
+      "mode": "prod",
+      "scenario": "w3",
+      "tls": true,
+      "http_protocol": "h2",
+      "send_mode": "async",
+      "concurrency": 64,
+      "mock_send_delay_ms": 0,
+      "send_count": 5000,
+      "warmup": 500,
+      "runs": 5,
+      "mock_host": "10.200.1.2",
+      "mock_netns": "tgbench-mock",
+      "timeout_sec": 300,
+      "timeout_factor": 1.0,
+      "tag": "netem-h2"
+    },
+    {
+      "bot": "telegrambots",
+      "mode": "prod",
+      "scenario": "w3",
+      "tls": true,
+      "http_protocol": "h1",
+      "send_mode": "async",
+      "concurrency": 64,
+      "mock_send_delay_ms": 0,
+      "send_count": 5000,
+      "warmup": 500,
+      "runs": 5,
+      "mock_host": "10.200.1.2",
+      "mock_netns": "tgbench-mock",
+      "timeout_sec": 300,
+      "timeout_factor": 1.0,
+      "tag": "netem-h1"
+    },
+    {
+      "bot": "telegrambots",
+      "mode": "prod",
+      "scenario": "w3",
+      "tls": true,
+      "http_protocol": "h2",
+      "send_mode": "async",
+      "concurrency": 64,
+      "mock_send_delay_ms": 0,
+      "send_count": 5000,
+      "warmup": 500,
+      "runs": 5,
+      "mock_host": "10.200.1.2",
+      "mock_netns": "tgbench-mock",
+      "timeout_sec": 300,
+      "timeout_factor": 1.0,
+      "tag": "netem-h2"
+    }
+  ]
+}

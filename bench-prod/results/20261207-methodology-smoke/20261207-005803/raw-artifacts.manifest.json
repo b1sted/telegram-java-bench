@@ -1,0 +1,10 @@
+{
+  "archive": "raw-artifacts.tar.zst",
+  "bytes": 2175,
+  "compression": "zstd -19",
+  "file_count": 5,
+  "raw_bytes": 6246,
+  "schema": 1,
+  "series": "bench-prod/results/20261207-methodology-smoke/20261207-005803",
+  "sha256": "15a44f0a82e26465377807c8ad8ccc61c2a5039ff4e3aa28fc44f8a568717ebc"
+}

@@ -1,0 +1,10 @@
+{
+  "archive": "raw-artifacts.tar.zst",
+  "bytes": 210097,
+  "compression": "zstd -19",
+  "file_count": 10,
+  "raw_bytes": 1712698,
+  "schema": 1,
+  "series": "bench/results/20261204-1400-pending-jfr4",
+  "sha256": "16491a21611c4001b19f1886a943f51db2a8e1c76ac7fe33a2f955a122942488"
+}

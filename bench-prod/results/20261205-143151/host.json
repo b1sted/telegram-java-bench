@@ -1,0 +1,95 @@
+{
+  "host": {
+    "hostname": "RaptorAD",
+    "kernel": "7.3.5-arch1-1",
+    "cpu_model": "Intel(R) Core(TM) i5-14600KF",
+    "logical_cpus": 20,
+    "memory": "32682516 kB",
+    "governors": [
+      "performance"
+    ],
+    "governor_warning": null,
+    "sensors": {
+      "temperatures_c": {
+        "thermal_zone0": 16.8,
+        "thermal_zone1": 27.8,
+        "thermal_zone2": 46.0
+      },
+      "frequencies_mhz": {
+        "cpu0": 5300.0,
+        "cpu1": 5300.0,
+        "cpu10": 5300.0,
+        "cpu11": 5300.0,
+        "cpu12": 3995.1,
+        "cpu13": 3992.5,
+        "cpu14": 3999.3,
+        "cpu15": 3998.5,
+        "cpu16": 4007.6,
+        "cpu17": 3998.3,
+        "cpu18": 3995.9,
+        "cpu19": 3997.1,
+        "cpu2": 5300.0,
+        "cpu3": 5300.0,
+        "cpu4": 5300.0,
+        "cpu5": 5301.4,
+        "cpu6": 5298.6,
+        "cpu7": 5108.6,
+        "cpu8": 5300.0,
+        "cpu9": 5300.0
+      },
+      "frequency_min_mhz": 3992.5,
+      "frequency_max_mhz": 5301.4,
+      "frequency_avg_mhz": 4769.6
+    },
+    "cpu_map": {
+      "bot": "0-11",
+      "system": "12-19",
+      "p_cpus": "0-11",
+      "e_cpus": "12-19",
+      "source": "lscpu --extended"
+    }
+  },
+  "versions": {
+    "java": "openjdk version \"21.0.13.1\" 2026-11-17",
+    "jdk_path": "/usr/lib/jvm/java-21-openjdk",
+    "main_commit": "e44cc83ebc72bb010a9ab5821da3987da41bdfd2",
+    "library_commits": {
+      "TelegramBots": "4c710951c7967d81530ee639e6c48eaa85300462",
+      "java-telegram-bot-api": "576810c88ce1e666441898e3cf5fcf29f197f544",
+      "telebof": "220f6f454243fffd131c8d750b3337fdc96673cd"
+    },
+    "library_jars": {
+      "webhook-baseline": [],
+      "webhook-telegrambots": [
+        "telegrambots-client-10.4.0.jar",
+        "telegrambots-meta-10.4.0.jar",
+        "telegrambots-webhook-10.4.0.jar"
+      ],
+      "webhook-pengrad": [
+        "java-telegram-bot-api-10.4.0.jar"
+      ],
+      "webhook-telebof": [
+        "telebof-2.3.0.jar"
+      ],
+      "prod-baseline": [],
+      "prod-telegrambots": [
+        "telegrambots-client-10.4.0.jar",
+        "telegrambots-meta-10.4.0.jar"
+      ],
+      "prod-pengrad": [
+        "java-telegram-bot-api-10.4.0.jar"
+      ],
+      "prod-telebof": [
+        "telebof-2.3.0.jar"
+      ]
+    }
+  },
+  "cpu_map": {
+    "bot": "0-11",
+    "system": "12-19",
+    "p_cpus": "0-11",
+    "e_cpus": "12-19",
+    "source": "lscpu --extended"
+  },
+  "jdk": "/usr/lib/jvm/java-21-openjdk"
+}

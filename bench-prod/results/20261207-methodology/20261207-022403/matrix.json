@@ -1,0 +1,99 @@
+{
+  "corpus": "corpus/corpus-50000.jsonl",
+  "java_opts": [
+    "-Xms2g",
+    "-Xmx2g",
+    "-XX:+UseG1GC"
+  ],
+  "mock": {
+    "event_loops": 4,
+    "hold_max_seconds": 1,
+    "java_opts": [
+      "-Xms2g",
+      "-Xmx2g",
+      "-XX:+UseG1GC"
+    ]
+  },
+  "cpu": {
+    "bot": "0-11",
+    "system": "12-19"
+  },
+  "certs": {
+    "dir": "certs",
+    "cert": "certs/server.crt",
+    "key": "certs/server.key",
+    "truststore": "certs/truststore.p12",
+    "truststore_password": "changeit"
+  },
+  "pause_sec": 2,
+  "runs": [
+    {
+      "bot": "pengrad",
+      "mode": "prod",
+      "scenario": "w3",
+      "tls": true,
+      "http_protocol": "h2",
+      "send_mode": "async",
+      "concurrency": 6,
+      "max_requests_per_host": 5,
+      "send_count": 1500,
+      "warmup": 150,
+      "runs": 3,
+      "mock_send_delay_ms": 30,
+      "timeout_sec": 300,
+      "timeout_factor": 1.0,
+      "tag": "h2-sem6-disp5"
+    },
+    {
+      "bot": "pengrad",
+      "mode": "prod",
+      "scenario": "w3",
+      "tls": true,
+      "http_protocol": "h2",
+      "send_mode": "async",
+      "concurrency": 6,
+      "max_requests_per_host": 6,
+      "send_count": 1500,
+      "warmup": 150,
+      "runs": 3,
+      "mock_send_delay_ms": 30,
+      "timeout_sec": 300,
+      "timeout_factor": 1.0,
+      "tag": "h2-sem6-disp6"
+    },
+    {
+      "bot": "telegrambots",
+      "mode": "prod",
+      "scenario": "w3",
+      "tls": true,
+      "http_protocol": "h2",
+      "send_mode": "async",
+      "concurrency": 6,
+      "max_requests_per_host": 5,
+      "send_count": 1500,
+      "warmup": 150,
+      "runs": 3,
+      "mock_send_delay_ms": 30,
+      "timeout_sec": 300,
+      "timeout_factor": 1.0,
+      "tag": "h2-sem6-disp5"
+    },
+    {
+      "bot": "telegrambots",
+      "mode": "prod",
+      "scenario": "w3",
+      "tls": true,
+      "http_protocol": "h2",
+      "send_mode": "async",
+      "concurrency": 6,
+      "max_requests_per_host": 6,
+      "send_count": 1500,
+      "warmup": 150,
+      "runs": 3,
+      "mock_send_delay_ms": 30,
+      "timeout_sec": 300,
+      "timeout_factor": 1.0,
+      "tag": "h2-sem6-disp6"
+    }
+  ]
+}

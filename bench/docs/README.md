@@ -17,4 +17,5 @@
 
 The aggregated numbers live in [`../results/`](../results/); plots and the
 claim table live in [`../analysis/en/`](../analysis/en/) and
-[`../analysis/ru/`](../analysis/ru/).
+[`../analysis/ru/`](../analysis/ru/). The review-only diagnostic series and
+their matrices are indexed in [`../../EVIDENCE.md`](../../EVIDENCE.md).

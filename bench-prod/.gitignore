@@ -41,9 +41,41 @@ results/*/*/*
 results/20261205-144354/*/*
 !results/20261205-144354/*/run.json
 
-# Russian result notes.
+# full-evidence keeps series metadata, notes and per-language analysis.
+# Raw per-run files stay ignored; only the paths below are re-included.
+results/*/*
+results/*/*/*
+results/*/*/*/*
+!results/*/
+!results/*/*/
+!results/*/*/*/
+!results/*/*/*/*/
+!results/*/README.md
+!results/*/README_RU.md
+!results/*/host.json
+!results/*/matrix.json
+!results/*/PROGRESS.md
+!results/*/summary.md
+!results/*/summary.csv
+!results/*/analysis/
+!results/*/analysis/**
+!results/*/*/README.md
+!results/*/*/README_RU.md
+!results/*/*/host.json
+!results/*/*/matrix.json
+!results/*/*/PROGRESS.md
+!results/*/*/summary.md
+!results/*/*/summary.csv
+!results/*/*/analysis/
+!results/*/*/analysis/**
+!results/*/*/run.json
+!results/*/*/*/run.json
+!results/*/*/*/*/run.json
+
+# Top-level result notes and the webhook calibration directory.
 !results/README_RU.md
-!results/webhook-calibration/calibration_RU.md
+!results/webhook-calibration/
+!results/webhook-calibration/**
 
 # Generated TLS material
 certs/*.key

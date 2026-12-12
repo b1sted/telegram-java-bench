@@ -1,0 +1,4 @@
+bot,webhook_engine_label,webhook_ack_mode,scenario,webhook_concurrency,threads,webhook_threads,updates,warmup,runs_valid,runs_total,throughput_window_median,throughput_window_cv,ack_p95_ms_median,webhook_ack_ok_median,webhook_errors_median,lost_median,duplicates_median,unstable
+pengrad,javalin,async,w1,64,8,default,10000,1000,5,5,10672.482,8.156414736063224,22.134783,10000.0,0.0,0.0,0.0,False
+pengrad,javalin,async,w1,64,8,default,10000,1000,5,5,16372.851,6.429237340443374,11.747327,10000.0,0.0,0.0,0.0,False
+pengrad,javalin,async,w1,64,8,default,10000,1000,5,5,11040.381,27.122297860165073,18.890751,10000.0,0.0,0.0,0.0,True

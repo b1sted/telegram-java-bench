@@ -1,4 +1,4 @@
-rootProject.name = 'telegram-java-bench-bench'
+rootProject.name = 'telegram-java-bench'
 
 include 'corpus-gen'
 include 'corpus-validate-common'

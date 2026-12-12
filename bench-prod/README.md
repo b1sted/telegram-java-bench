@@ -291,7 +291,9 @@ Per-run `bot.log`, `mock.log`, `gc.log`, `dump.csv`, `metrics.json` and the
 early smoke/diagnostic series are stored in the
 [`review/full-evidence`](https://github.com/b1sted/telegram-java-bench/tree/review/full-evidence)
 branch. The calibration summaries stay in `results/`. See
-[`results/README.md`](results/README.md) for the series map.
+[`results/README.md`](results/README.md) for the series map and
+[`EVIDENCE.md`](../EVIDENCE.md) for the review-only series, their matrices,
+run counts and reproduction commands.
 
 ## Analysis
 

@@ -1,0 +1,252 @@
+{
+  "cpu": {
+    "bot": "0-11",
+    "system": "12-19",
+    "taskset": "12-19"
+  },
+  "duration_sec": 2.063,
+  "entry": {
+    "bot": "baseline",
+    "concurrency": 0,
+    "db_delay": 50,
+    "db_pool": 0,
+    "delay_ms": 50,
+    "expected": 1000,
+    "mock": {
+      "expectedSends": 1000,
+      "holdMaxSeconds": 1,
+      "name": "s2",
+      "updates": 1000,
+      "warmupUpdates": 0
+    },
+    "mode": "tuned",
+    "runs": 3,
+    "scenario": "s2",
+    "send_count": 0,
+    "send_mode": "sync",
+    "threads": "virtual",
+    "updates": 1000,
+    "warmup": 0
+  },
+  "exit_code": 0,
+  "files": {
+    "bot_log": "results/20261204-025347/baseline-tuned-s2-tvirtual-c0-p0-w0-3/bot.log",
+    "dump": "results/20261204-025347/baseline-tuned-s2-tvirtual-c0-p0-w0-3/dump.csv",
+    "gc_log": "results/20261204-025347/baseline-tuned-s2-tvirtual-c0-p0-w0-3/gc.log",
+    "metrics": "results/20261204-025347/baseline-tuned-s2-tvirtual-c0-p0-w0-3/metrics.json",
+    "mock_log": "results/20261204-025347/baseline-tuned-s2-tvirtual-c0-p0-w0-3/mock.log"
+  },
+  "host": {
+    "cpu_map": {
+      "bot": "0-11",
+      "e_cpus": "12-19",
+      "p_cpus": "0-11",
+      "source": "lscpu --extended",
+      "system": "12-19"
+    },
+    "cpu_model": "Intel(R) Core(TM) i5-14600KF",
+    "governor_warning": "governors not performance: powersave",
+    "governors": [
+      "powersave"
+    ],
+    "hostname": "RaptorAD",
+    "kernel": "7.3.5-arch1-1",
+    "logical_cpus": 20,
+    "memory": "32682516 kB"
+  },
+  "invalid_reasons": [],
+  "metrics": {
+    "bot": "baseline",
+    "concurrency": 0,
+    "cpu_ms": 1370.0,
+    "cpu_total_ms": 1880.0,
+    "db_delay_ms": 50,
+    "db_pool": 0,
+    "errors": 0,
+    "executor": "virtual",
+    "expected": 1000,
+    "gc_count": 1,
+    "gc_count_total": 1,
+    "gc_time_ms": 8,
+    "gc_time_ms_total": 8,
+    "handled": 1000,
+    "heap_peak_bytes": 121634816,
+    "heap_peak_sampled_bytes": 119588952,
+    "heap_peak_source": "gc-log",
+    "heap_peak_window_bytes": 121634816,
+    "jdk": "21.0.13.1 (OpenJDK 64-Bit Server VM)",
+    "jvm_flags": [
+      "-Xms256m",
+      "-Xmx1g",
+      "-Dorg.slf4j.simpleLogger.defaultLogLevel=warn",
+      "-Xms2g",
+      "-Xmx2g",
+      "-XX:+UseG1GC",
+      "-Xlog:gc*:file=results/20261204-025347/baseline-tuned-s2-tvirtual-c0-p0-w0-3/gc.log"
+    ],
+    "mode": "tuned",
+    "reason": "expected",
+    "rss_peak_bytes": 272936960,
+    "scenario": "s2",
+    "send_count": 0,
+    "send_mode": "sync",
+    "threads": 0,
+    "threads_peak": 186,
+    "tuned_supported": true,
+    "wall_ms": 169.7,
+    "warmup": 0,
+    "window_started": true
+  },
+  "port": 56647,
+  "scenario_response": {
+    "ok": true,
+    "scenario": {
+      "effective_updates": 1000,
+      "expectedSends": 1000,
+      "holdMaxSeconds": 1,
+      "name": "s2",
+      "retryAfterRatio": 0.0,
+      "sendMessageDelayMs": 0,
+      "updates": 1000,
+      "warmupUpdates": 0
+    }
+  },
+  "started_at": "2026-12-04T02:53:55",
+  "stats": {
+    "bytes": {
+      "in": 41482,
+      "out": 3563755
+    },
+    "completed": true,
+    "connections": {
+      "active": 1,
+      "bot_opened": 841,
+      "bot_requests_per_connection": {
+        "1": 716,
+        "11": 1,
+        "2": 93,
+        "3": 27,
+        "4": 3,
+        "5": 1
+      },
+      "max_active": 842,
+      "max_in_flight": 6,
+      "opened": 843,
+      "requests_per_connection": {
+        "0": 3,
+        "1": 716,
+        "11": 1,
+        "2": 93,
+        "3": 27,
+        "4": 3,
+        "5": 1
+      }
+    },
+    "counts": {
+      "delivered_unique": 1000,
+      "done_handled": 0,
+      "duplicates": 0,
+      "lost": 0,
+      "redeliveries": 0,
+      "send_attempts": 1000,
+      "send_messages": 1000,
+      "uncorrelated_sends": 0,
+      "unique_replied": 1000,
+      "updates": 1000,
+      "updates_redelivered": 0
+    },
+    "latency_ms": {
+      "max": 128.712703,
+      "p50": 95.879167,
+      "p90": 111.476735,
+      "p95": 113.901567,
+      "p99": 122.093567
+    },
+    "latency_ns": {
+      "max": 128712703,
+      "p50": 95879167,
+      "p90": 111476735,
+      "p95": 113901567,
+      "p99": 122093567
+    },
+    "requests": {
+      "by_case": {
+        "lower": 0,
+        "mixed": 1011,
+        "none": 0,
+        "upper": 0
+      },
+      "by_method": {
+        "getupdates": 11,
+        "sendmessage": 1000
+      },
+      "http_versions": {
+        "HTTP/1.1": 1011
+      },
+      "protocol_errors": 0,
+      "total": 1011
+    },
+    "scenario": {
+      "effective_updates": 1000,
+      "expectedSends": 1000,
+      "holdMaxSeconds": 1,
+      "name": "s2",
+      "retryAfterRatio": 0.0,
+      "sendMessageDelayMs": 0,
+      "updates": 1000,
+      "warmupUpdates": 0
+    },
+    "server": {
+      "base_update_id": 1000000,
+      "corpus": "corpus/corpus-50000.jsonl",
+      "corpus_updates": 50000,
+      "event_loops": 4,
+      "port": 56647,
+      "transport": "epoll"
+    },
+    "time": {
+      "duration_first_to_last_delivery_ms": 70.440217,
+      "duration_first_to_last_reply_ms": 177.983767,
+      "first_delivery_ns": 213587955,
+      "first_reply_ns": 293744385,
+      "first_send_ns": 293744385,
+      "last_delivery_ns": 284028172,
+      "last_reply_ns": 391571722,
+      "last_send_ns": 391571722,
+      "send_duration_ms": 97.827337,
+      "throughput_delivery_updates_per_sec": 14196.435539,
+      "throughput_reply_updates_per_sec": 5618.489915,
+      "warmup_updates": 0,
+      "window_duration_ms": 177.983767,
+      "window_first_delivery_ns": 213587955,
+      "window_last_reply_ns": 391571722,
+      "window_throughput_updates_per_sec": 5618.489915,
+      "window_unique_delivered": 1000,
+      "window_unique_replied": 1000
+    }
+  },
+  "timed_out": false,
+  "valid": true,
+  "versions": {
+    "java": "openjdk version \"21.0.13.1\" 2026-11-17",
+    "library_commits": {
+      "TelegramBots": "4c710951c7967d81530ee639e6c48eaa85300462",
+      "java-telegram-bot-api": "576810c88ce1e666441898e3cf5fcf29f197f544",
+      "telebof": "220f6f454243fffd131c8d750b3337fdc96673cd"
+    },
+    "library_jars": {
+      "pengrad": [
+        "java-telegram-bot-api-10.4.0.jar"
+      ],
+      "telebof": [
+        "telebof-2.3.0.jar"
+      ],
+      "telegrambots": [
+        "telegrambots-client-10.4.0.jar",
+        "telegrambots-longpolling-10.4.0.jar",
+        "telegrambots-meta-10.4.0.jar"
+      ]
+    },
+    "main_commit": "n/a"
+  }
+}

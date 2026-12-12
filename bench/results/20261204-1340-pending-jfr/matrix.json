@@ -1,0 +1,68 @@
+{
+  "corpus": "corpus/corpus-50000.jsonl",
+  "java_opts": [
+    "-Xms2g",
+    "-Xmx2g",
+    "-XX:+UseG1GC",
+    "-XX:StartFlightRecording=filename=jfr/tb-s1b-cold-%p.jfr,settings=profile,dumponexit=true"
+  ],
+  "mock": {
+    "event_loops": 4,
+    "hold_max_seconds": 1,
+    "java_opts": [
+      "-Xms2g",
+      "-Xmx2g",
+      "-XX:+UseG1GC"
+    ]
+  },
+  "cpu": {
+    "bot": "0-11",
+    "system": "12-19"
+  },
+  "pause_sec": 2,
+  "runs": [
+    {
+      "bot": "telegrambots",
+      "mode": "naive",
+      "scenario": "s1b",
+      "threads": 1,
+      "updates": 50000,
+      "warmup": 0,
+      "runs": 2,
+      "tag": "jfr-s1b-cold"
+    },
+    {
+      "bot": "telegrambots",
+      "mode": "naive",
+      "scenario": "s1b",
+      "threads": 1,
+      "updates": 50000,
+      "warmup": 5000,
+      "runs": 2,
+      "tag": "jfr-s1b-warm",
+      "java_opts": [
+        "-Xms2g",
+        "-Xmx2g",
+        "-XX:+UseG1GC",
+        "-XX:StartFlightRecording=filename=jfr/tb-s1b-warm-%p.jfr,settings=profile,dumponexit=true"
+      ]
+    },
+    {
+      "bot": "telegrambots",
+      "mode": "naive",
+      "scenario": "s3",
+      "threads": 1,
+      "send_count": 5000,
+      "send_mode": "sync",
+      "mock_send_delay_ms": 0,
+      "runs": 2,
+      "tag": "jfr-s3-sync-d0",
+      "java_opts": [
+        "-Xms2g",
+        "-Xmx2g",
+        "-XX:+UseG1GC",
+        "-XX:StartFlightRecording=filename=jfr/tb-s3-sync-d0-%p.jfr,settings=profile,dumponexit=true"
+      ]
+    }
+  ]
+}

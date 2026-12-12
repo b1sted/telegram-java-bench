@@ -1,0 +1,84 @@
+{
+  "host": {
+    "hostname": "RaptorAD",
+    "kernel": "7.3.5-arch1-1",
+    "cpu_model": "Intel(R) Core(TM) i5-14600KF",
+    "logical_cpus": 20,
+    "memory": "32682516 kB",
+    "governors": [
+      "performance"
+    ],
+    "governor_warning": null,
+    "sensors": {
+      "temperatures_c": {
+        "thermal_zone0": 16.8,
+        "thermal_zone1": 27.8,
+        "thermal_zone2": 54.0
+      },
+      "frequencies_mhz": {
+        "cpu0": 5300.0,
+        "cpu1": 5299.9,
+        "cpu10": 5300.0,
+        "cpu11": 4978.7,
+        "cpu12": 3994.5,
+        "cpu13": 3965.6,
+        "cpu14": 3998.8,
+        "cpu15": 3996.9,
+        "cpu16": 4000.2,
+        "cpu17": 4000.1,
+        "cpu18": 3992.8,
+        "cpu19": 3999.4,
+        "cpu2": 4823.5,
+        "cpu3": 5300.0,
+        "cpu4": 5299.9,
+        "cpu5": 5300.0,
+        "cpu6": 5299.8,
+        "cpu7": 5300.2,
+        "cpu8": 5300.0,
+        "cpu9": 5004.7
+      },
+      "frequency_min_mhz": 3965.6,
+      "frequency_max_mhz": 5300.2,
+      "frequency_avg_mhz": 4722.8
+    },
+    "cpu_map": {
+      "bot": "0-11",
+      "system": "12-19",
+      "p_cpus": "0-11",
+      "e_cpus": "12-19",
+      "source": "lscpu --extended"
+    }
+  },
+  "versions": {
+    "java": "openjdk version \"21.0.13.1\" 2026-11-17",
+    "jdk_path": "/usr/lib/jvm/java-21-openjdk",
+    "main_commit": "n/a",
+    "library_commits": {
+      "TelegramBots": "4c710951c7967d81530ee639e6c48eaa85300462",
+      "java-telegram-bot-api": "576810c88ce1e666441898e3cf5fcf29f197f544",
+      "telebof": "220f6f454243fffd131c8d750b3337fdc96673cd"
+    },
+    "library_jars": {
+      "telegrambots": [
+        "telegrambots-client-10.4.0.jar",
+        "telegrambots-longpolling-10.4.0.jar",
+        "telegrambots-meta-10.4.0.jar"
+      ],
+      "pengrad": [
+        "java-telegram-bot-api-10.4.0.jar"
+      ],
+      "telebof": [
+        "telebof-2.3.0.jar"
+      ]
+    }
+  },
+  "cpu_map": {
+    "bot": "0-11",
+    "system": "12-19",
+    "p_cpus": "0-11",
+    "e_cpus": "12-19",
+    "source": "lscpu --extended"
+  },
+  "jdk": "/usr/lib/jvm/java-21-openjdk",
+  "jdk25": null
+}

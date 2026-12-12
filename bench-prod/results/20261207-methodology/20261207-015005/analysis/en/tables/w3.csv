@@ -1,0 +1,16 @@
+bot,http_protocol,tls,transport,mock_send_delay_ms,send_count,concurrency,max_requests_per_host,runs_valid,runs_total,throughput_window_median,throughput_window_cv,http_h1_median,http_h2_median,tls_handshakes_median,unstable
+baseline,h2,True,HTTPS/H2,30,1500,1,0,3,3,32.237,0.19013230488453303,0.0,1500.0,436.0,False
+baseline,h2,True,HTTPS/H2,30,1500,2,0,3,3,64.477,0.49525551266622925,0.0,1500.0,223.0,False
+baseline,h2,True,HTTPS/H2,30,1500,5,0,3,3,161.069,0.09910170940270499,0.0,1500.0,98.0,False
+baseline,h2,True,HTTPS/H2,30,1500,10,0,3,3,318.546,0.6586775228306591,0.0,1500.0,61.0,False
+baseline,h2,True,HTTPS/H2,30,1500,20,0,3,3,633.267,0.05843565799402542,0.0,1500.0,50.0,False
+pengrad,h2,True,HTTPS/H2,30,1500,1,0,3,3,32.502,0.2229804155229885,0.0,1500.0,432.0,False
+pengrad,h2,True,HTTPS/H2,30,1500,2,0,3,3,32.862,0.012298003461856395,0.0,1500.0,428.0,False
+pengrad,h2,True,HTTPS/H2,30,1500,5,0,3,3,128.853,1.598794602131803,0.0,1500.0,119.0,False
+pengrad,h2,True,HTTPS/H2,30,1500,10,0,3,3,290.845,0.5547151200057854,0.0,1500.0,65.0,False
+pengrad,h2,True,HTTPS/H2,30,1500,20,0,3,3,616.719,1.0814455029474404,0.0,1500.0,50.0,False
+telegrambots,h2,True,HTTPS/H2,30,1500,1,0,3,3,32.424,0.20185339624344384,0.0,1500.0,434.0,False
+telegrambots,h2,True,HTTPS/H2,30,1500,2,0,3,3,32.805,0.10493827355758158,0.0,1500.0,430.0,False
+telegrambots,h2,True,HTTPS/H2,30,1500,5,0,3,3,122.135,2.2423013567282566,0.0,1500.0,126.0,False
+telegrambots,h2,True,HTTPS/H2,30,1500,10,0,3,3,291.16,0.45186263196257725,0.0,1500.0,67.0,False
+telegrambots,h2,True,HTTPS/H2,30,1500,20,0,3,3,616.632,0.03551275940880477,0.0,1500.0,52.0,False

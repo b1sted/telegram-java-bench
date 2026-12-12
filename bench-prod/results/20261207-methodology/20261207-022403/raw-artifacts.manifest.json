@@ -1,0 +1,10 @@
+{
+  "archive": "raw-artifacts.tar.zst",
+  "bytes": 5948,
+  "compression": "zstd -19",
+  "file_count": 60,
+  "raw_bytes": 86922,
+  "schema": 1,
+  "series": "bench-prod/results/20261207-methodology/20261207-022403",
+  "sha256": "cde50ccc7100f85826f2bbe67df416903671b54daabd710da655d7ed1ce35b48"
+}

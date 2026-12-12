@@ -1,0 +1,2 @@
+PROD_MOCK_READY ts=1796470497263 transport=plain port=56703 corpus=corpus/corpus-50000.jsonl eventLoops=4 holdMaxSeconds=1 host=127.0.0.1 tls=false alpn=h1 cert=certs/server.crt key=certs/server.key corpusUpdates=50000 baseUpdateId=1000000 boundPort=56703
+PROD_MOCK_STOP ts=1796470498634
