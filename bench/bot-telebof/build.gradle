@@ -5,7 +5,7 @@ plugins {
 dependencies {
     implementation project(':bot-common')
     implementation 'io.github.natanimn:telebof:2.3.0'
-    runtimeOnly 'org.slf4j:slf4j-simple:2.0.16'
+    runtimeOnly 'org.slf4j:slf4j-simple:2.0.20'
 }
 
 application {

@@ -3,7 +3,7 @@ plugins {
 }
 
 dependencies {
-    implementation 'org.hdrhistogram:HdrHistogram:2.1.12'
+    implementation 'org.hdrhistogram:HdrHistogram:2.2.2'
 }
 
 application {
