@@ -18,6 +18,9 @@ Paths inside `run.json` are relative to `bench-prod/` (for example,
 `results/<timestamp>/<run>/bot.log`), so a series can be moved between
 machines without rewriting its metadata.
 
+Per-series analysis output, when generated, follows the same language split as
+the top-level analysis: `analysis/en/` and `analysis/ru/`.
+
 `main` stores `summary.md`, `matrix.json`, `host.json` and the raw `run.json`
 files for the published final series. Per-run `bot.log`, `mock.log`, `gc.log`,
 `dump.csv` and `metrics.json` are not needed to rebuild the tables or plots.
