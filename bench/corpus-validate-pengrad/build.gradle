@@ -4,7 +4,7 @@ plugins {
 
 dependencies {
     implementation project(':corpus-validate-common')
-    implementation 'com.github.pengrad:java-telegram-bot-api:10.4.0'
+    implementation 'com.github.pengrad:java-telegram-bot-api:10.4.1'
 }
 
 application {
