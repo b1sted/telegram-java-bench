@@ -6,7 +6,7 @@ dependencies {
     implementation project(':prod-common')
     implementation 'org.telegram:telegrambots-webhook:10.4.0'
     implementation 'org.telegram:telegrambots-client:10.4.0'
-    runtimeOnly 'org.slf4j:slf4j-simple:2.0.16'
+    runtimeOnly 'org.slf4j:slf4j-simple:2.0.20'
 }
 
 application {
